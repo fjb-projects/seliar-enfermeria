@@ -120,4 +120,50 @@ describe("compensatory period history", () => {
     expect(html).toContain("Corrección respaldada");
     expect(html).toContain("Revertir período");
   });
+
+  it("shows an imported monthly breakdown as readable lines instead of raw JSON", () => {
+    const reason = JSON.stringify({
+      kind: "seliar.monthly-detail/v1",
+      period: "2026-01",
+      status: "closed",
+      workedHours: 192,
+      excessHours: 32,
+      holidayHours: 24,
+      tripHours: 12,
+      trips: [["02/01", "Santa Fe → San Lorenzo", 12]],
+      taken: [["10/01", "Móvil 11", 24]],
+      takenHours: 24,
+      netHours: 44,
+    });
+    const html = renderToStaticMarkup(
+      <CompensatoryPeriodPanel
+        staffId="staff-1"
+        initialYear={2026}
+        initialPeriods={[
+          {
+            id: "period-import-1",
+            year: 2026,
+            month: 1,
+            generatedMinutes: 4080,
+            externalTakenMinutes: 1440,
+            registeredTakenMinutes: 0,
+            netMinutes: 2640,
+            effectiveDate: "2026-01-31",
+            status: "active",
+            revision: 1,
+            reason,
+            actorName: "Coordinación",
+            createdAt: "2026-12-01T12:00:00Z",
+            reversedAt: null,
+            reversedByName: null,
+            reversalReason: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(html).toContain("Viajes: 02/01 Santa Fe → San Lorenzo 12 h");
+    expect(html).toContain("Compensatorios tomados: 10/01 Móvil 11 24 h (total 24 h)");
+    expect(html).not.toContain("seliar.monthly-detail/v1");
+  });
 });
