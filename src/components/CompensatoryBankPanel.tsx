@@ -10,6 +10,7 @@ import {
 import { StaffDirectoryFields } from "@/components/StaffDirectoryFields";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import { CompensatoryPeriodPanel } from "@/components/CompensatoryPeriodPanel";
+import { CompensatoryReasonText } from "@/components/CompensatoryReasonText";
 import {
   insertCompensatoryRequest,
   listCompensatoryRequests,
@@ -1251,7 +1252,7 @@ export function CompensatoryBankPanel({
                                     </span>
                                   </td>
                                   <td className="max-w-64 whitespace-normal p-2">
-                                    {entry.reason}
+                                    <CompensatoryReasonText reason={entry.reason} />
                                     {entry.reversesEntryId && (
                                       <p className="mt-1 text-xs text-muted-foreground">
                                         <a
