@@ -23,6 +23,7 @@ import { CompensatoryHistoryPanel } from "./CompensatoryHistoryPanel";
 import { CompensatoryAdminRequestForm } from "./CompensatoryAdminRequestForm";
 import { CompensatoryCoveragePanel } from "./CompensatoryCoveragePanel";
 import { CompensatoryExportPanel } from "./CompensatoryExportPanel";
+import { CompensatoryPeriodImportPanel } from "./CompensatoryPeriodImportPanel";
 import { CompensatoryNotificationPanel } from "./CompensatoryNotificationPanel";
 import { listCompensatoryNotifications, reviewAndSendCompensatoryNotification } from "@/lib/compensatory-notification.functions";
 import {
@@ -78,6 +79,7 @@ const toolTitles = {
   profile: "Ficha del agente",
   create: "Nuevo agente",
   import: "Importación y vinculaciones",
+  periodImport: "Importar períodos mensuales",
   export: "Exportar horas netas",
 };
 type Tool = keyof typeof toolTitles;
@@ -886,7 +888,7 @@ export function CompensatoryOperationalWorkspace({
 
       <Dialog open={Boolean(tool)} onOpenChange={closeTool}>
         <DialogContent
-          className={`max-h-[90svh] overflow-y-auto ${tool === "import" ? "sm:max-w-5xl" : "sm:max-w-xl"}`}
+          className={`max-h-[90svh] overflow-y-auto ${tool === "import" || tool === "periodImport" ? "sm:max-w-5xl" : "sm:max-w-xl"}`}
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
             if (toolBusy) event.preventDefault();
@@ -895,7 +897,9 @@ export function CompensatoryOperationalWorkspace({
           <DialogHeader>
             <DialogTitle>{tool ? toolTitles[tool] : "Herramientas"}</DialogTitle>
             <DialogDescription>
-              {tool === "export"
+              {tool === "periodImport"
+                ? "Un período por agente para el mes del archivo. Revisá la vista previa antes de registrar."
+                : tool === "export"
                 ? "Listado de horas netas de todos los agentes, sin modificar saldos."
                 : tool === "coverage"
                 ? `${staff.find((person) => person.id === coverageRequest?.staffId)?.name ?? "Solicitud"} · Registrar quién cubre no cambia la aprobación ni el saldo de horas.`
@@ -911,6 +915,9 @@ export function CompensatoryOperationalWorkspace({
               <Button type="button" variant="outline" onClick={() => setTool("import")}>
                 Importar CSV / vincular JSON
               </Button>
+              <Button type="button" variant="outline" onClick={() => setTool("periodImport")}>
+                Importar períodos mensuales
+              </Button>
               <Button type="button" variant="outline" onClick={() => setTool("create")}>
                 Nuevo agente
               </Button>
@@ -922,6 +929,13 @@ export function CompensatoryOperationalWorkspace({
                 </>
               )}
             </div>
+          ) : tool === "periodImport" ? (
+            <CompensatoryPeriodImportPanel
+              staff={staff}
+              currentYear={Number(data?.serviceDay?.slice(0, 4) ?? new Date().getFullYear())}
+              onSaved={hoursSaved}
+              onBusyChange={setToolBusy}
+            />
           ) : tool === "export" ? (
             <CompensatoryExportPanel serviceDay={data?.serviceDay ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())} onBusyChange={setToolBusy} />
           ) : tool === "coverage" ? (
