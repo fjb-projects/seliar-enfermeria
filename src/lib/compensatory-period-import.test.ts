@@ -139,6 +139,60 @@ describe("planPeriodImport", () => {
     expect(long?.issues).toContain("El detalle supera los 1000 caracteres.");
   });
 
+  it("applies a reconciled net with its reason, keeping the taken hours and recording it in the detail", () => {
+    const parsed = parsePeriodImportFile(file([row()]));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const [adjusted] = planPeriodImport(parsed.file, staff, {
+      currentYear: 2026,
+      adjustments: { 0: { netMinutes: 40 * 60, reason: "Viaje duplicado" } },
+    }).rows;
+    expect(adjusted).toMatchObject({
+      status: "ready",
+      generatedMinutes: 64 * 60,
+      externalTakenMinutes: 1440,
+      netMinutes: 2400,
+      originalNetMinutes: 2640,
+      adjustmentMinutes: -240,
+    });
+    expect(JSON.parse(adjusted!.reason)).toEqual({
+      ...detail,
+      netHours: 40,
+      adjustment: { hours: -4, reason: "Viaje duplicado" },
+    });
+    expect(describePeriodDetail(adjusted!.detail!)).toContain("Conciliación −4 h: Viaje duplicado");
+    expect(buildPeriodPayload(adjusted!, 2026, 1, "op-1")).toMatchObject({
+      generatedMinutes: 3840,
+      externalTakenMinutes: 1440,
+    });
+  });
+
+  it("blocks a reconciliation without reason or with an invalid net", () => {
+    const parsed = parsePeriodImportFile(file([row(), row({ dni: null, name: "Otro" })]));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const rows = planPeriodImport(parsed.file, staff, {
+      currentYear: 2026,
+      assignments: { 1: "s-1" },
+      adjustments: {
+        0: { netMinutes: 30 * 60, reason: "  " },
+        1: { netMinutes: null, reason: "Error de planilla" },
+      },
+    }).rows;
+    expect(rows[0]?.issues).toContain("Indicá el motivo de la conciliación.");
+    expect(rows[1]?.issues).toContain("Indicá el neto conciliado en horas (0 o más).");
+    expect(rows.every((item) => item.status === "blocked")).toBe(true);
+  });
+
+  it("ignores a reconciliation that leaves the net unchanged", () => {
+    const parsed = parsePeriodImportFile(file([row()]));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const [same] = planPeriodImport(parsed.file, staff, {
+      currentYear: 2026,
+      adjustments: { 0: { netMinutes: 2640, reason: "" } },
+    }).rows;
+    expect(same).toMatchObject({ status: "ready", adjustmentMinutes: 0, generatedMinutes: 4080 });
+    expect(JSON.parse(same!.reason)).toEqual(detail);
+  });
+
   it("builds the payload for the existing period operation", () => {
     const [ready] = plan([row()]).rows;
     expect(buildPeriodPayload(ready!, 2026, 1, "op-1")).toEqual({

@@ -66,6 +66,29 @@ describe("compensatory monthly period import", () => {
     expect(html).toContain("Registrar seleccionados (1)");
   });
 
+  it("offers to reconcile each net and shows the reconciliation before registering", () => {
+    const plain = renderToStaticMarkup(
+      <CompensatoryPeriodImportPanel staff={staff} currentYear={2026} initialText={text} />,
+    );
+    expect(plain).toContain('aria-label="Conciliar neto de Fernando Batres"');
+
+    const html = renderToStaticMarkup(
+      <CompensatoryPeriodImportPanel
+        staff={staff}
+        currentYear={2026}
+        initialText={text}
+        initialAdjustments={{ 0: { net: "40", reason: "Viaje duplicado" } }}
+      />,
+    );
+    expect(html).toContain("Neto conciliado (h)");
+    expect(html).toContain("Motivo de la conciliación");
+    expect(html).toContain("Conciliación −4 h");
+    expect(html).toContain("<s");
+    expect(html).toContain("40 h");
+    expect(html).toContain("Conciliación −4 h: Viaje duplicado");
+    expect(html).toContain("Registrar seleccionados (1)");
+  });
+
   it("shows a file error instead of a preview", () => {
     const html = renderToStaticMarkup(
       <CompensatoryPeriodImportPanel staff={staff} currentYear={2026} initialText="{" />,
