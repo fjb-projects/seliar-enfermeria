@@ -15,4 +15,25 @@ describe("CompensatoryExportPanel", () => {
     expect(html).toContain("2026");
     expect(html).toContain("sin liquidación");
   });
+
+  it("lets coordination export all agents or pick one or several, with all and none shortcuts", () => {
+    const html = renderToStaticMarkup(
+      <CompensatoryExportPanel
+        serviceDay="2026-11-11"
+        staff={[
+          { id: "b", name: "ZETA ANA", dni: "22222222" },
+          { id: "a", name: "ÁLVAREZ JUAN", dni: "11111111" },
+        ]}
+        initialAgentMode="selected"
+      />,
+    );
+    expect(html).toContain("Agentes a exportar");
+    expect(html).toContain("Todos los agentes");
+    expect(html).toContain("Seleccionar agentes");
+    expect(html).toContain("Buscar agente");
+    expect(html).toContain("Marcar todos");
+    expect(html).toContain("Ninguno");
+    expect(html).toContain("0 de 2 agentes seleccionados");
+    expect(html.indexOf("ÁLVAREZ JUAN")).toBeLessThan(html.indexOf("ZETA ANA"));
+  });
 });

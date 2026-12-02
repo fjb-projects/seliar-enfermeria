@@ -28,7 +28,11 @@ export async function createCompensatoryWorkbook(report: CompensatoryExport) {
       report.months.length ? 36 : 64,
     ),
     note(
-      "Horas decimales: 1,5 equivale a 1 h 30 min. Incluye todos los agentes, también los inactivos.",
+      `Horas decimales: 1,5 equivale a 1 h 30 min. ${
+        report.allStaff === false
+          ? `Incluye ${report.rows.length} ${report.rows.length === 1 ? "agente seleccionado" : "agentes seleccionados"}.`
+          : "Incluye todos los agentes, también los inactivos."
+      }`,
       report.months.length ? 30 : 48,
     ),
     [

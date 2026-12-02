@@ -937,7 +937,7 @@ export function CompensatoryOperationalWorkspace({
               onBusyChange={setToolBusy}
             />
           ) : tool === "export" ? (
-            <CompensatoryExportPanel serviceDay={data?.serviceDay ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())} onBusyChange={setToolBusy} />
+            <CompensatoryExportPanel staff={staff} serviceDay={data?.serviceDay ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())} onBusyChange={setToolBusy} />
           ) : tool === "coverage" ? (
             coverageRequest ? (
               <CompensatoryCoveragePanel
