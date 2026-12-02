@@ -61,4 +61,18 @@ describe("compensatory XLSX serialization", () => {
     expect(numeric(sheet, "B5")).toBe(2);
     expect(numeric(sheet, "C5")).toBeNull();
   });
+  it("says how many agents a selected export includes", async () => {
+    const { strings } = await inspect({
+      year: 2026,
+      months: [1],
+      warnings: [],
+      allStaff: false,
+      rows: [
+        { name: "Uno", minutes: [60], totalMinutes: 60 },
+        { name: "Dos", minutes: [null], totalMinutes: null },
+      ],
+    });
+    expect(strings).toContain("Incluye 2 agentes seleccionados.");
+    expect(strings).not.toContain("Incluye todos los agentes");
+  });
 });
