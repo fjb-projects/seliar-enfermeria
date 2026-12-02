@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ChevronRight, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CompensatoryReasonText } from "@/components/CompensatoryReasonText";
 import {
   getCompensatoryHistory,
   reverseCompensatoryMovement,
@@ -17,7 +19,12 @@ import {
   buildCompensatoryHistoryCsv,
   buildCompensatoryHistoryRows,
   compensatoryRequestActionLabel,
+  describeStaffAuditChanges,
+  formatHistoryDate,
+  formatHistoryHours,
+  historyImpactTotal,
   type CompensatoryHistoryRequest,
+  type CompensatoryHistoryRow,
 } from "@/lib/compensatory-history-view";
 import type { CompensatoryPeriod } from "@/lib/compensatory-period.functions";
 
@@ -36,6 +43,14 @@ const defaultApi: HistoryApi = {
 };
 
 export type CompensatoryHistoryPanelRequest = CompensatoryHistoryRequest;
+
+type LoadedHistory = {
+  entries: LedgerView[];
+  periods: CompensatoryPeriod[];
+  changes: StaffAuditView[];
+};
+
+const kindNames = { period: "Período", movement: "Movimiento", request: "Solicitud" } as const;
 
 export async function refreshParentAfterConfirmedWrite(onSaved?: () => void | Promise<void>) {
   try {
@@ -61,13 +76,6 @@ function today() {
   return `${values["year"]}-${values["month"]}-${values["day"]}`;
 }
 
-function minutesLabel(minutes: number | null) {
-  if (minutes === null) return "Sin efecto contable";
-  const sign = minutes < 0 ? "−" : "";
-  const absolute = Math.abs(minutes);
-  return `${sign}${Math.floor(absolute / 60)} h${absolute % 60 ? ` ${absolute % 60} min` : ""}`;
-}
-
 function errorMessage(cause: unknown) {
   return cause instanceof Error && cause.message.trim()
     ? cause.message
@@ -75,7 +83,7 @@ function errorMessage(cause: unknown) {
 }
 
 function downloadCsv(csv: string, staffName: string) {
-  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -84,11 +92,39 @@ function downloadCsv(csv: string, staffName: string) {
   URL.revokeObjectURL(url);
 }
 
+function impactClass(row: CompensatoryHistoryRow) {
+  if (row.balanceImpactMinutes === null || row.balanceImpactMinutes === 0)
+    return "text-muted-foreground";
+  if (row.reversed) return "text-muted-foreground line-through";
+  return row.balanceImpactMinutes > 0 ? "text-[color:var(--success)]" : "text-destructive";
+}
+
+async function loadHistory(api: HistoryApi, staffId: string): Promise<LoadedHistory> {
+  const currentYear = new Date().getFullYear();
+  const years = Array.from(
+    { length: Math.max(0, currentYear - 2024 + 1) },
+    (_, index) => 2024 + index,
+  );
+  const [history, periodResults] = await Promise.all([
+    api.getHistory({ data: { staffId } }),
+    Promise.all(
+      years.map((requestedYear) => api.listPeriods({ data: { staffId, year: requestedYear } })),
+    ),
+  ]);
+  return {
+    entries: history.entries,
+    changes: history.changes,
+    periods: periodResults.flatMap((result) => result.periods),
+  };
+}
+
 export function CompensatoryHistoryPanel({
   staff,
   requests = [],
   serviceDay,
   api: overrides,
+  initialHistory,
+  initialReversal,
   onSaved,
   onBusyChange,
   onOpenRequest,
@@ -97,60 +133,58 @@ export function CompensatoryHistoryPanel({
   requests?: readonly CompensatoryHistoryPanelRequest[];
   serviceDay?: string | undefined;
   api?: Partial<HistoryApi>;
+  /** Already loaded history; skips the first fetch. */
+  initialHistory?: LoadedHistory;
+  /** Opens a reversal form on mount, with the error of a previous attempt. */
+  initialReversal?: { sourceId: string; error?: string };
   onSaved?: () => void | Promise<void>;
   onBusyChange?: (busy: boolean) => void;
   onOpenRequest?: (requestId: string) => void;
 }) {
   const api = useMemo(() => ({ ...defaultApi, ...overrides }), [overrides]);
-  const [entries, setEntries] = useState<LedgerView[]>([]);
-  const [periods, setPeriods] = useState<CompensatoryPeriod[]>([]);
-  const [audits, setAudits] = useState<StaffAuditView[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<LedgerView[]>(initialHistory?.entries ?? []);
+  const [periods, setPeriods] = useState<CompensatoryPeriod[]>(initialHistory?.periods ?? []);
+  const [audits, setAudits] = useState<StaffAuditView[]>(initialHistory?.changes ?? []);
+  const [loading, setLoading] = useState(!initialHistory);
   const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [notice, setNotice] = useState("");
   const [year, setYear] = useState("all");
   const [kind, setKind] = useState("all");
-  const [reversingId, setReversingId] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [reversingSourceId, setReversingSourceId] = useState(initialReversal?.sourceId ?? "");
+  const [actionError, setActionError] = useState(initialReversal?.error ?? "");
   const [reason, setReason] = useState("");
-  const [reversingMovementId, setReversingMovementId] = useState("");
-  const [movementReason, setMovementReason] = useState("");
   const [movementDate, setMovementDate] = useState(today);
   const [saving, setSaving] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState(Boolean(initialReversal?.error));
   const requestSequence = useRef(0);
+  const skipFirstLoad = useRef(Boolean(initialHistory));
+  const reasonInput = useRef<HTMLInputElement>(null);
   const pendingReversal = useRef<{ fingerprint: string; id: string } | null>(null);
-  const pendingMovementReversal = useRef<{ fingerprint: string; id: string } | null>(null);
 
   useEffect(() => {
     onBusyChange?.(saving || uncertain);
   }, [saving, uncertain, onBusyChange]);
 
   useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     const sequence = ++requestSequence.current;
-    const currentYear = new Date().getFullYear();
-    const years = Array.from(
-      { length: Math.max(0, currentYear - 2024 + 1) },
-      (_, index) => 2024 + index,
-    );
     setLoading(true);
     setLoadError("");
     setNotice("");
     setEntries([]);
     setPeriods([]);
     setAudits([]);
-    void Promise.all([
-      api.getHistory({ data: { staffId: staff.id } }),
-      Promise.all(
-        years.map((requestedYear) =>
-          api.listPeriods({ data: { staffId: staff.id, year: requestedYear } }),
-        ),
-      ),
-    ])
-      .then(([history, periodResults]) => {
+    void loadHistory(api, staff.id)
+      .then((history) => {
         if (requestSequence.current !== sequence) return;
         setEntries(history.entries);
         setAudits(history.changes);
-        setPeriods(periodResults.flatMap((result) => result.periods));
+        setPeriods(history.periods);
       })
       .catch((cause: unknown) => {
         if (requestSequence.current === sequence) setLoadError(errorMessage(cause));
@@ -161,7 +195,11 @@ export function CompensatoryHistoryPanel({
     return () => {
       requestSequence.current += 1;
     };
-  }, [api, staff.id]);
+  }, [api, staff.id, reloadKey]);
+
+  useEffect(() => {
+    if (reversingSourceId) reasonInput.current?.focus();
+  }, [reversingSourceId]);
 
   const allRows = useMemo(
     () => buildCompensatoryHistoryRows({ periods, entries, requests, serviceDay }),
@@ -171,151 +209,115 @@ export function CompensatoryHistoryPanel({
     () => [...new Set(allRows.map((row) => row.year))].sort((a, b) => b - a),
     [allRows],
   );
+  const filtered = year !== "all" || kind !== "all";
   const rows = allRows.filter(
     (row) => (year === "all" || row.year === Number(year)) && (kind === "all" || row.kind === kind),
   );
+  const total = historyImpactTotal(rows);
+  const busy = saving || uncertain;
 
   async function refreshHistory() {
-    const currentYear = new Date().getFullYear();
-    const requestedYears = Array.from(
-      { length: Math.max(0, currentYear - 2024 + 1) },
-      (_, index) => 2024 + index,
-    );
-    const [history, periodResults] = await Promise.all([
-      api.getHistory({ data: { staffId: staff.id } }),
-      Promise.all(
-        requestedYears.map((requestedYear) =>
-          api.listPeriods({ data: { staffId: staff.id, year: requestedYear } }),
-        ),
-      ),
-    ]);
+    const history = await loadHistory(api, staff.id);
     setEntries(history.entries);
     setAudits(history.changes);
-    setPeriods(periodResults.flatMap((result) => result.periods));
+    setPeriods(history.periods);
     setLoadError("");
   }
 
-  async function handleReverse(event: FormEvent<HTMLFormElement>, period: CompensatoryPeriod) {
+  function openReversal(sourceId: string) {
+    setReversingSourceId(sourceId);
+    setReason("");
+    setMovementDate(today());
+    setActionError("");
+    pendingReversal.current = null;
+  }
+
+  async function confirmReversal(
+    event: FormEvent<HTMLFormElement>,
+    target:
+      { kind: "period"; period: CompensatoryPeriod } | { kind: "movement"; entry: LedgerView },
+  ) {
     event.preventDefault();
     const cleanReason = reason.trim();
-    if (!cleanReason || saving) return;
-    if (!staff.isActive) {
-      setLoadError("Reactiva al agente antes de registrar una reversión.");
-      return;
-    }
-    if (period.status !== "active") return;
-    const fingerprint = JSON.stringify({
-      staffId: staff.id,
-      periodId: period.id,
-      reason: cleanReason,
-    });
+    if (!cleanReason || saving || !staff.isActive) return;
+    if (target.kind === "movement" && !movementDate) return;
+    const fingerprint = JSON.stringify(
+      target.kind === "period"
+        ? { staffId: staff.id, periodId: target.period.id, reason: cleanReason }
+        : {
+            staffId: staff.id,
+            entryId: target.entry.id,
+            reason: cleanReason,
+            effectiveDate: movementDate,
+          },
+    );
     if (pendingReversal.current?.fingerprint !== fingerprint) {
       pendingReversal.current = { fingerprint, id: operationId() };
     }
     setSaving(true);
     setUncertain(true);
-    setLoadError("");
+    setActionError("");
     setNotice("");
     try {
-      await api.reversePeriod({
-        data: {
-          operationId: pendingReversal.current.id,
-          staffId: staff.id,
-          periodId: period.id,
-          reason: cleanReason,
-        },
-      });
+      if (target.kind === "period") {
+        await api.reversePeriod({
+          data: {
+            operationId: pendingReversal.current.id,
+            staffId: staff.id,
+            periodId: target.period.id,
+            reason: cleanReason,
+          },
+        });
+      } else {
+        await api.reverseMovement({
+          data: {
+            staffId: staff.id,
+            entryId: target.entry.id,
+            reason: cleanReason,
+            effectiveDate: movementDate,
+            clientOperationId: pendingReversal.current.id,
+          },
+        });
+      }
     } catch (cause) {
-      setLoadError(
+      setActionError(
         `${errorMessage(cause)} Conservamos la operación para reintentar sin duplicar la reversión.`,
       );
-      setUncertain(true);
       setSaving(false);
       return;
     }
     pendingReversal.current = null;
     setUncertain(false);
-    setReversingId("");
+    setReversingSourceId("");
     setReason("");
-    setNotice("Período revertido. Se conservó su registro y la revisión de auditoría.");
+    const done =
+      target.kind === "period"
+        ? "Período revertido. Se conservó su registro y la revisión de auditoría."
+        : "Movimiento revertido con un nuevo asiento; el original se conserva.";
+    setNotice(done);
     const callbackRefreshed = await refreshParentAfterConfirmedWrite(onSaved);
     try {
       await refreshHistory();
-      if (!callbackRefreshed) {
-        setNotice(
-          "Período revertido y el historial se actualizó; la vista contenedora no pudo refrescarse.",
-        );
-      }
+      if (!callbackRefreshed) setNotice(`${done} La vista contenedora no pudo refrescarse.`);
     } catch (cause) {
       setLoadError(
-        `La reversión se confirmó, pero el historial no se pudo actualizar. Vuelve a cargarlo. ${errorMessage(cause)}`,
+        `La reversión se confirmó, pero el historial no se pudo actualizar. ${errorMessage(cause)}`,
       );
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleMovementReverse(event: FormEvent<HTMLFormElement>, entry: LedgerView) {
-    event.preventDefault();
-    const cleanReason = movementReason.trim();
-    if (!cleanReason || !movementDate || saving) return;
-    if (!staff.isActive) {
-      setLoadError("Reactiva al agente antes de registrar una reversión.");
-      return;
-    }
-    if (!canReverseCompensatoryHistoryMovement(entry, entries)) return;
-    const fingerprint = JSON.stringify({
-      staffId: staff.id,
-      entryId: entry.id,
-      reason: cleanReason,
-      effectiveDate: movementDate,
+  function toggle(rowId: string) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
     });
-    if (pendingMovementReversal.current?.fingerprint !== fingerprint) {
-      pendingMovementReversal.current = { fingerprint, id: operationId() };
-    }
-    setSaving(true);
-    setUncertain(true);
-    setLoadError("");
-    setNotice("");
-    try {
-      await api.reverseMovement({
-        data: {
-          staffId: staff.id,
-          entryId: entry.id,
-          reason: cleanReason,
-          effectiveDate: movementDate,
-          clientOperationId: pendingMovementReversal.current.id,
-        },
-      });
-    } catch (cause) {
-      setLoadError(
-        `${errorMessage(cause)} Conservamos la operación para reintentar sin duplicar la reversión.`,
-      );
-      setUncertain(true);
-      setSaving(false);
-      return;
-    }
-    pendingMovementReversal.current = null;
-    setUncertain(false);
-    setReversingMovementId("");
-    setMovementReason("");
-    setNotice("Movimiento revertido con un nuevo asiento; el original se conserva.");
-    const callbackRefreshed = await refreshParentAfterConfirmedWrite(onSaved);
-    try {
-      await refreshHistory();
-      if (!callbackRefreshed) {
-        setNotice(
-          "Movimiento revertido y el historial se actualizó; la vista contenedora no pudo refrescarse.",
-        );
-      }
-    } catch (cause) {
-      setLoadError(
-        `La reversión se confirmó, pero el historial no se pudo actualizar. Vuelve a cargarlo. ${errorMessage(cause)}`,
-      );
-    } finally {
-      setSaving(false);
-    }
   }
+
+  const allExpanded = rows.length > 0 && rows.every((row) => expanded.has(row.id));
 
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="compensatory-history-title">
@@ -331,10 +333,11 @@ export function CompensatoryHistoryPanel({
         <Button
           type="button"
           variant="outline"
+          className="min-h-11"
           disabled={loading || Boolean(loadError) || rows.length === 0}
           onClick={() => downloadCsv(buildCompensatoryHistoryCsv(rows), staff.name)}
         >
-          Descargar CSV filtrado
+          {filtered ? "Descargar CSV filtrado" : "Descargar CSV"}
         </Button>
       </header>
 
@@ -376,270 +379,366 @@ export function CompensatoryHistoryPanel({
           {notice}
         </p>
       )}
-      {loadError && (
-        <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm">
-          {loadError}
+      {!staff.isActive && (
+        <p className="text-sm text-muted-foreground">
+          Agente inactivo: reactivalo para revertir registros.
         </p>
       )}
+
       {loading ? (
         <p role="status" className="py-6 text-center text-sm text-muted-foreground">
           Cargando historial…
         </p>
       ) : loadError ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          No se puede mostrar ni descargar un historial incompleto.
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-md border border-destructive/40 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>{loadError} No se puede mostrar ni descargar un historial incompleto.</p>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 shrink-0"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            Volver a cargar
+          </Button>
+        </div>
+      ) : allRows.length === 0 ? (
+        <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Todavía no hay registros de horas para {staff.name}.
         </p>
       ) : rows.length === 0 ? (
-        <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          No hay registros para estos filtros.
-        </p>
+        <div className="flex flex-col items-center gap-2 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+          <p>No hay registros para estos filtros.</p>
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => {
+              setYear("all");
+              setKind("all");
+            }}
+          >
+            Quitar filtros
+          </Button>
+        </div>
       ) : (
-        <ul className="min-w-0 divide-y rounded-lg border">
-          {rows.map((row) => {
-            const period =
-              row.kind === "period" ? periods.find((item) => item.id === row.sourceId) : undefined;
-            const movement =
-              row.kind === "movement"
-                ? entries.find((item) => item.id === row.sourceId)
-                : undefined;
-            const request =
-              row.kind === "request"
-                ? requests.find((item) => item.id === row.sourceId)
-                : undefined;
-            const canReverseMovement =
-              movement && canReverseCompensatoryHistoryMovement(movement, entries);
-            return (
-              <li key={row.id} className="min-w-0 p-3 sm:p-4">
-                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full border px-2 py-0.5 text-xs font-medium">
-                        {row.kind === "period"
-                          ? "Período"
-                          : row.kind === "movement"
-                            ? "Movimiento"
-                            : "Solicitud"}
-                      </span>
-                      <span className="font-medium">{row.label}</span>
-                      <time className="text-sm text-muted-foreground" dateTime={row.date}>
-                        {row.date}
-                      </time>
-                    </div>
-                    <p className="mt-1 break-words text-sm text-muted-foreground">{row.details}</p>
-                    <p className="mt-2 text-sm">
-                      {row.snapshotMinutes !== null && (
-                        <span className="mr-3">
-                          Snapshot neto: <strong>{minutesLabel(row.snapshotMinutes)}</strong>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+            <p>
+              {rows.length} {rows.length === 1 ? "registro" : "registros"} · Suma del filtro:{" "}
+              <strong className="tabular-nums">
+                {formatHistoryHours(total, { signed: true })}
+              </strong>
+              {!filtered && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  ·{" "}
+                  {total === staff.balanceMinutes
+                    ? "Coincide con el saldo actual."
+                    : `No coincide con el saldo actual (${formatHistoryHours(staff.balanceMinutes)}).`}
+                </span>
+              )}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              onClick={() =>
+                setExpanded(allExpanded ? new Set() : new Set(rows.map((row) => row.id)))
+              }
+            >
+              {allExpanded ? "Cerrar todos los detalles" : "Abrir todos los detalles"}
+            </Button>
+          </div>
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full min-w-[40rem] text-sm">
+              <caption className="sr-only">Libro de horas de {staff.name}</caption>
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                    Fecha
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                    Concepto
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    Impacto
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                    Saldo resultante
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              {rows.map((row) => {
+                const period =
+                  row.kind === "period"
+                    ? periods.find((item) => item.id === row.sourceId)
+                    : undefined;
+                const movement =
+                  row.kind === "movement"
+                    ? entries.find((item) => item.id === row.sourceId)
+                    : undefined;
+                const request =
+                  row.kind === "request"
+                    ? requests.find((item) => item.id === row.sourceId)
+                    : undefined;
+                const canReverse =
+                  staff.isActive &&
+                  (period?.status === "active" ||
+                    Boolean(movement && canReverseCompensatoryHistoryMovement(movement, entries)));
+                const isOpen = expanded.has(row.id);
+                const reversing = reversingSourceId === row.sourceId && canReverse;
+                const detailId = `history-detail-${row.id.replace(/[^a-zA-Z0-9-]/g, "-")}`;
+                return (
+                  <tbody key={row.id} className="border-t">
+                    <tr className="align-top">
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                        <time dateTime={row.date}>{formatHistoryDate(row.date)}</time>
+                      </td>
+                      <th scope="row" className="px-3 py-1 text-left font-normal">
+                        <button
+                          type="button"
+                          className="flex min-h-11 items-center gap-1 text-left font-medium hover:underline"
+                          aria-expanded={isOpen}
+                          aria-controls={detailId}
+                          onClick={() => toggle(row.id)}
+                        >
+                          <ChevronRight
+                            aria-hidden="true"
+                            className={`size-4 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                          />
+                          {row.label}
+                        </button>
+                        <span className="block pl-5 text-xs text-muted-foreground">
+                          {kindNames[row.kind]}
+                          {row.reversed && (
+                            <span className="ml-2 rounded border px-1.5 py-0.5 font-medium text-foreground">
+                              Revertido
+                            </span>
+                          )}
                         </span>
-                      )}
-                      <span>
-                        Impacto real en saldo:{" "}
-                        <strong>{minutesLabel(row.balanceImpactMinutes)}</strong>
-                      </span>
-                    </p>
-                  </div>
-                  {period?.status === "active" && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 shrink-0"
-                      disabled={saving || uncertain}
-                      onClick={() => {
-                        setReversingId(period.id);
-                        setReason("");
-                      }}
-                    >
-                      Revertir período
-                    </Button>
-                  )}
-                  {canReverseMovement && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 shrink-0"
-                      disabled={saving || uncertain}
-                      onClick={() => {
-                        setReversingMovementId(movement.id);
-                        setMovementReason("");
-                        setMovementDate(today());
-                      }}
-                    >
-                      Revertir movimiento
-                    </Button>
-                  )}
-                  {request && onOpenRequest && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="min-h-11 shrink-0"
-                      disabled={saving || uncertain}
-                      onClick={() => onOpenRequest(request.id)}
-                    >
-                      {compensatoryRequestActionLabel(request.phase, request.requestedDate, serviceDay)}
-                    </Button>
-                  )}
-                </div>
-                <details className="mt-3 rounded-md bg-muted/40 px-3 py-2">
-                  <summary className="min-h-8 cursor-pointer text-sm font-medium">
-                    Detalles y auditoría
-                  </summary>
-                  <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-muted-foreground">Actor</dt>
-                      <dd>{row.actor || "No informado"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">Identificador</dt>
-                      <dd className="break-all">{row.sourceId}</dd>
-                    </div>
-                    {row.revision !== null && (
-                      <div>
-                        <dt className="text-muted-foreground">Revisión del período</dt>
-                        <dd>{row.revision}</dd>
-                      </div>
-                    )}
-                    {period?.reversedAt && (
-                      <div>
-                        <dt className="text-muted-foreground">Revertido por</dt>
-                        <dd>
-                          {period.reversedByName} · {period.reversedAt} · {period.reversalReason}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </details>
-                {reversingId === period?.id && period && (
-                  <form
-                    className="mt-3 grid min-w-0 gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
-                    onSubmit={(event) => void handleReverse(event, period)}
-                  >
-                    <label
-                      className="min-w-0 space-y-1 text-sm font-medium"
-                      htmlFor={`period-reversal-${period.id}`}
-                    >
-                      Motivo de reversión
-                      <Input
-                        id={`period-reversal-${period.id}`}
-                        className="min-h-11"
-                        value={reason}
-                        onChange={(event) => setReason(event.currentTarget.value)}
-                        maxLength={1000}
-                        required
-                        disabled={saving}
-                      />
-                    </label>
-                    <p className="text-xs text-muted-foreground sm:col-span-3">
-                      Confirmar agrega un movimiento inverso auditado; el período y sus revisiones
-                      se conservan.
-                    </p>
-                    <Button type="submit" className="min-h-11" disabled={saving || !reason.trim()}>
-                      {saving
-                        ? "Confirmando…"
-                        : uncertain
-                          ? "Reintentar reversión"
-                          : "Confirmar reversión"}
-                    </Button>
-                    {!uncertain && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-11"
-                        disabled={saving}
-                        onClick={() => setReversingId("")}
+                        {row.summary && (
+                          <span className="block pl-5 pt-1 text-xs text-muted-foreground">
+                            {row.summary}
+                          </span>
+                        )}
+                      </th>
+                      <td
+                        className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${impactClass(row)}`}
                       >
-                        Cancelar
-                      </Button>
+                        {row.balanceImpactMinutes === null ? (
+                          <>
+                            <span aria-hidden="true">—</span>
+                            <span className="sr-only">Sin efecto en el saldo</span>
+                          </>
+                        ) : (
+                          formatHistoryHours(row.balanceImpactMinutes, { signed: true })
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                        {row.balanceAfterMinutes === null ? (
+                          <span className="text-muted-foreground">—</span>
+                        ) : (
+                          formatHistoryHours(row.balanceAfterMinutes)
+                        )}
+                      </td>
+                      <td className="px-3 py-1 text-right">
+                        {canReverse && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            aria-label={`Revertir ${row.label}`}
+                            disabled={busy}
+                            onClick={() => openReversal(row.sourceId)}
+                          >
+                            <Undo2 aria-hidden="true" />
+                            Revertir
+                          </Button>
+                        )}
+                        {request && onOpenRequest && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="min-h-11"
+                            disabled={busy}
+                            onClick={() => onOpenRequest(request.id)}
+                          >
+                            {compensatoryRequestActionLabel(
+                              request.phase,
+                              request.requestedDate,
+                              serviceDay,
+                            )}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                    <tr id={detailId} hidden={!isOpen}>
+                      <td colSpan={5} className="bg-muted/30 px-3 pb-3 pl-8 pt-1">
+                        <dl className="grid gap-3 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                          {row.reason && (
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">Detalle</dt>
+                              <dd className="break-words">
+                                <CompensatoryReasonText reason={row.reason} />
+                              </dd>
+                            </div>
+                          )}
+                          <div className="space-y-2">
+                            {row.periodNetMinutes !== null && (
+                              <div>
+                                <dt className="text-xs text-muted-foreground">Neto del período</dt>
+                                <dd className="tabular-nums">
+                                  {formatHistoryHours(row.periodNetMinutes)}
+                                </dd>
+                              </div>
+                            )}
+                            <div>
+                              <dt className="text-xs text-muted-foreground">Registrado por</dt>
+                              <dd>{row.actor || "No informado"}</dd>
+                            </div>
+                          </div>
+                        </dl>
+                        <details className="mt-2 text-xs text-muted-foreground">
+                          <summary className="min-h-8 cursor-pointer">Datos de soporte</summary>
+                          <p className="break-all">Identificador: {row.sourceId}</p>
+                          {row.revision !== null && <p>Revisión del período: {row.revision}</p>}
+                        </details>
+                      </td>
+                    </tr>
+                    {reversing && (period || movement) && (
+                      <tr>
+                        <td colSpan={5} className="px-3 pb-3 pl-8">
+                          <form
+                            className="grid min-w-0 gap-2 rounded-md border border-destructive/40 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
+                            onSubmit={(event) =>
+                              void confirmReversal(
+                                event,
+                                period
+                                  ? { kind: "period", period }
+                                  : { kind: "movement", entry: movement! },
+                              )
+                            }
+                          >
+                            <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                              <label
+                                className="min-w-0 space-y-1 text-sm font-medium"
+                                htmlFor={`reversal-reason-${detailId}`}
+                              >
+                                Motivo de reversión
+                                <Input
+                                  ref={reasonInput}
+                                  id={`reversal-reason-${detailId}`}
+                                  className="min-h-11"
+                                  value={reason}
+                                  onChange={(event) => setReason(event.currentTarget.value)}
+                                  maxLength={1000}
+                                  required
+                                  disabled={saving}
+                                />
+                              </label>
+                              {movement && (
+                                <label
+                                  className="space-y-1 text-sm font-medium"
+                                  htmlFor={`reversal-date-${detailId}`}
+                                >
+                                  Fecha efectiva
+                                  <Input
+                                    id={`reversal-date-${detailId}`}
+                                    className="min-h-11"
+                                    type="date"
+                                    value={movementDate}
+                                    onChange={(event) => setMovementDate(event.currentTarget.value)}
+                                    required
+                                    disabled={saving}
+                                  />
+                                </label>
+                              )}
+                            </div>
+                            <Button
+                              type="submit"
+                              variant="destructive"
+                              className="min-h-11"
+                              disabled={
+                                saving || !reason.trim() || (Boolean(movement) && !movementDate)
+                              }
+                            >
+                              {saving
+                                ? "Confirmando…"
+                                : uncertain
+                                  ? "Reintentar reversión"
+                                  : "Confirmar reversión"}
+                            </Button>
+                            {!uncertain && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="min-h-11"
+                                disabled={saving}
+                                onClick={() => setReversingSourceId("")}
+                              >
+                                Cancelar
+                              </Button>
+                            )}
+                            {actionError && (
+                              <p role="alert" className="text-sm text-destructive sm:col-span-3">
+                                {actionError}
+                              </p>
+                            )}
+                            <p className="text-xs text-muted-foreground sm:col-span-3">
+                              {period
+                                ? "Confirmar agrega un movimiento inverso auditado; el período y sus revisiones se conservan."
+                                : "La reversión se agrega como un movimiento nuevo; el original permanece en el historial."}
+                            </p>
+                          </form>
+                        </td>
+                      </tr>
                     )}
-                  </form>
-                )}
-                {reversingMovementId === movement?.id && movement && canReverseMovement && (
-                  <form
-                    className="mt-3 grid min-w-0 gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,auto)_auto_auto] sm:items-end"
-                    onSubmit={(event) => void handleMovementReverse(event, movement)}
-                  >
-                    <label
-                      className="min-w-0 space-y-1 text-sm font-medium"
-                      htmlFor={`movement-reversal-reason-${movement.id}`}
-                    >
-                      Motivo de reversión
-                      <Input
-                        id={`movement-reversal-reason-${movement.id}`}
-                        className="min-h-11"
-                        value={movementReason}
-                        onChange={(event) => setMovementReason(event.currentTarget.value)}
-                        maxLength={1000}
-                        required
-                        disabled={saving}
-                      />
-                    </label>
-                    <label
-                      className="space-y-1 text-sm font-medium"
-                      htmlFor={`movement-reversal-date-${movement.id}`}
-                    >
-                      Fecha efectiva
-                      <Input
-                        id={`movement-reversal-date-${movement.id}`}
-                        className="min-h-11"
-                        type="date"
-                        value={movementDate}
-                        onChange={(event) => setMovementDate(event.currentTarget.value)}
-                        required
-                        disabled={saving}
-                      />
-                    </label>
-                    <p className="text-xs text-muted-foreground sm:col-span-4">
-                      La reversión se agrega como un movimiento nuevo; el original permanece en el
-                      historial.
-                    </p>
-                    <Button
-                      type="submit"
-                      className="min-h-11"
-                      disabled={saving || !movementReason.trim() || !movementDate}
-                    >
-                      {saving
-                        ? "Confirmando…"
-                        : uncertain
-                          ? "Reintentar reversión"
-                          : "Confirmar reversión"}
-                    </Button>
-                    {!uncertain && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-11"
-                        disabled={saving}
-                        onClick={() => setReversingMovementId("")}
-                      >
-                        Cancelar
-                      </Button>
-                    )}
-                  </form>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+        </>
       )}
 
       <details className="rounded-lg border bg-card">
         <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
-          Auditoría del perfil · {audits.length} cambios
+          Auditoría del perfil · {audits.length} {audits.length === 1 ? "cambio" : "cambios"}
         </summary>
         <div className="px-4 pb-4 text-sm">
           {audits.length ? (
             <ul className="space-y-3">
-              {audits.map((audit) => (
-                <li key={audit.id} className="border-b pb-3">
-                  <p className="font-medium">
-                    {audit.createdAt} · {audit.actorName}
-                  </p>
-                  <p>{audit.reason}</p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <p>Antes: {JSON.stringify(audit.before ?? {})}</p>
-                    <p>Después: {JSON.stringify(audit.after)}</p>
-                  </div>
-                </li>
-              ))}
+              {audits.map((audit) => {
+                const changes = describeStaffAuditChanges(audit.before, audit.after);
+                return (
+                  <li key={audit.id} className="border-b pb-3">
+                    <p className="font-medium">
+                      {formatHistoryDate(audit.createdAt)} · {audit.actorName}
+                    </p>
+                    <p className="text-muted-foreground">{audit.reason}</p>
+                    {changes.length ? (
+                      <dl className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+                        {changes.map((change) => (
+                          <div key={change.label} className="contents">
+                            <dt className="text-muted-foreground">{change.label}</dt>
+                            <dd>
+                              {change.before} → {change.after}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : (
+                      <p className="text-muted-foreground">Sin cambios de datos.</p>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="text-muted-foreground">No hay cambios de perfil registrados.</p>
