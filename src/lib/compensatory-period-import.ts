@@ -23,8 +23,13 @@ export type PeriodDetail = {
   taken: PeriodDetailItem[];
   takenHours: number;
   netHours: number;
+  /** Coordination's reconciliation of the imported net: signed hours and why. */
+  adjustment?: { hours: number; reason: string };
   note?: string;
 };
+
+/** A reconciled net for one row; `netMinutes` is null when the typed value is not valid. */
+export type PeriodAdjustment = { netMinutes: number | null; reason: string };
 
 export type PeriodImportRow = {
   dni: string | null;
@@ -53,6 +58,9 @@ export type PlannedPeriodRow = {
   generatedMinutes: number;
   externalTakenMinutes: number;
   netMinutes: number;
+  /** Net computed from the file, before any reconciliation. */
+  originalNetMinutes: number;
+  adjustmentMinutes: number;
   capped: boolean;
   reason: string;
   detail: PeriodDetail | null;
@@ -117,7 +125,11 @@ export function parsePeriodImportFile(
 export function planPeriodImport(
   file: PeriodImportFile,
   staff: PeriodImportStaff[],
-  options: { currentYear: number; assignments?: Record<number, string> },
+  options: {
+    currentYear: number;
+    assignments?: Record<number, string>;
+    adjustments?: Record<number, PeriodAdjustment>;
+  },
 ): { fileIssues: string[]; rows: PlannedPeriodRow[] } {
   const fileIssues =
     file.year === options.currentYear
@@ -139,7 +151,28 @@ export function planPeriodImport(
       );
     else if (!person.isActive) issues.push("Agente inactivo.");
     const externalTakenMinutes = Math.min(row.externalTakenMinutes, row.generatedMinutes);
-    const reason = JSON.stringify(row.detail ?? {});
+    const originalNetMinutes = row.generatedMinutes - externalTakenMinutes;
+    const adjustment = options.adjustments?.[index];
+    let netMinutes = originalNetMinutes;
+    let detail = row.detail ?? {};
+    if (adjustment) {
+      const valid =
+        adjustment.netMinutes !== null &&
+        Number.isSafeInteger(adjustment.netMinutes) &&
+        adjustment.netMinutes >= 0;
+      if (!valid) issues.push("Indicá el neto conciliado en horas (0 o más).");
+      else if (adjustment.netMinutes !== originalNetMinutes) {
+        const note = adjustment.reason.trim();
+        if (!note) issues.push("Indicá el motivo de la conciliación.");
+        netMinutes = adjustment.netMinutes as number;
+        detail = {
+          ...(isRecord(detail) ? detail : {}),
+          netHours: netMinutes / 60,
+          adjustment: { hours: (netMinutes - originalNetMinutes) / 60, reason: note },
+        };
+      }
+    }
+    const reason = JSON.stringify(detail);
     if (reason.length > MAX_REASON_LENGTH)
       issues.push(`El detalle supera los ${MAX_REASON_LENGTH} caracteres.`);
     return {
@@ -149,9 +182,11 @@ export function planPeriodImport(
       staffId: person?.id ?? null,
       staffName: person?.name ?? null,
       assigned: Boolean(assignedId && person),
-      generatedMinutes: row.generatedMinutes,
+      generatedMinutes: netMinutes + externalTakenMinutes,
       externalTakenMinutes,
-      netMinutes: row.generatedMinutes - externalTakenMinutes,
+      netMinutes,
+      originalNetMinutes,
+      adjustmentMinutes: netMinutes - originalNetMinutes,
       capped: externalTakenMinutes !== row.externalTakenMinutes,
       reason,
       detail: parsePeriodDetail(reason),
@@ -189,6 +224,10 @@ export function buildPeriodPayload(
   };
 }
 
+const isAdjustment = (value: unknown) =>
+  value === undefined ||
+  (isRecord(value) && typeof value["hours"] === "number" && typeof value["reason"] === "string");
+
 const isItem = (value: unknown): value is PeriodDetailItem =>
   Array.isArray(value) &&
   value.length === 3 &&
@@ -216,7 +255,8 @@ export function parsePeriodDetail(reason: string): PeriodDetail | null {
     !Array.isArray(data["trips"]) ||
     !data["trips"].every(isItem) ||
     !Array.isArray(data["taken"]) ||
-    !data["taken"].every(isItem)
+    !data["taken"].every(isItem) ||
+    !isAdjustment(data["adjustment"])
   )
     return null;
   return data as PeriodDetail;
@@ -227,6 +267,12 @@ export function formatDetailHours(hours: number): string {
   const whole = Math.trunc(total / 60);
   const minutes = Math.abs(total % 60);
   return minutes ? `${whole} h ${minutes} min` : `${whole} h`;
+}
+
+/** Hours with an explicit sign: "+2 h", "−4 h 30 min". */
+export function signedDetailHours(hours: number): string {
+  if (hours === 0) return formatDetailHours(0);
+  return `${hours > 0 ? "+" : "−"}${formatDetailHours(Math.abs(hours))}`;
 }
 
 const items = (list: PeriodDetailItem[]) =>
@@ -243,6 +289,12 @@ export function describePeriodDetail(detail: PeriodDetail): string[] {
         ? `${items(detail.taken)} (total ${formatDetailHours(detail.takenHours)})`
         : "ninguno"
     }`,
+    ...(detail.adjustment
+      ? [
+          `Conciliación ${signedDetailHours(detail.adjustment.hours)}` +
+            (detail.adjustment.reason ? `: ${detail.adjustment.reason}` : ""),
+        ]
+      : []),
     [
       `Neto ${formatDetailHours(detail.netHours)}`,
       detail.status === "closed" ? "Cierre" : "Provisorio",
