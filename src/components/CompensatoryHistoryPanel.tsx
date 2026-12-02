@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ChevronRight, Undo2 } from "lucide-react";
+import { ChevronRight, Download, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CompensatoryReasonText } from "@/components/CompensatoryReasonText";
@@ -50,7 +50,8 @@ type LoadedHistory = {
   changes: StaffAuditView[];
 };
 
-const kindNames = { period: "Período", movement: "Movimiento", request: "Solicitud" } as const;
+const filterControlClass =
+  "h-9 rounded-md border bg-background px-2 text-sm text-foreground max-[620px]:min-h-11";
 
 export async function refreshParentAfterConfirmedWrite(onSaved?: () => void | Promise<void>) {
   try {
@@ -320,59 +321,68 @@ export function CompensatoryHistoryPanel({
   const allExpanded = rows.length > 0 && rows.every((row) => expanded.has(row.id));
 
   return (
-    <section className="min-w-0 space-y-4" aria-labelledby="compensatory-history-title">
-      <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section className="min-w-0 space-y-3" aria-labelledby="compensatory-history-title">
+      <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <h2 id="compensatory-history-title" className="text-lg font-semibold">
-            Historial de horas
+          <h2 id="compensatory-history-title" className="text-base font-semibold">
+            Historial de horas<span className="sr-only"> de {staff.name}</span>
           </h2>
-          <p className="text-sm text-muted-foreground">
-            {staff.name} · períodos, movimientos y solicitudes
-          </p>
+          {!loading && !loadError && rows.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {rows.length} {rows.length === 1 ? "registro" : "registros"} · Suma del filtro{" "}
+              <strong className="font-semibold tabular-nums text-foreground">
+                {formatHistoryHours(total, { signed: true })}
+              </strong>
+              {!filtered &&
+                (total === staff.balanceMinutes
+                  ? " · Coincide con el saldo actual."
+                  : ` · No coincide con el saldo actual (${formatHistoryHours(staff.balanceMinutes)}).`)}
+            </p>
+          )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={loading || Boolean(loadError) || rows.length === 0}
-          onClick={() => downloadCsv(buildCompensatoryHistoryCsv(rows), staff.name)}
-        >
-          {filtered ? "Descargar CSV filtrado" : "Descargar CSV"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            Año
+            <select
+              aria-label="Filtrar historial por año"
+              className={filterControlClass}
+              value={year}
+              onChange={(event) => setYear(event.currentTarget.value)}
+            >
+              <option value="all">Todos</option>
+              {years.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            Tipo
+            <select
+              aria-label="Filtrar historial por tipo"
+              className={filterControlClass}
+              value={kind}
+              onChange={(event) => setKind(event.currentTarget.value)}
+            >
+              <option value="all">Todos</option>
+              <option value="period">Períodos</option>
+              <option value="movement">Movimientos</option>
+              <option value="request">Solicitudes</option>
+            </select>
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 max-[620px]:min-h-11"
+            disabled={loading || Boolean(loadError) || rows.length === 0}
+            onClick={() => downloadCsv(buildCompensatoryHistoryCsv(rows), staff.name)}
+          >
+            <Download aria-hidden="true" />
+            {filtered ? "Descargar CSV filtrado" : "Descargar CSV"}
+          </Button>
+        </div>
       </header>
-
-      <div className="grid grid-cols-2 gap-2 sm:max-w-xl">
-        <label className="space-y-1 text-sm font-medium">
-          <span>Año</span>
-          <select
-            aria-label="Filtrar historial por año"
-            className="min-h-11 w-full rounded-md border bg-background px-3"
-            value={year}
-            onChange={(event) => setYear(event.currentTarget.value)}
-          >
-            <option value="all">Todos</option>
-            {years.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm font-medium">
-          <span>Tipo</span>
-          <select
-            aria-label="Filtrar historial por tipo"
-            className="min-h-11 w-full rounded-md border bg-background px-3"
-            value={kind}
-            onChange={(event) => setKind(event.currentTarget.value)}
-          >
-            <option value="all">Todos</option>
-            <option value="period">Períodos</option>
-            <option value="movement">Movimientos</option>
-            <option value="request">Solicitudes</option>
-          </select>
-        </label>
-      </div>
 
       {notice && (
         <p role="status" className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
@@ -425,52 +435,35 @@ export function CompensatoryHistoryPanel({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-            <p>
-              {rows.length} {rows.length === 1 ? "registro" : "registros"} · Suma del filtro:{" "}
-              <strong className="tabular-nums">
-                {formatHistoryHours(total, { signed: true })}
-              </strong>
-              {!filtered && (
-                <span className="text-muted-foreground">
-                  {" "}
-                  ·{" "}
-                  {total === staff.balanceMinutes
-                    ? "Coincide con el saldo actual."
-                    : `No coincide con el saldo actual (${formatHistoryHours(staff.balanceMinutes)}).`}
-                </span>
-              )}
-            </p>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              onClick={() =>
-                setExpanded(allExpanded ? new Set() : new Set(rows.map((row) => row.id)))
-              }
-            >
-              {allExpanded ? "Cerrar todos los detalles" : "Abrir todos los detalles"}
-            </Button>
-          </div>
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full min-w-[40rem] text-sm">
               <caption className="sr-only">Libro de horas de {staff.name}</caption>
               <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-3 py-2 text-left font-medium">
+                  <th scope="col" className="w-28 px-3 py-2 text-left font-medium">
                     Fecha
                   </th>
                   <th scope="col" className="px-3 py-2 text-left font-medium">
                     Concepto
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                  <th scope="col" className="w-24 px-3 py-2 text-right font-medium">
                     Impacto
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">
+                  <th scope="col" className="w-32 px-3 py-2 text-right font-medium">
                     Saldo resultante
                   </th>
-                  <th scope="col" className="px-3 py-2">
-                    <span className="sr-only">Acciones</span>
+                  <th scope="col" className="px-3 py-1 text-right font-medium">
+                    <span className="sr-only">Acciones · </span>
+                    <button
+                      type="button"
+                      className="min-h-8 rounded px-1 hover:text-foreground hover:underline"
+                      onClick={() =>
+                        setExpanded(allExpanded ? new Set() : new Set(rows.map((row) => row.id)))
+                      }
+                    >
+                      {allExpanded ? "Cerrar todos" : "Abrir todos"}
+                      <span className="sr-only"> los detalles</span>
+                    </button>
                   </th>
                 </tr>
               </thead>
@@ -496,40 +489,39 @@ export function CompensatoryHistoryPanel({
                 const detailId = `history-detail-${row.id.replace(/[^a-zA-Z0-9-]/g, "-")}`;
                 return (
                   <tbody key={row.id} className="border-t">
-                    <tr className="align-top">
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                    <tr className="align-middle">
+                      <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted-foreground">
                         <time dateTime={row.date}>{formatHistoryDate(row.date)}</time>
                       </td>
                       <th scope="row" className="px-3 py-1 text-left font-normal">
-                        <button
-                          type="button"
-                          className="flex min-h-11 items-center gap-1 text-left font-medium hover:underline"
-                          aria-expanded={isOpen}
-                          aria-controls={detailId}
-                          onClick={() => toggle(row.id)}
-                        >
-                          <ChevronRight
-                            aria-hidden="true"
-                            className={`size-4 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`}
-                          />
-                          {row.label}
-                        </button>
-                        <span className="block pl-5 text-xs text-muted-foreground">
-                          {kindNames[row.kind]}
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          <button
+                            type="button"
+                            className="flex min-h-9 items-center gap-1 text-left font-medium hover:underline max-[620px]:min-h-11"
+                            aria-expanded={isOpen}
+                            aria-controls={detailId}
+                            onClick={() => toggle(row.id)}
+                          >
+                            <ChevronRight
+                              aria-hidden="true"
+                              className={`size-4 shrink-0 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                            />
+                            {row.label}
+                          </button>
                           {row.reversed && (
-                            <span className="ml-2 rounded border px-1.5 py-0.5 font-medium text-foreground">
+                            <span className="rounded border px-1.5 py-0.5 text-xs font-medium">
                               Revertido
                             </span>
                           )}
-                        </span>
+                        </div>
                         {row.summary && (
-                          <span className="block pl-5 pt-1 text-xs text-muted-foreground">
+                          <span className="block pb-1 pl-5 text-xs text-muted-foreground">
                             {row.summary}
                           </span>
                         )}
                       </th>
                       <td
-                        className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${impactClass(row)}`}
+                        className={`whitespace-nowrap px-3 py-1.5 text-right font-medium tabular-nums ${impactClass(row)}`}
                       >
                         {row.balanceImpactMinutes === null ? (
                           <>
@@ -540,7 +532,7 @@ export function CompensatoryHistoryPanel({
                           formatHistoryHours(row.balanceImpactMinutes, { signed: true })
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">
                         {row.balanceAfterMinutes === null ? (
                           <span className="text-muted-foreground">—</span>
                         ) : (
@@ -552,7 +544,7 @@ export function CompensatoryHistoryPanel({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            className="h-9 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive max-[620px]:min-h-11"
                             aria-label={`Revertir ${row.label}`}
                             disabled={busy}
                             onClick={() => openReversal(row.sourceId)}
@@ -565,7 +557,7 @@ export function CompensatoryHistoryPanel({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-11"
+                            className="h-9 px-2 max-[620px]:min-h-11"
                             disabled={busy}
                             onClick={() => onOpenRequest(request.id)}
                           >
@@ -708,7 +700,7 @@ export function CompensatoryHistoryPanel({
       )}
 
       <details className="rounded-lg border bg-card">
-        <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
+        <summary className="min-h-9 cursor-pointer px-4 py-2 text-sm font-medium max-[620px]:min-h-11">
           Auditoría del perfil · {audits.length} {audits.length === 1 ? "cambio" : "cambios"}
         </summary>
         <div className="px-4 pb-4 text-sm">
