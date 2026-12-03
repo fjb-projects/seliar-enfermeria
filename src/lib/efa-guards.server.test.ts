@@ -481,4 +481,77 @@ describe("EFA guard lifecycle service", () => {
     expect(db.guards[0]).toEqual(guardBefore);
     expect(db.guardAudit).toEqual(auditBefore);
   });
+
+  it("lets an administrator finalize another user's forgotten guard at the real end time", async () => {
+    const db = createStore();
+    const service = createEfaGuardsService(db.store, { newId: () => "guard-1" });
+    await service.start("owner-1", { declaredAtCentral: true });
+    db.hygienePeriods.push({
+      id: "open",
+      guardId: "guard-1",
+      availableAt: null,
+      notInformed: false,
+    });
+    db.setNow(new Date("2026-10-07T08:00:00.000Z"));
+    db.setActor({ isActive: true, roles: ["admin"] });
+
+    await service.finalizeAsAdmin("admin-1", {
+      guardId: "guard-1",
+      expectedVersion: 1,
+      endedAt: new Date("2026-10-06T18:00:00Z"),
+    });
+
+    expect(db.guards[0]).toMatchObject({
+      ownerUserId: "owner-1",
+      endedAt: new Date("2026-10-06T18:00:00Z"),
+      version: 2,
+    });
+    expect(db.guardAudit.at(-1)).toMatchObject({
+      actorUserId: "admin-1",
+      action: "ended",
+      versionBefore: 1,
+      versionAfter: 2,
+      beforeState: { endedAt: null },
+      afterState: { endedAt: "2026-10-06T18:00:00.000Z" },
+    });
+    expect(db.hygienePeriods[0]!.notInformed).toBe(true);
+    expect(db.hygieneClosures).toEqual([
+      { guardId: "guard-1", actorUserId: "admin-1", operationId: "guard-1" },
+    ]);
+  });
+
+  it("rejects finalizing without administration, a closed guard, or an end outside start and now", async () => {
+    const db = createStore();
+    const service = createEfaGuardsService(db.store, { newId: () => "guard-1" });
+    await service.start("owner-1", { declaredAtCentral: true });
+    db.setNow(new Date("2026-10-06T20:00:00.000Z"));
+    const input = (endedAt: string, expectedVersion = 1) => ({
+      guardId: "guard-1",
+      expectedVersion,
+      endedAt: new Date(endedAt),
+    });
+    const guardBefore = { ...db.guards[0]! };
+
+    db.setActor({ isActive: true, roles: ["efa"] });
+    await expect(service.finalizeAsAdmin("efa-1", input("2026-10-06T18:00:00Z"))).rejects.toThrow(
+      /administraci/i,
+    );
+    db.setActor({ isActive: true, roles: ["admin"] });
+    await expect(service.finalizeAsAdmin("admin-1", input("2026-10-06T09:00:00Z"))).rejects.toThrow(
+      "La hora de cierre no puede ser anterior al inicio.",
+    );
+    await expect(service.finalizeAsAdmin("admin-1", input("2026-10-06T21:00:00Z"))).rejects.toThrow(
+      "La hora de cierre no puede ser posterior a la hora actual.",
+    );
+    await expect(
+      service.finalizeAsAdmin("admin-1", input("2026-10-06T18:00:00Z", 7)),
+    ).rejects.toThrow(/cambió/i);
+    expect(db.guards[0]).toEqual(guardBefore);
+    expect(db.hygieneClosures).toEqual([]);
+
+    await service.finalizeAsAdmin("admin-1", input("2026-10-06T18:00:00Z"));
+    await expect(
+      service.finalizeAsAdmin("admin-1", input("2026-10-06T19:00:00Z", 2)),
+    ).rejects.toThrow("La guardia ya está terminada.");
+  });
 });
