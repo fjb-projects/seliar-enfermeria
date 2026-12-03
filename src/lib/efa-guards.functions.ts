@@ -78,3 +78,13 @@ export const correctEfaGuardEnd = createServerFn({ method: "POST" })
       service.correctEnd(access.userId, { ...data, endedAt: new Date(data.endedAt) }),
     );
   });
+
+/** Administrators close a guard its owner left open, at the stated real end time. */
+export const finalizeEfaGuardAsAdmin = createServerFn({ method: "POST" })
+  .validator((data: unknown) => guardCorrectionSchema.parse(data))
+  .handler(async ({ data }) => {
+    const access = requireAdministrator(await currentAccessSession());
+    return getService().then((service) =>
+      service.finalizeAsAdmin(access.userId, { ...data, endedAt: new Date(data.endedAt) }),
+    );
+  });

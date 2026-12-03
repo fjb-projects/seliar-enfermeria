@@ -1,3 +1,5 @@
+import { describePeriodDetail, parsePeriodDetail } from "./compensatory-period-import";
+
 export type CompensatoryHistoryPeriod = {
   id: string;
   year: number;
@@ -67,9 +69,14 @@ export type CompensatoryHistoryRow = {
   date: string;
   year: number;
   label: string;
-  details: string;
-  snapshotMinutes: number | null;
+  /** Short secondary line: request state, or who reversed a period and why. Never the reason. */
+  summary: string;
+  /** Raw reason as stored; an imported monthly breakdown is JSON (see CompensatoryReasonText). */
+  reason: string;
+  periodNetMinutes: number | null;
   balanceImpactMinutes: number | null;
+  balanceAfterMinutes: number | null;
+  reversed: boolean;
   actor: string;
   revision: number | null;
   sourceId: string;
@@ -88,19 +95,33 @@ export function isExpiredPendingRequest(
   request: { phase?: string | undefined; requestedDate?: string | null | undefined },
   serviceDay?: string,
 ) {
-  return request.phase === "pending" && Boolean(
-    request.requestedDate && serviceDay &&
-    /^\d{4}-\d{2}-\d{2}$/.test(request.requestedDate) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(serviceDay) && request.requestedDate < serviceDay,
+  return (
+    request.phase === "pending" &&
+    Boolean(
+      request.requestedDate &&
+      serviceDay &&
+      /^\d{4}-\d{2}-\d{2}$/.test(request.requestedDate) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(serviceDay) &&
+      request.requestedDate < serviceDay,
+    )
   );
 }
 
-export function compensatoryRequestPhaseLabel(phase?: string, requestedDate?: string | null, serviceDay?: string) {
-  if (isExpiredPendingRequest({ phase, requestedDate }, serviceDay)) return "Sin resolución · Fecha vencida";
+export function compensatoryRequestPhaseLabel(
+  phase?: string,
+  requestedDate?: string | null,
+  serviceDay?: string,
+) {
+  if (isExpiredPendingRequest({ phase, requestedDate }, serviceDay))
+    return "Sin resolución · Fecha vencida";
   return phase ? (requestPhaseLabels[phase] ?? "Estado no disponible") : "Estado no informado";
 }
 
-export function compensatoryRequestActionLabel(phase?: string, requestedDate?: string | null, serviceDay?: string) {
+export function compensatoryRequestActionLabel(
+  phase?: string,
+  requestedDate?: string | null,
+  serviceDay?: string,
+) {
   if (isExpiredPendingRequest({ phase, requestedDate }, serviceDay)) return "Ver solicitud";
   return phase === "unclassified" || phase === "pending" ? "Revisar solicitud" : "Ver solicitud";
 }
@@ -113,6 +134,32 @@ function yearOf(value: string | Date | undefined, fallback = new Date().getFullY
 function dateValue(value: string | Date | undefined) {
   if (!value) return "";
   return value instanceof Date ? value.toISOString() : value;
+}
+
+/** "2026-01-31" or an ISO timestamp -> "31/01/2026". */
+export function formatHistoryDate(value: string | Date | null | undefined) {
+  const match = dateValue(value ?? undefined).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "Sin fecha";
+}
+
+/** Minutes as hours: "8 h", "1 h 30 min", "45 min"; signed adds "+" to credits. */
+export function formatHistoryHours(minutes: number, options: { signed?: boolean } = {}) {
+  const sign = minutes < 0 ? "−" : options.signed && minutes > 0 ? "+" : "";
+  const absolute = Math.abs(minutes);
+  const hours = Math.floor(absolute / 60);
+  const rest = absolute % 60;
+  const text = hours ? `${hours} h${rest ? ` ${rest} min` : ""}` : rest ? `${rest} min` : "0 h";
+  return `${sign}${text}`;
+}
+
+/** Sum of the balance effect of the given rows (rows without effect are ignored). */
+export function historyImpactTotal(rows: readonly CompensatoryHistoryRow[]) {
+  return rows.reduce((sum, row) => sum + (row.balanceImpactMinutes ?? 0), 0);
+}
+
+function lastBalance(entries: readonly CompensatoryHistoryLedgerEntry[]) {
+  const known = entries.filter((entry) => entry.balanceAfterMinutes !== undefined);
+  return known.length ? (known[known.length - 1]!.balanceAfterMinutes ?? null) : null;
 }
 
 function periodLabel(period: CompensatoryHistoryPeriod) {
@@ -132,33 +179,36 @@ export function buildCompensatoryHistoryRows({
   requests: readonly CompensatoryHistoryRequest[];
   serviceDay?: string | undefined;
 }): CompensatoryHistoryRow[] {
+  const reversedEntryIds = new Set(
+    entries.map((entry) => entry.reversesEntryId).filter((id): id is string => Boolean(id)),
+  );
+  const periodsById = new Map(periods.map((period) => [period.id, period]));
+
   const periodRows = periods.map((period): CompensatoryHistoryRow => {
-    const effects = entries.filter((entry) => entry.compensatoryPeriodId === period.id);
-    const balanceImpactMinutes = effects.reduce((sum, entry) => sum + entry.minutes, 0);
-    const reversalDetail =
-      period.status === "reversed"
-        ? [period.reversedAt, period.reversedByName, period.reversalReason]
-            .filter(Boolean)
-            .join(" · ")
-        : "Período activo";
-    const snapshot = period.netMinutes;
-    const details = [
-      period.reason,
-      `Neto informado: ${snapshot} min`,
-      `Impacto en saldo: ${balanceImpactMinutes} min`,
-      reversalDetail,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const records = entries.filter(
+      (entry) => entry.compensatoryPeriodId === period.id && entry.periodEffect !== "reversal",
+    );
+    const reversed = period.status === "reversed";
+    const summary = reversed
+      ? [
+          `Revertido el ${formatHistoryDate(period.reversedAt)}`,
+          period.reversedByName ? `por ${period.reversedByName}` : "",
+        ]
+          .filter(Boolean)
+          .join(" ") + (period.reversalReason ? ` · ${period.reversalReason}` : "")
+      : "";
     return {
       id: `period:${period.id}`,
       kind: "period",
       date: period.effectiveDate,
       year: period.year,
       label: periodLabel(period),
-      details,
-      snapshotMinutes: snapshot,
-      balanceImpactMinutes,
+      summary,
+      reason: period.reason,
+      periodNetMinutes: period.netMinutes,
+      balanceImpactMinutes: records.reduce((sum, entry) => sum + entry.minutes, 0),
+      balanceAfterMinutes: lastBalance(records),
+      reversed,
       actor: period.actorName,
       revision: period.revision,
       sourceId: period.id,
@@ -166,25 +216,35 @@ export function buildCompensatoryHistoryRows({
   });
 
   const movementRows = entries
-    .filter((entry) => !entry.compensatoryPeriodId)
-    .map((entry): CompensatoryHistoryRow => ({
-      id: `movement:${entry.id}`,
-      kind: "movement",
-      date: entry.effectiveDate ?? dateValue(entry.createdAt),
-      year: yearOf(entry.effectiveDate ?? dateValue(entry.createdAt)),
-      label:
-        entry.kind === "reversal"
-          ? "Reversión de movimiento"
-          : entry.kind === "request_consumption"
-            ? "Consumo de solicitud"
-            : "Ajuste de saldo",
-      details: entry.reason ?? "Movimiento registrado",
-      snapshotMinutes: null,
-      balanceImpactMinutes: entry.minutes,
-      actor: entry.actorName ?? "",
-      revision: null,
-      sourceId: entry.id,
-    }));
+    .filter((entry) => !entry.compensatoryPeriodId || entry.periodEffect === "reversal")
+    .map((entry): CompensatoryHistoryRow => {
+      const date = entry.effectiveDate ?? dateValue(entry.createdAt);
+      const period = entry.compensatoryPeriodId
+        ? periodsById.get(entry.compensatoryPeriodId)
+        : undefined;
+      return {
+        id: `movement:${entry.id}`,
+        kind: "movement",
+        date,
+        year: yearOf(date),
+        label: entry.compensatoryPeriodId
+          ? `Reversión del ${period ? periodLabel(period).replace(/^Período/, "período") : "período"}`
+          : entry.kind === "reversal"
+            ? "Reversión de movimiento"
+            : entry.kind === "request_consumption"
+              ? "Consumo de solicitud"
+              : "Ajuste de saldo",
+        summary: "",
+        reason: entry.reason ?? period?.reversalReason ?? "",
+        periodNetMinutes: null,
+        balanceImpactMinutes: entry.minutes,
+        balanceAfterMinutes: entry.balanceAfterMinutes ?? null,
+        reversed: reversedEntryIds.has(entry.id),
+        actor: entry.actorName ?? "",
+        revision: null,
+        sourceId: entry.id,
+      };
+    });
 
   const requestRows = requests.map((request): CompensatoryHistoryRow => {
     const date =
@@ -193,14 +253,15 @@ export function buildCompensatoryHistoryRows({
       request.submittedAt ??
       dateValue(request.createdAt);
     const amount = request.requestedMinutes ?? null;
-    const details = [
-      request.requesterName,
+    const summary = [
       amount === null
         ? request.hours
           ? `Solicitado: ${request.hours} h`
           : ""
-        : `Solicitado: ${amount} min`,
-      request.phase ? `Estado: ${compensatoryRequestPhaseLabel(request.phase, request.requestedDate, serviceDay)}` : "",
+        : `Solicitado: ${formatHistoryHours(amount)}`,
+      request.phase
+        ? `Estado: ${compensatoryRequestPhaseLabel(request.phase, request.requestedDate, serviceDay)}`
+        : "",
       request.decisionReason,
       request.cancellationReason,
     ]
@@ -212,9 +273,12 @@ export function buildCompensatoryHistoryRows({
       date,
       year: yearOf(date),
       label: "Solicitud",
-      details,
-      snapshotMinutes: null,
+      summary,
+      reason: "",
+      periodNetMinutes: null,
       balanceImpactMinutes: null,
+      balanceAfterMinutes: null,
+      reversed: false,
       actor: request.requesterName ?? "",
       revision: null,
       sourceId: request.id,
@@ -232,27 +296,80 @@ function csvCell(value: string | number | null) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+const auditFieldLabels: Record<string, string> = {
+  dni: "DNI",
+  name: "Nombre",
+  email: "Email",
+  isActive: "Estado",
+  monthlyLimitMinutes: "Límite mensual",
+  registrationNumber: "Legajo",
+  employmentStatus: "Situación de revista",
+  jobRole: "Función",
+  region: "Región",
+  contactPhone: "Teléfono",
+};
+
+function auditValue(field: string, value: unknown) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (field === "isActive") return value ? "Activo" : "Inactivo";
+  if (field === "monthlyLimitMinutes" && typeof value === "number")
+    return formatHistoryHours(value);
+  return String(value);
+}
+
+/** Fields that changed in a staff profile audit, as readable "before → after" pairs. */
+export function describeStaffAuditChanges(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>,
+) {
+  const fields = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])];
+  return fields
+    .filter(
+      (field) => JSON.stringify(before?.[field] ?? null) !== JSON.stringify(after[field] ?? null),
+    )
+    .map((field) => ({
+      label: auditFieldLabels[field] ?? field,
+      before: before ? auditValue(field, before[field]) : "—",
+      after: auditValue(field, after[field]),
+    }));
+}
+
+/** Readable reason: an imported monthly breakdown becomes its lines, free text stays as is. */
+export function readableHistoryReason(reason: string) {
+  const detail = parsePeriodDetail(reason);
+  return detail ? describePeriodDetail(detail).join(" | ") : reason;
+}
+
 export function buildCompensatoryHistoryCsv(rows: readonly CompensatoryHistoryRow[]) {
   const header = [
     "Tipo",
     "Fecha",
+    "Concepto",
     "Detalle",
-    "Snapshot neto (min)",
-    "Impacto real en saldo (min)",
-    "Actor",
+    "Neto del período",
+    "Impacto en saldo",
+    "Saldo resultante",
+    "Registrado por",
+    "Identificador",
     "Revisión",
   ];
   const typeNames = { period: "Período", movement: "Movimiento", request: "Solicitud" };
+  const hours = (minutes: number | null) => (minutes === null ? "" : formatHistoryHours(minutes));
   return [
     header.map(csvCell).join(","),
     ...rows.map((row) =>
       [
         typeNames[row.kind],
-        row.date,
-        row.details,
-        row.snapshotMinutes,
-        row.balanceImpactMinutes === null ? "Sin efecto contable" : row.balanceImpactMinutes,
+        formatHistoryDate(row.date),
+        row.reversed ? `${row.label} (revertido)` : row.label,
+        [readableHistoryReason(row.reason), row.summary].filter(Boolean).join(" · "),
+        hours(row.periodNetMinutes),
+        row.balanceImpactMinutes === null
+          ? "Sin efecto en el saldo"
+          : hours(row.balanceImpactMinutes),
+        hours(row.balanceAfterMinutes),
         row.actor,
+        row.sourceId,
         row.revision,
       ]
         .map(csvCell)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CompensatoryReasonText } from "@/components/CompensatoryReasonText";
 import {
   listCompensatoryPeriods,
   recordCompensatoryPeriod,
@@ -533,7 +534,8 @@ export function CompensatoryPeriodPanel({
                     <td className="p-2 tabular-nums">{formatMinutes(period.netMinutes)}</td>
                     <td className="max-w-80 space-y-2 p-2">
                       <p className="text-xs text-muted-foreground">
-                        Registrado {period.createdAt} · {period.actorName}. Motivo: {period.reason}
+                        Registrado {period.createdAt} · {period.actorName}. Motivo:{" "}
+                        <CompensatoryReasonText reason={period.reason} />
                       </p>
                       {period.status === "reversed" ? (
                         <p className="text-xs text-muted-foreground">

@@ -21,7 +21,17 @@ export type CompensatoryExport = {
   months: number[];
   rows: { name: string; minutes: (number | null)[]; totalMinutes: number | null }[];
   warnings: string[];
+  /** False when the export covers only a selection of agents. */
+  allStaff?: boolean;
 };
+
+/** Agents to export: null means every registered agent. */
+export function exportStaffIds(mode: "all" | "selected", selected: string[]) {
+  if (mode === "all") return null;
+  const ids = [...new Set(selected)];
+  if (!ids.length) throw new Error("Selecciona al menos un agente.");
+  return ids;
+}
 
 export function exportMonths(
   year: number,
@@ -92,9 +102,13 @@ export async function loadCompensatoryExport(
     listStaff: (input: { data: Record<string, never> }) => Promise<ExportStaff[]>;
     listPeriods: (input: { data: { staffId: string; year: number } }) => Promise<PeriodResult>;
   },
+  staffIds: string[] | null = null,
 ) {
-  const staff = await api.listStaff({ data: {} });
-  if (!staff.length) throw new Error("No hay agentes registrados para exportar.");
+  const roster = await api.listStaff({ data: {} });
+  if (!roster.length) throw new Error("No hay agentes registrados para exportar.");
+  const wanted = staffIds ? new Set(staffIds) : null;
+  const staff = wanted ? roster.filter((person) => wanted.has(person.id)) : roster;
+  if (!staff.length) throw new Error("Los agentes seleccionados ya no están registrados.");
   const results: Record<string, PeriodResult> = {};
   let next = 0;
   const workers = await Promise.allSettled(
@@ -107,5 +121,5 @@ export async function loadCompensatoryExport(
   );
   const failure = workers.find((worker) => worker.status === "rejected");
   if (failure?.status === "rejected") throw failure.reason;
-  return buildCompensatoryExport(year, months, staff, results);
+  return { ...buildCompensatoryExport(year, months, staff, results), allStaff: !wanted };
 }
