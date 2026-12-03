@@ -9,7 +9,7 @@ import {
   type EfaOversightEpisodeView,
   type EfaOversightGuardView,
 } from "@/lib/efa-guard-oversight.functions";
-import { correctEfaGuardEnd } from "@/lib/efa-guards.functions";
+import { correctEfaGuardEnd, finalizeEfaGuardAsAdmin } from "@/lib/efa-guards.functions";
 import {
   dispatchResultLabel,
   dispatchTimeSteps,
@@ -208,8 +208,104 @@ export function EfaCoordinationEndCorrection({
 }
 
 /**
+ * Admin-only close of a guard its owner left open. The end time starts empty on purpose:
+ * closing at "now" would add the hours the guard stayed open by mistake.
+ */
+export function EfaCoordinationGuardFinalize({
+  guard,
+  onFinalized,
+  idPrefix = "guard-finalize",
+}: {
+  guard: EfaOversightGuardView;
+  onFinalized: () => Promise<unknown>;
+  idPrefix?: string;
+}) {
+  const finalizeGuard = useServerFn(finalizeEfaGuardAsAdmin);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inputId = `${idPrefix}-${guard.id}`;
+  const hintId = `${inputId}-hint`;
+  const endedAt = value ? new Date(value) : null;
+  const outOfRange =
+    endedAt !== null &&
+    (endedAt.getTime() < new Date(guard.startedAt).getTime() || endedAt.getTime() > Date.now());
+  const duration = endedAt && !outOfRange ? formatHygieneDuration(guard.startedAt, endedAt) : null;
+
+  async function finalize() {
+    if (busy || !endedAt || outOfRange) return;
+    setBusy(true);
+    setError("");
+    try {
+      await finalizeGuard({
+        data: {
+          guardId: guard.id,
+          expectedVersion: guard.version,
+          endedAt: endedAt.toISOString(),
+        },
+      });
+      await onFinalized();
+    } catch (cause) {
+      setError(
+        cause instanceof Error && /^[A-ZÁÉÍÓÚ]/.test(cause.message)
+          ? cause.message
+          : "No se pudo finalizar la guardia. Actualizá la lista e intentá nuevamente.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border border-primary/30 p-3">
+      <p className="text-sm font-medium">Finalizar guardia de {guard.owner.name}</p>
+      <p id={hintId} className="text-xs text-muted-foreground">
+        Usalo cuando quien abrió la guardia no la cerró. Indicá la hora real de cierre: la guardia
+        no se cierra con la hora actual para no sumar horas de más. Queda registrado en el
+        historial.
+      </p>
+      <Label htmlFor={inputId}>Hora real de cierre</Label>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,16rem)_auto] sm:justify-start">
+        <input
+          id={inputId}
+          aria-describedby={hintId}
+          className="min-h-11 rounded-md border bg-background px-3 text-sm md:min-h-9"
+          type="datetime-local"
+          min={toLocalDateTimeValue(guard.startedAt)}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <Button
+          className="min-h-11 md:min-h-9"
+          disabled={busy || !endedAt || outOfRange}
+          onClick={() => void finalize()}
+        >
+          {busy ? "Finalizando…" : "Finalizar guardia"}
+        </Button>
+      </div>
+      {outOfRange && (
+        <p role="alert" className="text-sm text-destructive">
+          La hora tiene que estar entre el inicio de la guardia y ahora.
+        </p>
+      )}
+      {duration && (
+        <p className="text-sm text-muted-foreground">
+          La guardia quedará con una duración de {duration}.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
  * The expanded detail of a guard: the facts the compact row leaves out, its services and
- * dispatches (fetched on demand), and the end-time correction for closed guards.
+ * dispatches (fetched on demand), the end-time correction for closed guards and the admin
+ * close for guards left open.
  */
 export function EfaCoordinationGuardDetail({
   guard,
@@ -240,12 +336,19 @@ export function EfaCoordinationGuardDetail({
       </dl>
       <div className="min-w-0 space-y-4">
         <GuardServices guardId={guard.id} ownerName={guard.owner.name} />
-        {guard.endedAt && (
+        {guard.endedAt ? (
           <EfaCoordinationEndCorrection
             key={`${guard.id}:${guard.version}`}
             guard={{ ...guard, endedAt: guard.endedAt }}
             onCorrected={onGuardChanged}
             {...(idPrefix ? { idPrefix } : {})}
+          />
+        ) : (
+          <EfaCoordinationGuardFinalize
+            key={`${guard.id}:${guard.version}`}
+            guard={guard}
+            onFinalized={onGuardChanged}
+            {...(idPrefix ? { idPrefix: idPrefix.replace("guard-end", "guard-finalize") } : {})}
           />
         )}
       </div>

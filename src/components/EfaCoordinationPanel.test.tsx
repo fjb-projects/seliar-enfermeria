@@ -18,7 +18,10 @@ const now = new Date("2026-10-09T15:00:00.000Z");
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn(async () => []) }));
 // The full-service summary has its own tests; the dialog is closed in these renders anyway.
 vi.mock("@/components/EfaEpisodeSummary", () => ({ EfaEpisodeSummary: () => null }));
-vi.mock("@/lib/efa-guards.functions", () => ({ correctEfaGuardEnd: vi.fn() }));
+vi.mock("@/lib/efa-guards.functions", () => ({
+  correctEfaGuardEnd: vi.fn(),
+  finalizeEfaGuardAsAdmin: vi.fn(),
+}));
 vi.mock("@/lib/efa-guard-oversight.functions", () => ({
   listEfaGuardOversight: vi.fn(),
   listEfaGuardServices: vi.fn(),
@@ -297,6 +300,22 @@ describe("coordination guard detail", () => {
     expect(closedHtml).toContain('id="guard-end-g-bruno"');
     expect(closedHtml).toContain('type="datetime-local"');
     expect(closedHtml).toMatch(/<button[^>]*disabled=""[^>]*>Guardar corrección<\/button>/);
+  });
+
+  it("lets the administrator finalize an open guard at a chosen end time, never now by default", () => {
+    const openHtml = render(
+      <EfaCoordinationGuardDetail guard={guards[0]!} onGuardChanged={async () => {}} />,
+    );
+    const closedHtml = render(
+      <EfaCoordinationGuardDetail guard={guards[1]!} onGuardChanged={async () => {}} />,
+    );
+
+    expect(openHtml).toContain("Finalizar guardia de Ana Pérez");
+    expect(openHtml).toContain("Hora real de cierre");
+    expect(openHtml).toContain('id="guard-finalize-g-open"');
+    expect(openHtml).toMatch(/id="guard-finalize-g-open"[^>]*value=""/);
+    expect(openHtml).toMatch(/<button[^>]*disabled=""[^>]*>Finalizar guardia<\/button>/);
+    expect(closedHtml).not.toContain("Finalizar guardia");
   });
 
   it("lists services with their state and dispatches", () => {

@@ -1,24 +1,50 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
 import { listCompensatoryPeriods } from "@/lib/compensatory-period.functions";
 import {
   compensatoryMonthNames,
   exportMonths,
+  exportStaffIds,
   loadCompensatoryExport,
 } from "@/lib/compensatory-export";
 
+type ExportPanelStaff = { id: string; name: string; dni?: string; isActive?: boolean };
+
+const fold = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
 export function CompensatoryExportPanel({
   serviceDay,
+  staff = [],
+  initialAgentMode = "all",
   onBusyChange,
 }: {
   serviceDay: string;
+  staff?: ExportPanelStaff[];
+  initialAgentMode?: "all" | "selected";
   onBusyChange?: (busy: boolean) => void;
 }) {
   const currentYear = Number(serviceDay.slice(0, 4));
   const [year, setYear] = useState(currentYear);
   const [mode, setMode] = useState<"to-date" | "selected">("to-date");
   const [selected, setSelected] = useState<number[]>([]);
+  const [agentMode, setAgentMode] = useState(initialAgentMode);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const roster = useMemo(
+    () => [...staff].sort((a, b) => a.name.localeCompare(b.name, "es")),
+    [staff],
+  );
+  const visible = useMemo(() => {
+    const query = fold(search.trim());
+    return query
+      ? roster.filter((person) => fold(`${person.name} ${person.dni ?? ""}`).includes(query))
+      : roster;
+  }, [roster, search]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -40,8 +66,10 @@ export function CompensatoryExportPanel({
     setError("");
     setNotice("");
     let months: number[];
+    let staffIds: string[] | null;
     try {
       months = exportMonths(year, mode, selected, serviceDay);
+      staffIds = exportStaffIds(agentMode, chosen);
     } catch (cause) {
       setError((cause as Error).message);
       return;
@@ -49,10 +77,12 @@ export function CompensatoryExportPanel({
     pending.current = true;
     setBusy(true);
     try {
-      const report = await loadCompensatoryExport(year, months, {
-        listStaff: listCompensatoryStaff,
-        listPeriods: listCompensatoryPeriods,
-      });
+      const report = await loadCompensatoryExport(
+        year,
+        months,
+        { listStaff: listCompensatoryStaff, listPeriods: listCompensatoryPeriods },
+        staffIds,
+      );
       const { createCompensatoryWorkbook } = await import("@/lib/compensatory-export-xlsx");
       const buffer = await createCompensatoryWorkbook(report);
       if (!mounted.current) return;
@@ -63,7 +93,10 @@ export function CompensatoryExportPanel({
       );
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `compensatorios-netos-${year}${months.length ? `-meses-${months.map((month) => String(month).padStart(2, "0")).join("-")}` : "-anual"}.xlsx`;
+      const scope = report.allStaff
+        ? ""
+        : `-${report.rows.length}-${report.rows.length === 1 ? "agente" : "agentes"}`;
+      anchor.download = `compensatorios-netos-${year}${months.length ? `-meses-${months.map((month) => String(month).padStart(2, "0")).join("-")}` : "-anual"}${scope}.xlsx`;
       document.body.appendChild(anchor);
       try {
         anchor.click();
@@ -89,7 +122,91 @@ export function CompensatoryExportPanel({
 
   return (
     <div className="space-y-4 text-sm" aria-busy={busy}>
-      <p>Todos los agentes · horas netas por período y total de los meses incluidos.</p>
+      <p>Exporta las horas netas por período y el total de los meses incluidos.</p>
+      <fieldset disabled={busy} className="space-y-1">
+        <legend className="mb-1 font-medium">Agentes a exportar</legend>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
+          <input
+            type="radio"
+            name="compensatory-export-agents"
+            checked={agentMode === "all"}
+            onChange={() => setAgentMode("all")}
+          />
+          Todos los agentes
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2">
+          <input
+            type="radio"
+            name="compensatory-export-agents"
+            checked={agentMode === "selected"}
+            onChange={() => setAgentMode("selected")}
+          />
+          Seleccionar agentes
+        </label>
+      </fieldset>
+      {agentMode === "selected" && (
+        <fieldset disabled={busy} className="space-y-2">
+          <legend className="sr-only">Agentes</legend>
+          <input
+            type="search"
+            aria-label="Buscar agente"
+            placeholder="Buscar agente por nombre o DNI"
+            className="min-h-11 w-full rounded-md border bg-background px-3"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() =>
+                setChosen((previous) => [
+                  ...new Set([...previous, ...visible.map((person) => person.id)]),
+                ])
+              }
+            >
+              Marcar todos
+            </Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => setChosen([])}>
+              Ninguno
+            </Button>
+            <span role="status" className="text-muted-foreground">
+              {chosen.length} de {roster.length} agentes seleccionados
+            </span>
+          </div>
+          <div className="max-h-60 overflow-y-auto rounded-md border p-2">
+            {visible.length ? (
+              visible.map((person) => (
+                <label key={person.id} className="flex min-h-11 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chosen.includes(person.id)}
+                    onChange={(event) =>
+                      setChosen((previous) =>
+                        event.target.checked
+                          ? [...previous, person.id]
+                          : previous.filter((id) => id !== person.id),
+                      )
+                    }
+                  />
+                  <span>
+                    {person.name}
+                    {person.dni ? ` · ${person.dni}` : ""}
+                    {person.isActive === false ? " (inactivo)" : ""}
+                  </span>
+                </label>
+              ))
+            ) : (
+              <p className="text-muted-foreground">
+                {roster.length
+                  ? "Ningún agente coincide con la búsqueda."
+                  : "No hay agentes cargados."}
+              </p>
+            )}
+          </div>
+        </fieldset>
+      )}
       <div className="grid gap-1">
         <label className="font-medium" htmlFor="compensatory-export-year">
           Año

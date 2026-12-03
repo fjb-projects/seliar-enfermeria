@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildCompensatoryExport,
   exportMonths,
+  exportStaffIds,
   loadCompensatoryExport,
 } from "./compensatory-export";
 
@@ -77,5 +78,44 @@ describe("consolidated compensatory export", () => {
     await expect(loadCompensatoryExport(2026, [1], api)).rejects.toThrow("Lectura fallida");
     expect(api.listStaff).toHaveBeenCalledOnce();
     expect(api.listPeriods).toHaveBeenCalledWith({ data: { staffId: "a", year: 2026 } });
+  });
+
+  it("exports all agents or only a selection, and refuses an empty selection", () => {
+    expect(exportStaffIds("all", ["a"])).toBeNull();
+    expect(exportStaffIds("selected", ["b", "a", "b"])).toEqual(["b", "a"]);
+    expect(() => exportStaffIds("selected", [])).toThrow("Selecciona al menos un agente.");
+  });
+
+  it("reads and exports only the selected agents", async () => {
+    const api = {
+      listStaff: vi.fn(async () => staff),
+      listPeriods: vi.fn(async () => ({ periods: [period(1, 60)] })),
+    };
+    const report = await loadCompensatoryExport(2026, [1], api, ["a"]);
+    expect(api.listPeriods).toHaveBeenCalledOnce();
+    expect(api.listPeriods).toHaveBeenCalledWith({ data: { staffId: "a", year: 2026 } });
+    expect(report.rows).toEqual([{ name: "Álvarez", minutes: [60], totalMinutes: 60 }]);
+    expect(report.allStaff).toBe(false);
+  });
+
+  it("keeps exporting every agent when no selection is given", async () => {
+    const api = {
+      listStaff: vi.fn(async () => staff),
+      listPeriods: vi.fn(async () => ({ periods: [] })),
+    };
+    const report = await loadCompensatoryExport(2026, [1], api);
+    expect(report.rows.map((row) => row.name)).toEqual(["Álvarez", "Zeta"]);
+    expect(report.allStaff).toBe(true);
+  });
+
+  it("refuses a selection with no registered agent", async () => {
+    const api = {
+      listStaff: vi.fn(async () => staff),
+      listPeriods: vi.fn(async () => ({ periods: [] })),
+    };
+    await expect(loadCompensatoryExport(2026, [1], api, ["x"])).rejects.toThrow(
+      "Los agentes seleccionados ya no están registrados.",
+    );
+    expect(api.listPeriods).not.toHaveBeenCalled();
   });
 });

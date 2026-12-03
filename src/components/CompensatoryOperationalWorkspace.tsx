@@ -23,6 +23,7 @@ import { CompensatoryHistoryPanel } from "./CompensatoryHistoryPanel";
 import { CompensatoryAdminRequestForm } from "./CompensatoryAdminRequestForm";
 import { CompensatoryCoveragePanel } from "./CompensatoryCoveragePanel";
 import { CompensatoryExportPanel } from "./CompensatoryExportPanel";
+import { CompensatoryPeriodImportPanel } from "./CompensatoryPeriodImportPanel";
 import { CompensatoryNotificationPanel } from "./CompensatoryNotificationPanel";
 import { listCompensatoryNotifications, reviewAndSendCompensatoryNotification } from "@/lib/compensatory-notification.functions";
 import {
@@ -78,6 +79,7 @@ const toolTitles = {
   profile: "Ficha del agente",
   create: "Nuevo agente",
   import: "Importación y vinculaciones",
+  periodImport: "Importar períodos mensuales",
   export: "Exportar horas netas",
 };
 type Tool = keyof typeof toolTitles;
@@ -436,24 +438,28 @@ export function CompensatoryOperationalWorkspace({
   }
   const balance = selected && (
     <section
-      className="mb-4 rounded-lg border bg-card p-3"
+      className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-2"
       aria-label={`Saldo de ${selected.name}`}
     >
-      <div className="grid grid-cols-3 gap-2">
+      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
         {[
           ["Saldo", selected.balanceMinutes],
           ["Reservadas", selected.reservedMinutes],
           ["Disponible", selected.availableMinutes],
         ].map(([label, value]) => (
-          <div key={String(label)}>
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-xl font-semibold tabular-nums">{minutesLabel(Number(value))}</p>
+          <div key={String(label)} className="flex items-baseline gap-2">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd
+              className={`font-semibold tabular-nums ${label === "Disponible" ? "text-xl text-primary" : "text-lg"}`}
+            >
+              {minutesLabel(Number(value))}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
       <Button
         type="button"
-        className="mt-3 min-h-11 w-full min-[621px]:w-auto"
+        className="h-9 max-[620px]:min-h-11 max-[620px]:w-full min-[621px]:ml-auto"
         disabled={disabled || !selected.isActive}
         onClick={() => setTool("movement")}
       >
@@ -484,6 +490,28 @@ export function CompensatoryOperationalWorkspace({
             onSelectStaff={setStaffId}
             disabled={disabled}
           />
+        </div>
+        <div className="flex shrink-0 gap-2 max-[620px]:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 border-border bg-card px-3 text-foreground shadow-none hover:bg-muted"
+            disabled={disabled}
+            onClick={() => setTool("export")}
+          >
+            <Download aria-hidden="true" />
+            <span className="max-xl:sr-only">Exportar horas</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 border-border bg-card px-3 text-foreground shadow-none hover:bg-muted"
+            disabled={busy || toolBusy || historyBusy}
+            onClick={() => setTool("tools")}
+          >
+            <Settings2 aria-hidden="true" />
+            <span className="max-xl:sr-only">Herramientas</span>
+          </Button>
         </div>
         <Button
           type="button"
@@ -585,7 +613,7 @@ export function CompensatoryOperationalWorkspace({
           </>
         )}
       </CompensatoryWorkspaceTabPanel>
-      <div className="flex flex-wrap gap-2 border-t pt-3">
+      <div className="flex flex-wrap gap-2 border-t pt-3 min-[621px]:hidden">
         <Button type="button" variant="outline" className="min-h-11 bg-card shadow-none hover:bg-muted" disabled={disabled} onClick={() => setTool("export")}>
           <Download className="mr-2 size-4" aria-hidden="true" />
           Exportar horas
@@ -886,7 +914,7 @@ export function CompensatoryOperationalWorkspace({
 
       <Dialog open={Boolean(tool)} onOpenChange={closeTool}>
         <DialogContent
-          className={`max-h-[90svh] overflow-y-auto ${tool === "import" ? "sm:max-w-5xl" : "sm:max-w-xl"}`}
+          className={`max-h-[90svh] overflow-y-auto ${tool === "import" || tool === "periodImport" ? "sm:max-w-5xl" : "sm:max-w-xl"}`}
           onInteractOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
             if (toolBusy) event.preventDefault();
@@ -895,7 +923,9 @@ export function CompensatoryOperationalWorkspace({
           <DialogHeader>
             <DialogTitle>{tool ? toolTitles[tool] : "Herramientas"}</DialogTitle>
             <DialogDescription>
-              {tool === "export"
+              {tool === "periodImport"
+                ? "Un período por agente para el mes del archivo. Revisá la vista previa antes de registrar."
+                : tool === "export"
                 ? "Listado de horas netas de todos los agentes, sin modificar saldos."
                 : tool === "coverage"
                 ? `${staff.find((person) => person.id === coverageRequest?.staffId)?.name ?? "Solicitud"} · Registrar quién cubre no cambia la aprobación ni el saldo de horas.`
@@ -911,6 +941,9 @@ export function CompensatoryOperationalWorkspace({
               <Button type="button" variant="outline" onClick={() => setTool("import")}>
                 Importar CSV / vincular JSON
               </Button>
+              <Button type="button" variant="outline" onClick={() => setTool("periodImport")}>
+                Importar períodos mensuales
+              </Button>
               <Button type="button" variant="outline" onClick={() => setTool("create")}>
                 Nuevo agente
               </Button>
@@ -922,8 +955,15 @@ export function CompensatoryOperationalWorkspace({
                 </>
               )}
             </div>
+          ) : tool === "periodImport" ? (
+            <CompensatoryPeriodImportPanel
+              staff={staff}
+              currentYear={Number(data?.serviceDay?.slice(0, 4) ?? new Date().getFullYear())}
+              onSaved={hoursSaved}
+              onBusyChange={setToolBusy}
+            />
           ) : tool === "export" ? (
-            <CompensatoryExportPanel serviceDay={data?.serviceDay ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())} onBusyChange={setToolBusy} />
+            <CompensatoryExportPanel staff={staff} serviceDay={data?.serviceDay ?? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date())} onBusyChange={setToolBusy} />
           ) : tool === "coverage" ? (
             coverageRequest ? (
               <CompensatoryCoveragePanel
