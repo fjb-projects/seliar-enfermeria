@@ -280,6 +280,48 @@ export function createEfaGuardsService(
       });
     },
 
+    /**
+     * Admin close of a guard its owner left open, at the end time the administrator states
+     * (never the current time by default, so a forgotten guard does not accumulate hours).
+     */
+    async finalizeAsAdmin(
+      userId: string,
+      input: { guardId: string; expectedVersion: number; endedAt: Date },
+    ) {
+      return store.transaction(async (tx) => {
+        await actor(tx, userId, "admin");
+        const current = await tx.findGuard(input.guardId);
+        if (!current) throw new Error("No se encontró la guardia.");
+        const guard = { ...current };
+        assertVersion(guard, input.expectedVersion);
+        if (guard.endedAt) throw new Error("La guardia ya está terminada.");
+        if (input.endedAt < guard.startedAt)
+          throw new Error("La hora de cierre no puede ser anterior al inicio.");
+        const now = asDatabaseTimestamp(await tx.databaseNow());
+        if (input.endedAt > now)
+          throw new Error("La hora de cierre no puede ser posterior a la hora actual.");
+        await tx.updateGuard(guard.id, guard.version, {
+          startedAt: guard.startedAt,
+          endedAt: input.endedAt,
+          version: guard.version + 1,
+        });
+        await tx.appendGuardAudit({
+          guardId: guard.id,
+          actorUserId: userId,
+          action: "ended",
+          versionBefore: guard.version,
+          versionAfter: guard.version + 1,
+          beforeState: toState(guard),
+          afterState: { ...toState(guard), endedAt: input.endedAt.toISOString() },
+        });
+        await tx.markOpenHygienePeriodsNotInformed({
+          guardId: guard.id,
+          actorUserId: userId,
+          operationId: newId(),
+        });
+      });
+    },
+
     async correctEnd(
       userId: string,
       input: { guardId: string; expectedVersion: number; endedAt: Date },
