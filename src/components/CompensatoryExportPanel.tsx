@@ -8,8 +8,15 @@ import {
   exportStaffIds,
   loadCompensatoryExport,
 } from "@/lib/compensatory-export";
+import { revistaGroups, revistaKey } from "@/lib/compensatory-revista";
 
-type ExportPanelStaff = { id: string; name: string; dni?: string; isActive?: boolean };
+type ExportPanelStaff = {
+  id: string;
+  name: string;
+  dni?: string;
+  isActive?: boolean;
+  employmentStatus?: string | null;
+};
 
 const fold = (value: string) =>
   value
@@ -21,11 +28,13 @@ export function CompensatoryExportPanel({
   serviceDay,
   staff = [],
   initialAgentMode = "all",
+  initialExcluded = [],
   onBusyChange,
 }: {
   serviceDay: string;
   staff?: ExportPanelStaff[];
   initialAgentMode?: "all" | "selected";
+  initialExcluded?: string[];
   onBusyChange?: (busy: boolean) => void;
 }) {
   const currentYear = Number(serviceDay.slice(0, 4));
@@ -35,10 +44,25 @@ export function CompensatoryExportPanel({
   const [agentMode, setAgentMode] = useState(initialAgentMode);
   const [chosen, setChosen] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const roster = useMemo(
-    () => [...staff].sort((a, b) => a.name.localeCompare(b.name, "es")),
-    [staff],
-  );
+  const [excluded, setExcluded] = useState<string[]>(initialExcluded);
+  const situations = useMemo(() => revistaGroups(staff), [staff]);
+  const isIncluded = (group: { key: string; always: boolean }) =>
+    group.always || !excluded.includes(group.key);
+  const roster = useMemo(() => {
+    const dropped = new Set(
+      situations
+        .filter((group) => !group.always && excluded.includes(group.key))
+        .map((group) => group.key),
+    );
+    return staff
+      .filter((person) => !dropped.has(revistaKey(person.employmentStatus)))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }, [staff, situations, excluded]);
+  // Agents hidden by the criterion keep their mark but are neither counted nor exported.
+  const picked = useMemo(() => {
+    const eligible = new Set(roster.map((person) => person.id));
+    return chosen.filter((id) => eligible.has(id));
+  }, [chosen, roster]);
   const visible = useMemo(() => {
     const query = fold(search.trim());
     return query
@@ -69,7 +93,7 @@ export function CompensatoryExportPanel({
     let staffIds: string[] | null;
     try {
       months = exportMonths(year, mode, selected, serviceDay);
-      staffIds = exportStaffIds(agentMode, chosen);
+      staffIds = exportStaffIds(agentMode, picked);
     } catch (cause) {
       setError((cause as Error).message);
       return;
@@ -82,6 +106,7 @@ export function CompensatoryExportPanel({
         months,
         { listStaff: listCompensatoryStaff, listPeriods: listCompensatoryPeriods },
         staffIds,
+        excluded,
       );
       const { createCompensatoryWorkbook } = await import("@/lib/compensatory-export-xlsx");
       const buffer = await createCompensatoryWorkbook(report);
@@ -93,7 +118,8 @@ export function CompensatoryExportPanel({
       );
       const anchor = document.createElement("a");
       anchor.href = url;
-      const scope = report.allStaff
+      const complete = report.allStaff && report.excludedSituations.length === 0;
+      const scope = complete
         ? ""
         : `-${report.rows.length}-${report.rows.length === 1 ? "agente" : "agentes"}`;
       anchor.download = `compensatorios-netos-${year}${months.length ? `-meses-${months.map((month) => String(month).padStart(2, "0")).join("-")}` : "-anual"}${scope}.xlsx`;
@@ -123,6 +149,43 @@ export function CompensatoryExportPanel({
   return (
     <div className="space-y-4 text-sm" aria-busy={busy}>
       <p>Exporta las horas netas por período y el total de los meses incluidos.</p>
+      <fieldset disabled={busy} className="space-y-1">
+        <legend className="mb-1 font-medium">Situación de revista</legend>
+        <p className="text-muted-foreground">
+          Desmarque las que no se exportan. Planta e interino se incluyen siempre.
+        </p>
+        {situations.map((group) => (
+          <label
+            key={group.key}
+            className={`flex min-h-11 items-center gap-2 ${group.always ? "" : "cursor-pointer"}`}
+          >
+            <input
+              type="checkbox"
+              value={group.key}
+              checked={isIncluded(group)}
+              disabled={group.always}
+              onChange={(event) =>
+                setExcluded((previous) =>
+                  event.target.checked
+                    ? previous.filter((key) => key !== group.key)
+                    : [...previous, group.key],
+                )
+              }
+            />
+            <span className="min-w-0">
+              {group.label} ({group.count}){group.always ? " · siempre" : ""}
+              {group.values.some((value) => value !== group.label) && (
+                <span className="block break-words text-xs text-muted-foreground">
+                  {group.values.join(", ")}
+                </span>
+              )}
+            </span>
+          </label>
+        ))}
+        <p role="status" className="text-muted-foreground">
+          {roster.length} de {staff.length} agentes cumplen el criterio
+        </p>
+      </fieldset>
       <fieldset disabled={busy} className="space-y-1">
         <legend className="mb-1 font-medium">Agentes a exportar</legend>
         <label className="flex min-h-11 cursor-pointer items-center gap-2">
@@ -168,11 +231,16 @@ export function CompensatoryExportPanel({
             >
               Marcar todos
             </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => setChosen([])}>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setChosen([])}
+            >
               Ninguno
             </Button>
             <span role="status" className="text-muted-foreground">
-              {chosen.length} de {roster.length} agentes seleccionados
+              {picked.length} de {roster.length} agentes seleccionados
             </span>
           </div>
           <div className="max-h-60 overflow-y-auto rounded-md border p-2">

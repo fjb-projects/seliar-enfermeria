@@ -1,3 +1,5 @@
+import { isAlwaysExported, revistaGroups, revistaKey } from "./compensatory-revista";
+
 export const compensatoryMonthNames = [
   "Enero",
   "Febrero",
@@ -13,7 +15,7 @@ export const compensatoryMonthNames = [
   "Diciembre",
 ];
 
-type ExportStaff = { id: string; name: string };
+type ExportStaff = { id: string; name: string; employmentStatus?: string | null };
 type ExportPeriod = { year: number; month: number | null; netMinutes: number; status: string };
 type PeriodResult = { periods: ExportPeriod[]; registeredTakenByMonth?: Record<string, number> };
 export type CompensatoryExport = {
@@ -23,6 +25,8 @@ export type CompensatoryExport = {
   warnings: string[];
   /** False when the export covers only a selection of agents. */
   allStaff?: boolean;
+  /** Situaciones de revista left out of the export, with how many agents each one drops. */
+  excludedSituations?: { label: string; count: number }[];
 };
 
 /** Agents to export: null means every registered agent. */
@@ -103,12 +107,21 @@ export async function loadCompensatoryExport(
     listPeriods: (input: { data: { staffId: string; year: number } }) => Promise<PeriodResult>;
   },
   staffIds: string[] | null = null,
+  excludedKeys: string[] = [],
 ) {
   const roster = await api.listStaff({ data: {} });
   if (!roster.length) throw new Error("No hay agentes registrados para exportar.");
   const wanted = staffIds ? new Set(staffIds) : null;
-  const staff = wanted ? roster.filter((person) => wanted.has(person.id)) : roster;
-  if (!staff.length) throw new Error("Los agentes seleccionados ya no están registrados.");
+  const scope = wanted ? roster.filter((person) => wanted.has(person.id)) : roster;
+  if (!scope.length) throw new Error("Los agentes seleccionados ya no están registrados.");
+  const isExcluded = (person: ExportStaff) =>
+    !isAlwaysExported(person.employmentStatus) &&
+    excludedKeys.includes(revistaKey(person.employmentStatus));
+  const staff = scope.filter((person) => !isExcluded(person));
+  if (!staff.length) throw new Error("Ningún agente cumple el criterio de situación de revista.");
+  const excludedSituations = revistaGroups(scope.filter(isExcluded))
+    .filter((group) => group.count > 0)
+    .map(({ label, count }) => ({ label, count }));
   const results: Record<string, PeriodResult> = {};
   let next = 0;
   const workers = await Promise.allSettled(
@@ -121,5 +134,9 @@ export async function loadCompensatoryExport(
   );
   const failure = workers.find((worker) => worker.status === "rejected");
   if (failure?.status === "rejected") throw failure.reason;
-  return { ...buildCompensatoryExport(year, months, staff, results), allStaff: !wanted };
+  return {
+    ...buildCompensatoryExport(year, months, staff, results),
+    allStaff: !wanted,
+    excludedSituations,
+  };
 }

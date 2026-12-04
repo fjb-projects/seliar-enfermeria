@@ -36,4 +36,31 @@ describe("CompensatoryExportPanel", () => {
     expect(html).toContain("0 de 2 agentes seleccionados");
     expect(html.indexOf("ÁLVAREZ JUAN")).toBeLessThan(html.indexOf("ZETA ANA"));
   });
+
+  it("includes or excludes each situación de revista, with planta and interino always included", () => {
+    const html = renderToStaticMarkup(
+      <CompensatoryExportPanel
+        serviceDay="2026-11-11"
+        staff={[
+          { id: "a", name: "ANA TITULAR", employmentStatus: "TITULAR" },
+          { id: "b", name: "BEA INTERINA", employmentStatus: "INTERINO" },
+          { id: "c", name: "CARO REEMPLAZO", employmentStatus: "REEMPLAZO E.94" },
+        ]}
+        initialAgentMode="selected"
+        initialExcluded={["reemplazante"]}
+      />,
+    );
+    const input = (key: string) => html.match(new RegExp(`<input[^>]*value="${key}"[^>]*>`))![0];
+    expect(html).toContain("Situación de revista");
+    for (const key of ["planta", "interino"]) {
+      expect(input(key)).toContain('checked=""');
+      expect(input(key)).toContain('disabled=""');
+    }
+    expect(input("reemplazante")).not.toContain('checked=""');
+    expect(input("reemplazante")).not.toContain('disabled=""');
+    expect(html).toContain("REEMPLAZO E.94");
+    expect(html).not.toContain("CARO REEMPLAZO");
+    expect(html).toContain("0 de 2 agentes seleccionados");
+    expect(html).toContain("2 de 3 agentes cumplen el criterio");
+  });
 });
