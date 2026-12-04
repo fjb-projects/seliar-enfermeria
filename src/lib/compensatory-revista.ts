@@ -1,6 +1,8 @@
 /**
  * Situación de revista is free text in the staff directory ("TITULAR TD", "REEMPLAZANTE E.86"),
- * so exports group it. Planta (recorded as TITULAR) and interino are always exported.
+ * so exports group it. Planta (recorded as TITULAR) and interino are always exported. A
+ * reemplazante holding an E. position ("REEMPLAZO E.70") accrues compensatory hours; a bare
+ * reemplazante does not, so that group starts excluded.
  */
 export type RevistaGroup = {
   key: string;
@@ -12,13 +14,16 @@ export type RevistaGroup = {
 };
 
 const ALWAYS = new Set(["planta", "interino"]);
+/** Groups left out of an export unless the user includes them. */
+export const DEFAULT_EXCLUDED_REVISTA = ["reemplazante"];
 const LABELS: Record<string, string> = {
   planta: "Planta",
   interino: "Interino",
-  reemplazante: "Reemplazante",
+  "reemplazante-cargo": "Reemplazante con E.",
+  reemplazante: "Reemplazante sin E.",
   "sin-dato": "Sin situación de revista",
 };
-const ORDER = ["planta", "interino", "reemplazante"];
+const ORDER = ["planta", "interino", "reemplazante-cargo", "reemplazante"];
 
 const clean = (status: string | null | undefined) => (status ?? "").trim().replace(/\s+/g, " ");
 const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -28,7 +33,8 @@ export function revistaKey(status: string | null | undefined): string {
   if (!value) return "sin-dato";
   if (/^(titular|planta)\b/.test(value)) return "planta";
   if (/^interin[oa]\b/.test(value)) return "interino";
-  if (/^re+m?plaz/.test(value)) return "reemplazante";
+  if (/^re+m?plaz/.test(value))
+    return /\be\.?\s*\d+/.test(value) ? "reemplazante-cargo" : "reemplazante";
   return `otra:${value}`;
 }
 
