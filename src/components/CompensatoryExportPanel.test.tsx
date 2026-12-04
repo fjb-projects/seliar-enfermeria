@@ -45,9 +45,9 @@ describe("CompensatoryExportPanel", () => {
           { id: "a", name: "ANA TITULAR", employmentStatus: "TITULAR" },
           { id: "b", name: "BEA INTERINA", employmentStatus: "INTERINO" },
           { id: "c", name: "CARO REEMPLAZO", employmentStatus: "REEMPLAZO E.94" },
+          { id: "d", name: "DORA REEMPLAZANTE", employmentStatus: "REEMPLAZANTE" },
         ]}
         initialAgentMode="selected"
-        initialExcluded={["reemplazante"]}
       />,
     );
     const input = (key: string) => html.match(new RegExp(`<input[^>]*value="${key}"[^>]*>`))![0];
@@ -56,11 +56,13 @@ describe("CompensatoryExportPanel", () => {
       expect(input(key)).toContain('checked=""');
       expect(input(key)).toContain('disabled=""');
     }
+    expect(input("reemplazante-cargo")).toContain('checked=""');
+    expect(input("reemplazante-cargo")).not.toContain('disabled=""');
     expect(input("reemplazante")).not.toContain('checked=""');
     expect(input("reemplazante")).not.toContain('disabled=""');
-    expect(html).toContain("REEMPLAZO E.94");
-    expect(html).not.toContain("CARO REEMPLAZO");
-    expect(html).toContain("0 de 2 agentes seleccionados");
-    expect(html).toContain("2 de 3 agentes cumplen el criterio");
+    expect(html).toContain("CARO REEMPLAZO");
+    expect(html).not.toContain("DORA REEMPLAZANTE");
+    expect(html).toContain("0 de 3 agentes seleccionados");
+    expect(html).toContain("3 de 4 agentes cumplen el criterio");
   });
 });

@@ -8,7 +8,7 @@ import {
   exportStaffIds,
   loadCompensatoryExport,
 } from "@/lib/compensatory-export";
-import { revistaGroups, revistaKey } from "@/lib/compensatory-revista";
+import { DEFAULT_EXCLUDED_REVISTA, revistaGroups, revistaKey } from "@/lib/compensatory-revista";
 
 type ExportPanelStaff = {
   id: string;
@@ -28,7 +28,7 @@ export function CompensatoryExportPanel({
   serviceDay,
   staff = [],
   initialAgentMode = "all",
-  initialExcluded = [],
+  initialExcluded = DEFAULT_EXCLUDED_REVISTA,
   onBusyChange,
 }: {
   serviceDay: string;
@@ -152,7 +152,8 @@ export function CompensatoryExportPanel({
       <fieldset disabled={busy} className="space-y-1">
         <legend className="mb-1 font-medium">Situación de revista</legend>
         <p className="text-muted-foreground">
-          Desmarque las que no se exportan. Planta e interino se incluyen siempre.
+          Desmarque las que no se exportan. Planta e interino se incluyen siempre. Los reemplazantes
+          sin E. empiezan desmarcados porque no computan compensatorios.
         </p>
         {situations.map((group) => (
           <label

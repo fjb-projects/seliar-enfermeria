@@ -112,7 +112,8 @@ describe("consolidated compensatory export", () => {
     const mixed = [
       { id: "p", name: "Planta", employmentStatus: "TITULAR" },
       { id: "i", name: "Interina", employmentStatus: "INTERINO" },
-      { id: "r", name: "Reemplazo", employmentStatus: "REEMPLAZO E.94" },
+      { id: "e", name: "Reemplazo E", employmentStatus: "REEMPLAZO E.94" },
+      { id: "r", name: "Reemplazo", employmentStatus: "REEMPLAZANTE" },
       { id: "s", name: "Sin dato", employmentStatus: null },
     ];
     const api = () => ({
@@ -125,8 +126,13 @@ describe("consolidated compensatory export", () => {
     it("leaves out the excluded situations without reading their periods", async () => {
       const source = api();
       const report = await loadCompensatoryExport(2026, [1], source, null, ["reemplazante"]);
-      expect(report.rows.map((row) => row.name)).toEqual(["Interina", "Planta", "Sin dato"]);
-      expect(report.excludedSituations).toEqual([{ label: "Reemplazante", count: 1 }]);
+      expect(report.rows.map((row) => row.name)).toEqual([
+        "Interina",
+        "Planta",
+        "Reemplazo E",
+        "Sin dato",
+      ]);
+      expect(report.excludedSituations).toEqual([{ label: "Reemplazante sin E.", count: 1 }]);
       expect(source.listPeriods.mock.calls.map(([input]) => input.data.staffId)).not.toContain("r");
     });
 
@@ -134,6 +140,7 @@ describe("consolidated compensatory export", () => {
       const report = await loadCompensatoryExport(2026, [1], api(), null, [
         "planta",
         "interino",
+        "reemplazante-cargo",
         "reemplazante",
         "sin-dato",
       ]);
