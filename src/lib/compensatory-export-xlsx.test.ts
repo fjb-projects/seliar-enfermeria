@@ -61,6 +61,23 @@ describe("compensatory XLSX serialization", () => {
     expect(numeric(sheet, "B5")).toBe(2);
     expect(numeric(sheet, "C5")).toBeNull();
   });
+  it("says which situaciones de revista were left out", async () => {
+    const { strings } = await inspect({
+      year: 2026,
+      months: [1],
+      warnings: [],
+      allStaff: true,
+      excludedSituations: [
+        { label: "Reemplazante", count: 8 },
+        { label: "Sin situación de revista", count: 1 },
+      ],
+      rows: [{ name: "Uno", minutes: [60], totalMinutes: 60 }],
+    });
+    expect(strings).toContain(
+      "Excluye por situación de revista: Reemplazante (8), Sin situación de revista (1).",
+    );
+    expect(strings).not.toContain("Incluye todos los agentes");
+  });
   it("says how many agents a selected export includes", async () => {
     const { strings } = await inspect({
       year: 2026,

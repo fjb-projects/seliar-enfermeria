@@ -58,6 +58,29 @@ export function getWorkflowOperation(
   return previous?.fingerprint === fingerprint ? previous : { fingerprint, id: createId() };
 }
 
+// Server messages that guarantee the transaction was rolled back. Anything not listed stays
+// uncertain, so the operation can only be retried with the same key.
+const definitiveRejections = [
+  "Ya existe un período para ese agente y fecha.",
+  "El período anual requiere",
+  "El período mensual requiere",
+  "Solo se admiten períodos mensuales",
+  "El período supera el saldo",
+  "El débito supera el saldo",
+  "El saldo supera el máximo",
+  "El saldo inicial solo",
+  "Reactiva al agente",
+  "No se encontró el agente",
+  "La cantidad de minutos",
+  "La fecha efectiva no es válida",
+  "No se permiten movimientos con fecha futura",
+  "El motivo es obligatorio",
+];
+
+export function isDefinitiveRejection(message: string): boolean {
+  return definitiveRejections.some((rejection) => message.startsWith(rejection));
+}
+
 export function parseWorkflowMinutes(hours: string, minutes: string): number | null {
   if (!/^\d+$/.test(hours) || !/^\d+$/.test(minutes)) return null;
   const hourCount = Number(hours);

@@ -12,6 +12,7 @@ export async function createCompensatoryWorkbook(report: CompensatoryExport) {
       height,
     },
   ];
+  const excluded = report.excludedSituations ?? [];
   const data: SheetData = [
     [
       {
@@ -31,9 +32,17 @@ export async function createCompensatoryWorkbook(report: CompensatoryExport) {
       `Horas decimales: 1,5 equivale a 1 h 30 min. ${
         report.allStaff === false
           ? `Incluye ${report.rows.length} ${report.rows.length === 1 ? "agente seleccionado" : "agentes seleccionados"}.`
-          : "Incluye todos los agentes, también los inactivos."
+          : excluded.length
+            ? "Incluye los demás agentes, también los inactivos."
+            : "Incluye todos los agentes, también los inactivos."
+      }${
+        excluded.length
+          ? ` Excluye por situación de revista: ${excluded
+              .map(({ label, count }) => `${label} (${count})`)
+              .join(", ")}.`
+          : ""
       }`,
-      report.months.length ? 30 : 48,
+      (report.months.length ? 30 : 48) * (excluded.length ? 2 : 1),
     ),
     [
       "Agente",
