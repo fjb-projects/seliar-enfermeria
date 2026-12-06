@@ -55,6 +55,31 @@ export function validateAdministrativeRequestDraft(
   return null;
 }
 
+// Server messages that guarantee nothing was created. Anything not listed stays uncertain.
+const definitiveRequestRejections = [
+  "El agente seleccionado no está activo.",
+  "No se encontró el agente asociado.",
+  "La fecha solicitada",
+  "No se pudo validar el día de servicio.",
+  "El correo electrónico no es válido.",
+  "El teléfono móvil no es válido.",
+  "La cantidad de horas",
+  "El motivo es obligatorio",
+  "El identificador de operación no es válido.",
+];
+
+// The server function's schema rejects with a serialized list of issues, before any write.
+export function isSchemaRejection(message: string): boolean {
+  return /^\[\s*\{[\s\S]*"code"/.test(message);
+}
+
+export function isDefinitiveRequestRejection(message: string): boolean {
+  return (
+    isSchemaRejection(message) ||
+    definitiveRequestRejections.some((rejection) => message.startsWith(rejection))
+  );
+}
+
 export function getAdministrativeRequestOperation(
   previous: AdministrativeRequestOperation | null,
   draft: AdministrativeRequestDraft,

@@ -108,6 +108,54 @@ describe("consolidated compensatory export", () => {
     expect(report.allStaff).toBe(true);
   });
 
+  describe("situación de revista criterion", () => {
+    const mixed = [
+      { id: "p", name: "Planta", employmentStatus: "TITULAR" },
+      { id: "i", name: "Interina", employmentStatus: "INTERINO" },
+      { id: "e", name: "Reemplazo E", employmentStatus: "REEMPLAZO E.94" },
+      { id: "r", name: "Reemplazo", employmentStatus: "REEMPLAZANTE" },
+      { id: "s", name: "Sin dato", employmentStatus: null },
+    ];
+    const api = () => ({
+      listStaff: vi.fn(async () => mixed),
+      listPeriods: vi.fn(async (_: { data: { staffId: string; year: number } }) => ({
+        periods: [period(1, 60)],
+      })),
+    });
+
+    it("leaves out the excluded situations without reading their periods", async () => {
+      const source = api();
+      const report = await loadCompensatoryExport(2026, [1], source, null, ["reemplazante"]);
+      expect(report.rows.map((row) => row.name)).toEqual([
+        "Interina",
+        "Planta",
+        "Reemplazo E",
+        "Sin dato",
+      ]);
+      expect(report.excludedSituations).toEqual([{ label: "Reemplazante sin E.", count: 1 }]);
+      expect(source.listPeriods.mock.calls.map(([input]) => input.data.staffId)).not.toContain("r");
+    });
+
+    it("always exports planta and interino, even if they are asked to be excluded", async () => {
+      const report = await loadCompensatoryExport(2026, [1], api(), null, [
+        "planta",
+        "interino",
+        "reemplazante-cargo",
+        "reemplazante",
+        "sin-dato",
+      ]);
+      expect(report.rows.map((row) => row.name)).toEqual(["Interina", "Planta"]);
+    });
+
+    it("applies on top of a selection of agents and refuses an empty result", async () => {
+      const report = await loadCompensatoryExport(2026, [1], api(), ["p", "r"], ["reemplazante"]);
+      expect(report.rows.map((row) => row.name)).toEqual(["Planta"]);
+      await expect(
+        loadCompensatoryExport(2026, [1], api(), ["r"], ["reemplazante"]),
+      ).rejects.toThrow("Ningún agente cumple el criterio de situación de revista.");
+    });
+  });
+
   it("refuses a selection with no registered agent", async () => {
     const api = {
       listStaff: vi.fn(async () => staff),

@@ -3,11 +3,33 @@ import {
   buildBalanceReviewRows,
   calculatePeriodPreview,
   getWorkflowOperation,
+  isDefinitiveRejection,
   parseWorkflowMinutes,
   validateManualMovement,
 } from "./compensatory-hours-workflow";
 
 describe("compensatory hours workflow rules", () => {
+  it("tells a server rejection apart from an outcome that may have been recorded", () => {
+    for (const message of [
+      "Ya existe un período para ese agente y fecha.",
+      "El período supera el saldo disponible después de las reservas.",
+      "El débito supera el saldo disponible.",
+      "El saldo inicial solo puede ser el primer movimiento.",
+      "Reactiva al agente antes de registrar movimientos.",
+      "Solo se admiten períodos mensuales del año en curso.",
+    ]) {
+      expect(isDefinitiveRejection(message), message).toBe(true);
+    }
+    for (const message of [
+      "Failed to fetch",
+      "Internal Server Error",
+      "connection terminated",
+      "",
+    ]) {
+      expect(isDefinitiveRejection(message), message).toBe(false);
+    }
+  });
+
   it("parses whole hours and bounded minutes without accepting fractional or negative values", () => {
     expect(parseWorkflowMinutes("2", "15")).toBe(135);
     expect(parseWorkflowMinutes("", "0")).toBeNull();
