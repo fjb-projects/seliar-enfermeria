@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   getAdministrativeRequestOperation,
   formatAdministrativeRequestHours,
+  isDefinitiveRequestRejection,
   validateAdministrativeRequestDraft,
   type AdministrativeRequestDraft,
 } from "./compensatory-admin-request-form";
@@ -17,6 +18,27 @@ const validDraft: AdministrativeRequestDraft = {
 };
 
 describe("administrative compensatory request form", () => {
+  it("tells a rejected request apart from one that may have been recorded", () => {
+    for (const message of [
+      "El agente seleccionado no está activo.",
+      "La fecha solicitada no puede ser una fecha pasada.",
+      "El correo electrónico no es válido.",
+      "La cantidad de horas supera el máximo admitido.",
+      JSON.stringify([{ origin: "string", code: "invalid_format" }], null, 2),
+    ]) {
+      expect(isDefinitiveRequestRejection(message), message).toBe(true);
+    }
+    for (const message of [
+      "Failed to fetch",
+      "Internal Server Error",
+      "La clave de operación ya fue usada con otros datos.",
+      "Se requiere administración vigente.",
+      "",
+    ]) {
+      expect(isDefinitiveRequestRejection(message), message).toBe(false);
+    }
+  });
+
   it("requires an active agent, valid snapshot contact, today-or-future date, positive time, and reason", () => {
     expect(validateAdministrativeRequestDraft(validDraft, true, "2026-10-30")).toBeNull();
     expect(
