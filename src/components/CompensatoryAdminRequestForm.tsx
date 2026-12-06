@@ -10,6 +10,8 @@ import {
   ADMINISTRATIVE_MOBILE_CHOICES,
   formatAdministrativeRequestHours,
   getAdministrativeRequestOperation,
+  isDefinitiveRequestRejection,
+  isSchemaRejection,
   validateAdministrativeRequestDraft,
   type AdministrativeRequestDraft,
   type AdministrativeRequestOperation,
@@ -169,9 +171,13 @@ export function CompensatoryAdminRequestForm({
         setBusy(false);
       }
     } catch (cause) {
-      setUncertain(true);
+      const message = cause instanceof Error ? cause.message : "No se pudo confirmar el registro.";
+      const rejected = isDefinitiveRequestRejection(message);
+      setUncertain(!rejected);
       setError(
-        `${cause instanceof Error ? cause.message : "No se pudo confirmar el registro."} Conservamos los datos para reintentar con la misma operación.`,
+        rejected
+          ? `${isSchemaRejection(message) ? "El servidor rechazó los datos ingresados." : message} No se registró nada: vuelve a los datos para corregirlos.`
+          : `${message} Conservamos los datos para reintentar con la misma operación.`,
       );
       setBusy(false);
     }
