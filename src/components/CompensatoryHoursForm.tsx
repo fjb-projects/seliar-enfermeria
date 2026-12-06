@@ -18,6 +18,7 @@ import {
   formatWorkflowMinutes,
   getArgentinaToday,
   getWorkflowOperation,
+  isDefinitiveRejection,
   parseWorkflowMinutes,
   validateManualMovement,
   type WorkflowOperation,
@@ -177,6 +178,8 @@ export function CompensatoryHoursForm({
   const [effectiveDate, setEffectiveDate] = useState(getArgentinaToday());
   const [reason, setReason] = useState("");
   const pendingOperation = useRef<WorkflowOperation | null>(null);
+  // Bumped after the server answers, so the duplicate-period check never runs on stale data.
+  const [dataRevision, setDataRevision] = useState(0);
 
   useEffect(() => onBusyChange?.(busy || uncertain), [busy, uncertain, onBusyChange]);
 
@@ -213,7 +216,13 @@ export function CompensatoryHoursForm({
     return () => {
       active = false;
     };
-  }, [api, staff.id, currentYear]);
+  }, [api, staff.id, currentYear, dataRevision]);
+
+  // The opening option disappears once history exists. Only reset it on the data step, so the
+  // movement shown for review never changes under the administrator.
+  useEffect(() => {
+    if (step === "data" && history.length && kind === "opening") setKind("credit");
+  }, [step, history, kind]);
 
   const parsedHours = parseWorkflowMinutes(hours, minutes);
   const parsedExternal = parseWorkflowMinutes(externalHours, externalMinutes);
@@ -312,15 +321,21 @@ export function CompensatoryHoursForm({
         await api.recordPeriod({ data: { ...payload, operationId: pendingOperation.current.id } });
       }
     } catch (cause) {
-      setUncertain(true);
+      const message = cause instanceof Error ? cause.message : "No se pudo confirmar el registro.";
+      const rejected = isDefinitiveRejection(message);
+      setUncertain(!rejected);
       setError(
-        `${cause instanceof Error ? cause.message : "No se pudo confirmar el registro."} Conservamos los datos para reintentar con la misma operación.`,
+        rejected
+          ? `${message} No se registró nada: volvé a los datos para corregirlos.`
+          : `${message} Conservamos los datos para reintentar con la misma operación.`,
       );
+      if (rejected) setDataRevision((revision) => revision + 1);
       setBusy(false);
       return;
     }
 
     pendingOperation.current = null;
+    setDataRevision((revision) => revision + 1);
     setUncertain(false);
     setNotice(
       mode === "manual"
@@ -610,7 +625,7 @@ export function CompensatoryHoursForm({
             >
               Volver a datos
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy || loading}>
               {busy ? "Registrando…" : uncertain ? "Reintentar registro" : "Confirmar registro"}
             </Button>
           </div>
