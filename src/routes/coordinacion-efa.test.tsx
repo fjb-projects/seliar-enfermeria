@@ -1,7 +1,53 @@
 import { readFileSync } from "node:fs";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { isRedirect } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
+const page = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  onSearchChange: null as null | ((next: Record<string, unknown>) => void),
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  createFileRoute: () => (options: unknown) => ({
+    options,
+    useRouteContext: () => ({
+      session: {
+        user: { id: "admin-1", name: "Admin Example", email: "admin@example.test" },
+        roles: ["admin"],
+        expiresAt: "2030-01-01T00:00:00Z",
+      },
+    }),
+    useLoaderData: () => ({ guards: [], bases: [], institutions: [] }),
+    useSearch: () => ({}),
+    useNavigate: () => page.navigate,
+  }),
+  useRouter: () => ({ invalidate: vi.fn() }),
+  Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/components/SeliarNavigationProvider", () => ({
+  useSeliarNavigation: () => ({ requestLogout: vi.fn(), logoutPending: false, logoutError: "" }),
+}));
+vi.mock("@/components/EfaCoordinationPanel", () => ({
+  EfaCoordinationPanel: (props: {
+    catalogs: ReactNode;
+    onSearchChange: (next: Record<string, unknown>) => void;
+  }) => {
+    page.onSearchChange = props.onSearchChange;
+    return <div>Guard panel{props.catalogs}</div>;
+  },
+}));
+vi.mock("@/components/AdminBaseCatalog", () => ({ AdminBaseCatalog: () => <p>Bases</p> }));
+vi.mock("@/components/AdminInstitutionCatalog", () => ({
+  AdminInstitutionCatalog: () => <p>Institutions</p>,
+}));
+vi.mock("@/components/AdminStaffingPlan", () => ({ AdminStaffingPlan: () => <p>Staffing</p> }));
 vi.mock("@/lib/efa-guard-oversight.functions", () => ({
   listEfaGuardOversight: vi.fn(),
   listEfaGuardServices: vi.fn(),
@@ -12,7 +58,7 @@ vi.mock("@/lib/efa-bases.functions", () => ({ listAdminBases: vi.fn() }));
 vi.mock("@/lib/efa-institutions.functions", () => ({ listAdminInstitutions: vi.fn() }));
 vi.mock("@/lib/efa-panel.functions", () => ({ getEfaPanelSummary: vi.fn() }));
 
-import { resolveCoordinationSession } from "./coordinacion-efa";
+import { resolveCoordinationSession, Route } from "./coordinacion-efa";
 
 const session = (roles: string[]) => ({
   user: { id: "user-1", name: "Ana Example", email: "ana@example.test" },
@@ -65,5 +111,35 @@ describe("EFA catalogs", () => {
     expect(route).toContain("<AdminInstitutionCatalog initialInstitutions={institutions} />");
     expect(route).toContain("<AdminBaseCatalog initialBases={bases} />");
     expect(route).toContain("<AdminStaffingPlan bases={bases} />");
+  });
+});
+
+describe("EFA coordination frame", () => {
+  const render = () => {
+    const Page = Route.options.component!;
+    return renderToStaticMarkup(<Page />);
+  };
+
+  it("uses the shared coordination sidebar with the EFA entry as current", () => {
+    const html = render();
+    expect(html).toContain('<aside aria-label="Coordinación"');
+    expect(html).toMatch(/href="\/coordinacion-efa"[^>]*aria-current="page"/);
+    expect(html).toContain('href="/admin-usuarios"');
+    expect(html).toContain('href="/coordinacion/compensatorios"');
+    expect(html).toContain("@container/main");
+    expect(html).toContain("Guard panel");
+  });
+
+  it("drops the desktop title block and keeps the account top bar", () => {
+    const html = render();
+    expect(html).toContain('aria-label="Cuenta de Admin Example"');
+    expect(html).not.toMatch(/mx-auto hidden w-full [^"]*md:block/);
+    expect(html).toContain("md:min-h-0");
+  });
+
+  it("keeps writing filter changes to the URL", () => {
+    render();
+    page.onSearchChange!({ status: "open" });
+    expect(page.navigate).toHaveBeenCalledWith({ search: { status: "open" }, replace: true });
   });
 });

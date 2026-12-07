@@ -41,7 +41,7 @@ export function EfaCoordinationSummaryStrip({ summary }: { summary: Coordination
   );
 }
 
-/** Admin oversight of every EFA guard, inside the "Coordinación EFA" area layout. */
+/** Admin oversight of every EFA guard, as the content of the "Coordinación EFA" area. */
 export function EfaCoordinationPanel({
   guards,
   search,
@@ -58,7 +58,7 @@ export function EfaCoordinationPanel({
   onGuardsChanged: () => Promise<unknown>;
   /** Fixed clock for tests; otherwise the page clock ticks every minute. */
   now?: Date;
-  /** Content of the "Catálogos" section. */
+  /** Content of the "Catálogos" tab. */
   catalogs?: ReactNode;
   initialSection?: CoordinationSectionId;
 }) {
@@ -90,13 +90,9 @@ export function EfaCoordinationPanel({
             ? plural(guards.length)
             : `${plural(visible.length)} de ${guards.length}`
       }
-    >
-      {/* Both stay mounted so half-filled catalog forms survive switching sections. */}
-      <div hidden={section !== "catalogs"} className="space-y-6">
-        {catalogs}
-      </div>
-      <div hidden={section !== "guards"} className="space-y-4">
-        <EfaCoordinationSummaryStrip summary={summary} />
+      catalogs={catalogs}
+      summary={<EfaCoordinationSummaryStrip summary={summary} />}
+      guards={
         <section aria-label="Lista de guardias" className="min-w-0 space-y-4">
           {guards.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -128,7 +124,7 @@ export function EfaCoordinationPanel({
             </>
           )}
         </section>
-      </div>
-    </EfaCoordinationLayout>
+      }
+    />
   );
 }
