@@ -52,7 +52,7 @@ function AgentPage() {
               links={links}
               actorId={session.user.id}
               onChanged={async () => {
-                await router.invalidate();
+                await router.invalidate({ sync: true });
                 return true;
               }}
             />

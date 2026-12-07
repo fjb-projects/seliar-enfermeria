@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { AccountAdminForm } from "@/components/AccountAdminForm";
 import { AccountAdminList, type AccountView } from "@/components/AccountAdminList";
 import { AdminBaseCatalog, type AdminBaseView } from "@/components/AdminBaseCatalog";
@@ -10,6 +10,7 @@ import {
 } from "@/components/AdminInstitutionCatalog";
 import { AgentDirectory } from "@/components/AgentDirectory";
 import { AgentToolDialog } from "@/components/AgentToolDialog";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listAccounts } from "@/lib/accounts.functions";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
@@ -35,19 +36,13 @@ const panelClass = "mt-4 space-y-6 data-[state=inactive]:hidden";
 function AgentsPage() {
   const { session } = Route.useRouteContext();
   const data = Route.useLoaderData();
-  const [accounts, setAccounts] = useState<AccountView[]>(data.accounts);
-  const [error, setError] = useState("");
   const router = useRouter();
   const refreshAgents = useCallback(() => void router.invalidate(), [router]);
-  async function reload(): Promise<boolean> {
-    try {
-      setAccounts((await listAccounts()) as AccountView[]);
-      setError("");
-      return true;
-    } catch {
-      setError("No se pudo actualizar la lista. Comprueba tu sesión e inténtalo nuevamente.");
-      return false;
-    }
+  // Read from loader data so access badges follow changes made in an agent panel.
+  const accounts = data.accounts;
+  async function reload() {
+    await router.invalidate({ sync: true });
+    return true;
   }
   const links = data.links ?? [];
   const unlinked = accounts.filter((account) => !links.some((link) => link.userId === account.id));
@@ -84,11 +79,6 @@ function AgentsPage() {
           <AgentDirectory agents={data.agents} access={access} />
         </TabsContent>
         <TabsContent value="accounts" forceMount className={panelClass}>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
           <AccountAdminForm
             onCreated={async () => {
               await reload();
@@ -102,6 +92,9 @@ function AgentsPage() {
           <AdminStaffingPlan bases={data.bases} />
         </TabsContent>
       </Tabs>
+      <Button asChild variant="outline" className="min-h-11">
+        <a href="/panel">Volver al panel</a>
+      </Button>
     </div>
   );
 }

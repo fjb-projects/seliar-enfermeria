@@ -49,6 +49,7 @@ export function AgentAccessSection({
       await onChanged();
     } catch {
       setError(failure);
+      await onChanged();
     } finally {
       setBusy(false);
     }

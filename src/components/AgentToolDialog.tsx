@@ -22,7 +22,8 @@ const copy = {
   profile: {
     trigger: "Editar datos",
     title: "Editar datos del agente",
-    description: "Cada cambio queda registrado con su motivo.",
+    description:
+      "Cada cambio queda registrado con su motivo. Para eliminar un agente con cuenta, primero desvincúlala.",
     Icon: Pencil,
   },
 };
