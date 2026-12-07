@@ -67,6 +67,13 @@ describe("AgentDirectory", () => {
     expect(html).toContain("Inactivo");
     expect(html).toContain("3 de 3 agentes");
   });
+  it("marks which agents have platform access", () => {
+    const html = renderToStaticMarkup(
+      <AgentDirectory agents={agents} access={{ a: "active", b: "disabled" }} />,
+    );
+    expect(html.match(/Con acceso/g)).toHaveLength(1);
+    expect(html.match(/Acceso deshabilitado/g)).toHaveLength(1);
+  });
   it("explains an empty roster", () => {
     expect(renderToStaticMarkup(<AgentDirectory agents={[]} />)).toContain(
       "Todavía no hay agentes registrados.",

@@ -1,11 +1,15 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useCallback } from "react";
+import type { AccountView } from "@/components/AccountAdminList";
+import { AgentAccessSection } from "@/components/AgentAccessSection";
 import { AgentProfile } from "@/components/AgentProfile";
 import { AgentToolDialog } from "@/components/AgentToolDialog";
 import { Button } from "@/components/ui/button";
+import { listAccounts } from "@/lib/accounts.functions";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
 import { listCompensatoryRequests } from "@/lib/compensatory-requests.functions";
+import { listStaffAccountLinks } from "@/lib/staff-account-link.functions";
 
 export const Route = createFileRoute("/admin-usuarios/$agentId")({
   loader: async ({ params }) => {
@@ -14,6 +18,8 @@ export const Route = createFileRoute("/admin-usuarios/$agentId")({
     return {
       agents,
       staff: staff ?? null,
+      accounts: (await listAccounts()) as AccountView[],
+      links: await listStaffAccountLinks().catch(() => null),
       requests: staff ? await listCompensatoryRequests({ data: { staffId: staff.id } }) : [],
     };
   },
@@ -21,7 +27,8 @@ export const Route = createFileRoute("/admin-usuarios/$agentId")({
 });
 
 function AgentPage() {
-  const { agents, staff, requests } = Route.useLoaderData();
+  const { session } = Route.useRouteContext();
+  const { agents, staff, requests, accounts, links } = Route.useLoaderData();
   const router = useRouter();
   const refresh = useCallback(() => void router.invalidate(), [router]);
   return (
@@ -38,6 +45,18 @@ function AgentPage() {
           staff={staff}
           requests={requests}
           onSaved={refresh}
+          access={
+            <AgentAccessSection
+              staff={staff}
+              accounts={accounts}
+              links={links}
+              actorId={session.user.id}
+              onChanged={async () => {
+                await router.invalidate();
+                return true;
+              }}
+            />
+          }
           actions={
             <AgentToolDialog tool="profile" agents={agents} agentId={staff.id} onSaved={refresh} />
           }

@@ -33,7 +33,14 @@ export function filterAgents(
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
-export function AgentDirectory({ agents }: { agents: readonly StaffView[] }) {
+export function AgentDirectory({
+  agents,
+  access = {},
+}: {
+  agents: readonly StaffView[];
+  /** Linked account state by agent id. */
+  access?: Record<string, "active" | "disabled">;
+}) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<AgentStatusFilter>("all");
   const visible = filterAgents(agents, query, status);
@@ -84,6 +91,10 @@ export function AgentDirectory({ agents }: { agents: readonly StaffView[] }) {
                   <span className="flex flex-wrap items-center gap-2 font-medium">
                     {agent.name}
                     {!agent.isActive && <Badge variant="secondary">Inactivo</Badge>}
+                    {access[agent.id] === "active" && <Badge variant="outline">Con acceso</Badge>}
+                    {access[agent.id] === "disabled" && (
+                      <Badge variant="outline">Acceso deshabilitado</Badge>
+                    )}
                   </span>
                   <span className="block truncate text-sm text-muted-foreground">
                     {[`DNI ${agent.dni}`, agent.jobRole, agent.workplace]

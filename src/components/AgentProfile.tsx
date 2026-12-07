@@ -26,11 +26,13 @@ export function AgentProfile({
   requests,
   onSaved,
   actions,
+  access,
 }: {
   staff: StaffView;
   requests: readonly CompensatoryHistoryPanelRequest[];
   onSaved?: () => void | Promise<void>;
   actions?: React.ReactNode;
+  access?: React.ReactNode;
 }) {
   return (
     <div className="space-y-8">
@@ -57,6 +59,8 @@ export function AgentProfile({
           ))}
         </dl>
       </section>
+
+      {access}
 
       <section aria-labelledby="agent-compensatory-title" className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
