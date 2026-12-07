@@ -25,10 +25,12 @@ export function AgentProfile({
   staff,
   requests,
   onSaved,
+  actions,
 }: {
   staff: StaffView;
   requests: readonly CompensatoryHistoryPanelRequest[];
   onSaved?: () => void | Promise<void>;
+  actions?: React.ReactNode;
 }) {
   return (
     <div className="space-y-8">
@@ -37,6 +39,7 @@ export function AgentProfile({
         <Badge variant={staff.isActive ? "outline" : "secondary"}>
           {staff.isActive ? "Activo" : "Inactivo"}
         </Badge>
+        {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
       </header>
 
       <section aria-labelledby="agent-data-title" className="space-y-3">

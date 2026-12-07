@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
 import { AccountAdminForm } from "@/components/AccountAdminForm";
 import { AccountAdminList, type AccountView } from "@/components/AccountAdminList";
 import { AdminBaseCatalog, type AdminBaseView } from "@/components/AdminBaseCatalog";
@@ -9,6 +9,7 @@ import {
   type AdminInstitutionView,
 } from "@/components/AdminInstitutionCatalog";
 import { AgentDirectory } from "@/components/AgentDirectory";
+import { AgentToolDialog } from "@/components/AgentToolDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listAccounts } from "@/lib/accounts.functions";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
@@ -33,6 +34,8 @@ function AgentsPage() {
   const data = Route.useLoaderData();
   const [accounts, setAccounts] = useState<AccountView[]>(data.accounts);
   const [error, setError] = useState("");
+  const router = useRouter();
+  const refreshAgents = useCallback(() => void router.invalidate(), [router]);
   async function reload(): Promise<boolean> {
     try {
       setAccounts((await listAccounts()) as AccountView[]);
@@ -64,6 +67,7 @@ function AgentsPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="agents" forceMount className={panelClass}>
+          <AgentToolDialog tool="create" agents={data.agents} onSaved={refreshAgents} />
           <AgentDirectory agents={data.agents} />
         </TabsContent>
         <TabsContent value="accounts" forceMount className={panelClass}>
