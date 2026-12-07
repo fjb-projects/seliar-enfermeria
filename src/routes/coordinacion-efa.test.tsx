@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { isRedirect } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
@@ -7,6 +8,8 @@ vi.mock("@/lib/efa-guard-oversight.functions", () => ({
 }));
 vi.mock("@/lib/efa-guards.functions", () => ({ correctEfaGuardEnd: vi.fn() }));
 vi.mock("@/lib/auth.functions", () => ({ readSession: vi.fn(), signOut: vi.fn() }));
+vi.mock("@/lib/efa-bases.functions", () => ({ listAdminBases: vi.fn() }));
+vi.mock("@/lib/efa-institutions.functions", () => ({ listAdminInstitutions: vi.fn() }));
 vi.mock("@/lib/efa-panel.functions", () => ({ getEfaPanelSummary: vi.fn() }));
 
 import { resolveCoordinationSession } from "./coordinacion-efa";
@@ -52,5 +55,15 @@ describe("EFA coordination route access", () => {
     expect(() => resolveCoordinationSession({ status: "unavailable" })).toThrow(
       "Session could not be verified",
     );
+  });
+});
+
+describe("EFA catalogs", () => {
+  it("loads and renders the catalogs inside Coordinación EFA", () => {
+    const route = readFileSync("src/routes/coordinacion-efa.tsx", "utf8");
+    expect(route).toContain("listAdminInstitutions()");
+    expect(route).toContain("<AdminInstitutionCatalog initialInstitutions={institutions} />");
+    expect(route).toContain("<AdminBaseCatalog initialBases={bases} />");
+    expect(route).toContain("<AdminStaffingPlan bases={bases} />");
   });
 });

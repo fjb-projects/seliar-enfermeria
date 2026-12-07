@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ClipboardList, Menu, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { BookOpen, ClipboardList, Menu, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -44,12 +44,13 @@ import {
   type CoordinationSearch,
 } from "@/lib/efa-coordination-filters";
 
-export type CoordinationSectionId = "guards";
+export type CoordinationSectionId = "guards" | "catalogs";
 type CoordinationSection = { id: CoordinationSectionId; label: string; icon: LucideIcon };
 
 /** Sections of the area. Statistics joins this list once it exists. */
 const coordinationSections: readonly CoordinationSection[] = [
   { id: "guards", label: "Guardias", icon: ClipboardList },
+  { id: "catalogs", label: "Catálogos", icon: BookOpen },
 ];
 
 type FilterProps = {
@@ -75,13 +76,12 @@ function filterCountLabel(count: number) {
   return count ? `Filtros (${count})` : "Filtros";
 }
 
-function SectionMenu({
-  active,
-  onNavigate,
-}: {
+type SectionProps = {
   active: CoordinationSectionId;
-  onNavigate?: () => void;
-}) {
+  onSectionChange: (next: CoordinationSectionId) => void;
+};
+
+function SectionMenu({ active, onSectionChange }: SectionProps) {
   return (
     <SidebarMenu>
       {coordinationSections.map((section) => (
@@ -91,7 +91,7 @@ function SectionMenu({
             aria-current={section.id === active ? "page" : undefined}
             tooltip={section.label}
             className={onGradientMenuButton}
-            onClick={onNavigate}
+            onClick={() => onSectionChange(section.id)}
           >
             <section.icon aria-hidden="true" />
             <span>{section.label}</span>
@@ -104,10 +104,11 @@ function SectionMenu({
 
 function DesktopSidebar({
   active,
+  onSectionChange,
   owners,
   search,
   onSearchChange,
-}: FilterProps & { active: CoordinationSectionId }) {
+}: FilterProps & SectionProps) {
   const { isMobile, setOpen } = useSidebar();
   const activeCount = countActiveFilters(search);
   // On phones the sections live in their own sheet and the filters in a drawer.
@@ -138,66 +139,72 @@ function DesktopSidebar({
       <SidebarContent>
         <SidebarGroup className="pt-0">
           <SidebarGroupContent>
-            <SectionMenu active={active} />
+            <SectionMenu active={active} onSectionChange={onSectionChange} />
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarSeparator className="bg-white/60" />
-        <SidebarGroup>
-          <SidebarGroupLabel
-            className={cn("justify-between text-xs uppercase tracking-wide", onGradientText)}
-          >
-            <span>Filtros</span>
-            {activeCount > 0 && (
-              <span className="font-medium normal-case tabular-nums">{activeCount} activos</span>
-            )}
-          </SidebarGroupLabel>
-          <SidebarGroupContent className="group-data-[collapsible=icon]:hidden">
-            <div className="mt-1 space-y-4 rounded-lg bg-card p-2 text-card-foreground shadow-sm">
-              <EfaCoordinationFilterFields
-                idPrefix="sidebar-filter"
-                owners={owners}
-                value={search}
-                onChange={onSearchChange}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-full justify-center"
-                disabled={activeCount === 0}
-                onClick={() => onSearchChange(clearCoordinationFilters(search))}
+        {active === "guards" && (
+          <>
+            <SidebarSeparator className="bg-white/60" />
+            <SidebarGroup>
+              <SidebarGroupLabel
+                className={cn("justify-between text-xs uppercase tracking-wide", onGradientText)}
               >
-                {activeCount ? `Limpiar filtros (${activeCount})` : "Limpiar filtros"}
-              </Button>
-            </div>
-          </SidebarGroupContent>
-          <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip={filterCountLabel(activeCount)}
-                aria-label={`Mostrar ${filterCountLabel(activeCount).toLowerCase()}`}
-                className={onGradientMenuButton}
-                onClick={() => setOpen(true)}
-              >
-                <SlidersHorizontal aria-hidden="true" />
-              </SidebarMenuButton>
-              {activeCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-0.5 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] ring-2 ring-white font-semibold tabular-nums text-primary-foreground"
-                >
-                  {activeCount}
-                </span>
-              )}
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
+                <span>Filtros</span>
+                {activeCount > 0 && (
+                  <span className="font-medium normal-case tabular-nums">
+                    {activeCount} activos
+                  </span>
+                )}
+              </SidebarGroupLabel>
+              <SidebarGroupContent className="group-data-[collapsible=icon]:hidden">
+                <div className="mt-1 space-y-4 rounded-lg bg-card p-2 text-card-foreground shadow-sm">
+                  <EfaCoordinationFilterFields
+                    idPrefix="sidebar-filter"
+                    owners={owners}
+                    value={search}
+                    onChange={onSearchChange}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-center"
+                    disabled={activeCount === 0}
+                    onClick={() => onSearchChange(clearCoordinationFilters(search))}
+                  >
+                    {activeCount ? `Limpiar filtros (${activeCount})` : "Limpiar filtros"}
+                  </Button>
+                </div>
+              </SidebarGroupContent>
+              <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip={filterCountLabel(activeCount)}
+                    aria-label={`Mostrar ${filterCountLabel(activeCount).toLowerCase()}`}
+                    className={onGradientMenuButton}
+                    onClick={() => setOpen(true)}
+                  >
+                    <SlidersHorizontal aria-hidden="true" />
+                  </SidebarMenuButton>
+                  {activeCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-0.5 -top-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] ring-2 ring-white font-semibold tabular-nums text-primary-foreground"
+                    >
+                      {activeCount}
+                    </span>
+                  )}
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroup>
+          </>
+        )}
       </SidebarContent>
     </Sidebar>
   );
 }
 
-function MobileSections({ active }: { active: CoordinationSectionId }) {
+function MobileSections({ active, onSectionChange }: SectionProps) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -225,7 +232,10 @@ function MobileSections({ active }: { active: CoordinationSectionId }) {
                   type="button"
                   aria-current={section.id === active ? "page" : undefined}
                   className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground"
-                  onClick={() => setOpen(false)}
+                  onClick={() => {
+                    onSectionChange(section.id);
+                    setOpen(false);
+                  }}
                 >
                   <section.icon className="size-4" aria-hidden="true" />
                   {section.label}
@@ -303,17 +313,18 @@ function MobileFilters({ owners, search, onSearchChange }: FilterProps) {
  */
 export function EfaCoordinationLayout({
   active,
+  onSectionChange,
   owners,
   search,
   onSearchChange,
   meta,
   children,
-}: FilterProps & {
-  active: CoordinationSectionId;
-  /** Short context next to the section title, such as the visible guard count. */
-  meta?: ReactNode;
-  children: ReactNode;
-}) {
+}: FilterProps &
+  SectionProps & {
+    /** Short context next to the section title, such as the visible guard count. */
+    meta?: ReactNode;
+    children: ReactNode;
+  }) {
   const section = coordinationSections.find((item) => item.id === active)!;
   return (
     <SidebarProvider
@@ -322,6 +333,7 @@ export function EfaCoordinationLayout({
     >
       <DesktopSidebar
         active={active}
+        onSectionChange={onSectionChange}
         owners={owners}
         search={search}
         onSearchChange={onSearchChange}
@@ -329,12 +341,14 @@ export function EfaCoordinationLayout({
       {/* Named container: the guard list picks table or cards from the room left by the sidebar. */}
       <div className="@container/main min-w-0 flex-1 space-y-4">
         <header className="flex min-h-11 items-center gap-2">
-          <MobileSections active={active} />
+          <MobileSections active={active} onSectionChange={onSectionChange} />
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
             <h2 className="text-xl font-semibold">{section.label}</h2>
             {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
           </div>
-          <MobileFilters owners={owners} search={search} onSearchChange={onSearchChange} />
+          {active === "guards" && (
+            <MobileFilters owners={owners} search={search} onSearchChange={onSearchChange} />
+          )}
         </header>
         {children}
       </div>
