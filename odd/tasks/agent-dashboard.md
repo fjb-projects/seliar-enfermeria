@@ -1,0 +1,24 @@
+# Agent dashboard in /admin-usuarios
+Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). Delivery: ask-on-risk. Runner: `npm test` (Vitest), `npm run typecheck`.
+
+## Specs
+
+- **S1 Directory.** "En lo que yo estoy pensando es en un dashboard de agentes. poder tener toda la información de los agentes toda junta y poder seguir agregando cosas". All agents are listed in the "usuarios y accesos" view; the staff list is shared: "el staff es el mismo para todo, para casi todo, por lo que lo reutilizaríamos". Reuse `compensatory_staff`; no second person table.
+- **S2 Agent panel.** "dentro de cada usuario Podamos ir gestionando cosas que aún no existen, por lo que por ahora podríamos vincular y demostrar todos sus datos y, por ejemplo, historial de compensatorios."
+- **S3 Add agent.** "esta nueva vista adaptada tiene que dar la posibilidad de agregar otro agente." Agent data can also be edited from the panel (agreed scope).
+- **S4 Link accounts.** "que queden vinculados, por ejemplo, los accesos que ya existen con los agentes que ya existen. Son únicamente tres. Hay una cuarta cuenta que no necesita y no tiene vinculación con agente porque es únicamente un acceso genérico". Linking is confirmed by an administrator, never automatic by name; unlinked accounts stay manageable.
+- **S5 Access from the panel.** Link or create the account, roles, activate/disable and password, reusing the existing account actions.
+- **Out of scope.** "Yo no quiero reutilizar y activar ahora ya la vista de compensatorios que guarda directamente el compensatorio dentro de las bases. Todavía no." No agent portal, no email invitations, no Google Forms migration. "El acceso de los agentes todavía lo vamos a ir gestionando manualmente".
+
+## Tasks
+
+- [x] T1 (S1, S2) inline: directory plus read-only agent panel with data and compensatory history. RED: new modules absent; GREEN: focused tests 5 files plus route tests, typecheck clean. Risk: none (guard unchanged, pinned by test).
+- [ ] T2 (S3) inline: add and edit agent.
+- [ ] T3 (S4, S5) inline: account link (schema migration, audit) and access section. Risk: items 1 and 2.
+
+## Log
+
+- L1 (2026-12-07, original request): "Quiero que hagamos research sobre la pestaña de coordinación. Actualmente existe la vista de usuarios y accesos. /admin-usuarios ... La cuestión es que también debíamos hacer una especie de merge entre todos los agentes que hay, más el acceso a la plataforma para loguearse. La vista debería ser: puedes ver todos los agentes y, si entras dentro de cada agente, puedes ver un panel dedicado de las gestiones. Quisiera hacer research primero de hacer esta transformación: que se vean todos los agentes en esta vista, más los que tienen el acceso a la plataforma; poder dar acceso directamente desde ahí; los permisos; la gestión de la contraseña directamente. Todo dentro de cada usuario y luego, dentro de cada usuario, por ejemplo, ahora podría ir lo de cada compensatorio."
+- L2 (2026-12-07): the user narrowed the scope (quotes in S1-S4 and Out of scope) and approved the three-step plan with "ok vamos".
+- L3: `compensatory_staff` has no link to `user` today. `CompensatoryHistoryPanel` already takes a `staff` prop.
+- L4: T1 full suite has one failure outside this change (`compensatory-email-template.test.ts`, gradient color). Visual check in a browser pending: it needs a session against a real database.

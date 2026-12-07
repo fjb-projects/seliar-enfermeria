@@ -23,6 +23,8 @@ import { Route as IngresoRouteImport } from './routes/ingreso'
 import { Route as LaoRouteImport } from './routes/lao'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PanelRouteImport } from './routes/panel'
+import { Route as AdminUsuariosIndexRouteImport } from './routes/admin-usuarios.index'
+import { Route as AdminUsuariosAgentIdRouteImport } from './routes/admin-usuarios.$agentId'
 import { Route as CoordinacionIndexRouteImport } from './routes/coordinacion.index'
 import { Route as CoordinacionCompensatoriosRouteImport } from './routes/coordinacion.compensatorios'
 
@@ -96,6 +98,16 @@ const PanelRoute = PanelRouteImport.update({
   path: '/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsuariosRoute,
+} as any)
+const AdminUsuariosAgentIdRoute = AdminUsuariosAgentIdRouteImport.update({
+  id: '/$agentId',
+  path: '/$agentId',
+  getParentRoute: () => AdminUsuariosRoute,
+} as any)
 const CoordinacionIndexRoute = CoordinacionIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -110,7 +122,7 @@ const CoordinacionCompensatoriosRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/admin-usuarios': typeof AdminUsuariosRoute
+  '/admin-usuarios': typeof AdminUsuariosRouteWithChildren
   '/cambio-guardia': typeof CambioGuardiaRoute
   '/compensatorio': typeof CompensatorioRoute
   '/control-guardia': typeof ControlGuardiaRoute
@@ -123,12 +135,13 @@ export interface FileRoutesByFullPath {
   '/lao': typeof LaoRoute
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
+  '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
+  '/admin-usuarios/': typeof AdminUsuariosIndexRoute
   '/coordinacion/': typeof CoordinacionIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin-usuarios': typeof AdminUsuariosRoute
   '/cambio-guardia': typeof CambioGuardiaRoute
   '/compensatorio': typeof CompensatorioRoute
   '/control-guardia': typeof ControlGuardiaRoute
@@ -140,13 +153,15 @@ export interface FileRoutesByTo {
   '/lao': typeof LaoRoute
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
+  '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
+  '/admin-usuarios': typeof AdminUsuariosIndexRoute
   '/coordinacion': typeof CoordinacionIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/admin-usuarios': typeof AdminUsuariosRoute
+  '/admin-usuarios': typeof AdminUsuariosRouteWithChildren
   '/cambio-guardia': typeof CambioGuardiaRoute
   '/compensatorio': typeof CompensatorioRoute
   '/control-guardia': typeof ControlGuardiaRoute
@@ -159,7 +174,9 @@ export interface FileRoutesById {
   '/lao': typeof LaoRoute
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
+  '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
+  '/admin-usuarios/': typeof AdminUsuariosIndexRoute
   '/coordinacion/': typeof CoordinacionIndexRoute
 }
 export interface FileRouteTypes {
@@ -179,12 +196,13 @@ export interface FileRouteTypes {
     | '/lao'
     | '/login'
     | '/panel'
+    | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
+    | '/admin-usuarios/'
     | '/coordinacion/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin-usuarios'
     | '/cambio-guardia'
     | '/compensatorio'
     | '/control-guardia'
@@ -196,7 +214,9 @@ export interface FileRouteTypes {
     | '/lao'
     | '/login'
     | '/panel'
+    | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
+    | '/admin-usuarios'
     | '/coordinacion'
   id:
     | '__root__'
@@ -214,13 +234,15 @@ export interface FileRouteTypes {
     | '/lao'
     | '/login'
     | '/panel'
+    | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
+    | '/admin-usuarios/'
     | '/coordinacion/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AdminUsuariosRoute: typeof AdminUsuariosRoute
+  AdminUsuariosRoute: typeof AdminUsuariosRouteWithChildren
   CambioGuardiaRoute: typeof CambioGuardiaRoute
   CompensatorioRoute: typeof CompensatorioRoute
   ControlGuardiaRoute: typeof ControlGuardiaRoute
@@ -335,6 +357,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin-usuarios/': {
+      id: '/admin-usuarios/'
+      path: '/'
+      fullPath: '/admin-usuarios/'
+      preLoaderRoute: typeof AdminUsuariosIndexRouteImport
+      parentRoute: typeof AdminUsuariosRoute
+    }
+    '/admin-usuarios/$agentId': {
+      id: '/admin-usuarios/$agentId'
+      path: '/$agentId'
+      fullPath: '/admin-usuarios/$agentId'
+      preLoaderRoute: typeof AdminUsuariosAgentIdRouteImport
+      parentRoute: typeof AdminUsuariosRoute
+    }
     '/coordinacion/': {
       id: '/coordinacion/'
       path: '/'
@@ -352,6 +388,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminUsuariosRouteChildren {
+  AdminUsuariosAgentIdRoute: typeof AdminUsuariosAgentIdRoute
+  AdminUsuariosIndexRoute: typeof AdminUsuariosIndexRoute
+}
+
+const AdminUsuariosRouteChildren: AdminUsuariosRouteChildren = {
+  AdminUsuariosAgentIdRoute: AdminUsuariosAgentIdRoute,
+  AdminUsuariosIndexRoute: AdminUsuariosIndexRoute,
+}
+
+const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
+  AdminUsuariosRouteChildren,
+)
+
 interface CoordinacionRouteChildren {
   CoordinacionCompensatoriosRoute: typeof CoordinacionCompensatoriosRoute
   CoordinacionIndexRoute: typeof CoordinacionIndexRoute
@@ -368,7 +418,7 @@ const CoordinacionRouteWithChildren = CoordinacionRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AdminUsuariosRoute: AdminUsuariosRoute,
+  AdminUsuariosRoute: AdminUsuariosRouteWithChildren,
   CambioGuardiaRoute: CambioGuardiaRoute,
   CompensatorioRoute: CompensatorioRoute,
   ControlGuardiaRoute: ControlGuardiaRoute,

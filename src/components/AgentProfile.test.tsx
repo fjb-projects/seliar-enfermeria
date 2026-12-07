@@ -1,0 +1,66 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/compensatory-bank.functions", () => ({}));
+vi.mock("@/components/CompensatoryHistoryPanel", () => ({
+  CompensatoryHistoryPanel: ({
+    staff,
+    requests,
+  }: {
+    staff: { id: string };
+    requests: unknown[];
+  }) => (
+    <p>
+      History of {staff.id} with {requests.length} requests
+    </p>
+  ),
+}));
+
+import { AgentProfile } from "./AgentProfile";
+import type { StaffView } from "@/lib/compensatory-bank.functions";
+
+const staff = {
+  id: "a1",
+  dni: "11111111",
+  name: "Agente Prueba",
+  email: "agente@example.test",
+  registrationNumber: "MAT-7",
+  employmentStatus: "Planta",
+  jobRole: "Enfermería",
+  region: "Santa Fe",
+  contactPhone: "000",
+  workplace: "Base 1",
+  operationalStatus: "Activo",
+  operationalRole: "Móvil",
+  isActive: true,
+  balanceMinutes: 90,
+  monthlyLimitMinutes: 1440,
+} as StaffView;
+
+describe("AgentProfile", () => {
+  it("shows every stored field, the balance and the compensatory history", () => {
+    const html = renderToStaticMarkup(<AgentProfile staff={staff} requests={[]} />);
+    for (const value of [
+      "11111111",
+      "agente@example.test",
+      "MAT-7",
+      "Planta",
+      "Enfermería",
+      "Santa Fe",
+      "000",
+      "Base 1",
+      "Móvil",
+      "1 h 30 min",
+      "History of a1 with 0 requests",
+    ]) {
+      expect(html).toContain(value);
+    }
+  });
+  it("marks missing values instead of leaving blanks", () => {
+    const html = renderToStaticMarkup(
+      <AgentProfile staff={{ ...staff, email: null, isActive: false }} requests={[]} />,
+    );
+    expect(html).toContain("Sin dato");
+    expect(html).toContain("Inactivo");
+  });
+});
