@@ -16,6 +16,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
   - The large desktop title block is gone; the top bar with the account stays.
   - "Guardias" and "Catálogos" are tabs above the content, like the agents page.
   - Guard filters sit in a bar above the list on desktop; on phones they stay in the existing drawer. Filter values keep living in the URL.
+- **S10 Operational badge.** "que hagamos el batch de operativo. Más vale que activo. Que se distinga entre operativo y no operativo." The agent list and panel badge the operational condition (SI / NO); blank or other values get no badge. "Inactivo" still shows when the agent is deactivated. "el filtrado debe ser igual, por operativo y no operativo, y ademas distinguir los lic de los no lic": the list filters by operational condition and by degree, replacing the active/inactive filter.
 - **Out of scope.** "Yo no quiero reutilizar y activar ahora ya la vista de compensatorios que guarda directamente el compensatorio dentro de las bases. Todavía no." No agent portal, no email invitations, no Google Forms migration. "El acceso de los agentes todavía lo vamos a ir gestionando manualmente".
 
 ## Tasks
@@ -27,6 +28,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - [x] T5 (S7) inline: dense directory columns, compact agent header and data, module tabs. Checked with screenshots of fictional data at desktop and mobile widths; layout scan clean; 1334 of 1335 tests (L4). Risk: none.
 - [x] T6 (S8) inline: catalogs are a section of Coordinación EFA. GREEN: 1336 of 1337 tests (L4), typecheck clean. Risk: none.
 - [x] T7 (S9) delegated (long-session backstop): one coordination frame. RED: 8 failing; GREEN: 1342 of 1343 tests (L4), typecheck and build clean; screenshots with fictional data at 1440 to 390 px. Risk: none.
+- [x] T8 (S10) inline: operational badge plus condition and degree filters. RED: 2 then 5 failing; GREEN: full suite with only the L4 failure, typecheck and build clean; screenshots with fictional data at desktop and phone widths. Risk: none.
 
 ## Log
 
@@ -40,3 +42,5 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L8 (2026-12-07): user asked for the badge and the layout pass. Roster files show the degree as a trailing "L" on the registration number (10 rows), next to plain numbers, "VER", "RN" and blanks.
 - L9 (2026-12-07): `/coordinacion-efa` has its own sidebar (`EfaCoordinationLayout`) without coordination links, and renders `PrivateAccountShell` without `compactLayout`, so it adds a desktop title block and page padding the other coordination views do not have.
 - L10 (2026-12-07): user approved: "Sí, avanzá con los filtros arriba del listado".
+- L11 (2026-12-07): "Preferiría, en todo caso, que hagamos el batch de operativo. Más vale que activo. Que se distinga entre operativo y no operativo. Eso me parece mejor, más útil y práctico."
+- L12 (2026-12-07): "el filtrado debe ser igual, por operativo y no operativo, y ademas distinguir los lic de los no lic"

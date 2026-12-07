@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { DegreeBadge } from "@/components/DegreeBadge";
+import { OperationalBadge } from "@/components/OperationalBadge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   CompensatoryHistoryPanel,
@@ -18,7 +19,7 @@ function fields(staff: StaffView): [string, string | null | undefined][] {
     ["Función", staff.jobRole],
     ["Región", staff.region],
     ["Lugar de trabajo", staff.workplace],
-    ["Estado operativo", staff.operationalStatus],
+    ["Condición operativa", staff.operationalStatus],
     ["Rol operativo", staff.operationalRole],
   ];
 }
@@ -47,9 +48,8 @@ export function AgentProfile({
         {back}
         <h2 className="min-w-0 text-xl font-semibold text-balance">{staff.name}</h2>
         <DegreeBadge registrationNumber={staff.registrationNumber} />
-        <Badge variant={staff.isActive ? "outline" : "secondary"} className="text-foreground">
-          {staff.isActive ? "Activo" : "Inactivo"}
-        </Badge>
+        <OperationalBadge status={staff.operationalStatus} />
+        {!staff.isActive && <Badge variant="secondary">Inactivo</Badge>}
         {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
       </header>
 

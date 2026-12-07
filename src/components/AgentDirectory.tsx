@@ -4,10 +4,16 @@ import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { DegreeBadge } from "@/components/DegreeBadge";
 import { Input } from "@/components/ui/input";
+import { OperationalBadge } from "@/components/OperationalBadge";
+import { operationalCondition, type OperationalCondition } from "@/lib/agent-condition";
+import { hasNursingDegree } from "@/lib/agent-registration";
 import { formatHistoryHours } from "@/lib/compensatory-history-view";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
 
-export type AgentStatusFilter = "all" | "active" | "inactive";
+export type AgentFilters = {
+  condition?: "all" | OperationalCondition;
+  degree?: "all" | "degree" | "no-degree";
+};
 
 const normalize = (value: string) =>
   value
@@ -19,11 +25,17 @@ const normalize = (value: string) =>
 export function filterAgents(
   agents: readonly StaffView[],
   query: string,
-  status: AgentStatusFilter,
+  { condition = "all", degree = "all" }: AgentFilters = {},
 ) {
   const needle = normalize(query);
   return agents
-    .filter((agent) => status === "all" || agent.isActive === (status === "active"))
+    .filter(
+      (agent) => condition === "all" || operationalCondition(agent.operationalStatus) === condition,
+    )
+    .filter(
+      (agent) =>
+        degree === "all" || hasNursingDegree(agent.registrationNumber) === (degree === "degree"),
+    )
     .filter(
       (agent) =>
         !needle ||
@@ -33,6 +45,9 @@ export function filterAgents(
     )
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
+
+const selectClass =
+  "min-h-11 min-w-0 flex-1 basis-2/5 rounded-md border border-input bg-background px-3 text-sm @xl/main:flex-none @xl/main:basis-auto";
 
 // Shared by the column header and every row so values line up on wide containers.
 const columns =
@@ -49,8 +64,11 @@ export function AgentDirectory({
   actions?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<AgentStatusFilter>("all");
-  const visible = filterAgents(agents, query, status);
+  const [filters, setFilters] = useState<Required<AgentFilters>>({
+    condition: "all",
+    degree: "all",
+  });
+  const visible = filterAgents(agents, query, filters);
 
   if (!agents.length) {
     return (
@@ -68,19 +86,35 @@ export function AgentDirectory({
           type="search"
           aria-label="Buscar agente"
           placeholder="Buscar por nombre, DNI o matrícula"
-          className="min-h-11 min-w-0 flex-1 basis-full @xl/main:basis-0"
+          className="min-h-11 min-w-0 flex-1 basis-full @3xl/main:basis-0"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
         <select
-          aria-label="Filtrar agentes por estado"
-          className="min-h-11 rounded-md border border-input bg-background px-3 text-sm"
-          value={status}
-          onChange={(event) => setStatus(event.currentTarget.value as AgentStatusFilter)}
+          aria-label="Filtrar por condición operativa"
+          className={selectClass}
+          value={filters.condition}
+          onChange={(event) => {
+            const condition = event.currentTarget.value as Required<AgentFilters>["condition"];
+            setFilters((current) => ({ ...current, condition }));
+          }}
         >
-          <option value="all">Todos</option>
-          <option value="active">Activos</option>
-          <option value="inactive">Inactivos</option>
+          <option value="all">Condición: todas</option>
+          <option value="operative">Operativos</option>
+          <option value="not-operative">No operativos</option>
+        </select>
+        <select
+          aria-label="Filtrar por licenciatura"
+          className={selectClass}
+          value={filters.degree}
+          onChange={(event) => {
+            const degree = event.currentTarget.value as Required<AgentFilters>["degree"];
+            setFilters((current) => ({ ...current, degree }));
+          }}
+        >
+          <option value="all">Título: todos</option>
+          <option value="degree">Licenciados</option>
+          <option value="no-degree">No licenciados</option>
         </select>
         <div className="ml-auto">{actions}</div>
       </div>
@@ -89,7 +123,7 @@ export function AgentDirectory({
       </p>
       {visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Ningún agente coincide con la búsqueda. Prueba con otro nombre o DNI.
+          Ningún agente coincide con la búsqueda. Prueba con otra búsqueda o cambia los filtros.
         </p>
       ) : (
         <div className="overflow-hidden rounded-lg border bg-card">
@@ -115,6 +149,7 @@ export function AgentDirectory({
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                       {agent.name}
                       <DegreeBadge registrationNumber={agent.registrationNumber} />
+                      <OperationalBadge status={agent.operationalStatus} />
                       {!agent.isActive && <Badge variant="secondary">Inactivo</Badge>}
                       {access[agent.id] === "active" && (
                         <Badge variant="outline" className="text-foreground">
