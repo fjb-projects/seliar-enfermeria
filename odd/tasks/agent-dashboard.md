@@ -10,6 +10,8 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - **S5 Access from the panel.** Link or create the account, roles, activate/disable and password, reusing the existing account actions.
 - **S6 Degree badge.** "un badge de licenciado para los que lo tienen, Creo que el número de matrícula aparece con la L". Read it from the registration number; no new field.
 - **S7 Screen use.** "mejorar el uso de pantalla tanto en desktop como en mobile esté viendo muchas cosas apiladas y mucho espacio desaprovechado".
+- **S8 EFA catalogs.** "Catálogos EFA ... deberíamos moverla a Coordinación EFA ... moverlo directamente allí dentro."
+- **S9 Coordination frame.** "el comportamiento de la sidebar cuando cambias ... hay como una especie de salto ... Dejemos todo coherente ... Revisa primero esto que te digo, diagnostícalo y ofreceme una solución antes de corregirlo."
 - **Out of scope.** "Yo no quiero reutilizar y activar ahora ya la vista de compensatorios que guarda directamente el compensatorio dentro de las bases. Todavía no." No agent portal, no email invitations, no Google Forms migration. "El acceso de los agentes todavía lo vamos a ir gestionando manualmente".
 
 ## Tasks
@@ -19,6 +21,8 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - [x] T3 (S4, S5) inline: account link (additive migration 0036, link audit) and access section. RED: service and section modules absent; GREEN: full suite 1318 of 1319 (the one failure is L4), typecheck clean. Risk: item 2 (new admin-only link actions).
 - [x] T4 (S6) inline: degree badge. RED: helper absent; GREEN: unit and directory tests. Risk: none.
 - [x] T5 (S7) inline: dense directory columns, compact agent header and data, module tabs. Checked with screenshots of fictional data at desktop and mobile widths; layout scan clean; 1334 of 1335 tests (L4). Risk: none.
+- [x] T6 (S8) inline: catalogs are a section of Coordinación EFA. GREEN: 1336 of 1337 tests (L4), typecheck clean. Risk: none.
+- [ ] T7 (S9): diagnosis delivered; fix waits for the user's approval.
 
 ## Log
 
@@ -30,3 +34,4 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L6: verifier found one blocker (stale access badges after panel changes) and that deleting an agent dropped its account link silently. Corrected in one batch: accounts read from loader data, reloads wait with sync invalidation, link foreign key now restricts deletion (0036 regenerated before ever being applied). Full suite 1321 of 1322 (L4), typecheck clean.
 - L7: verifier recheck passed the blocker. Accepted low risk: if the directory loader fails right after a saved account action, the route error view replaces the page; reloading recovers. Pending: browser check and applying migration 0036.
 - L8 (2026-12-07): user asked for the badge and the layout pass. Roster files show the degree as a trailing "L" on the registration number (10 rows), next to plain numbers, "VER", "RN" and blanks.
+- L9 (2026-12-07): `/coordinacion-efa` has its own sidebar (`EfaCoordinationLayout`) without coordination links, and renders `PrivateAccountShell` without `compactLayout`, so it adds a desktop title block and page padding the other coordination views do not have.

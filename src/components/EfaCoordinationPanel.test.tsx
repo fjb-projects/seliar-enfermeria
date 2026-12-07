@@ -431,3 +431,27 @@ describe("coordination guard detail", () => {
     );
   });
 });
+
+describe("EfaCoordinationPanel sections", () => {
+  const render = (initialSection: "guards" | "catalogs") =>
+    renderToStaticMarkup(
+      <EfaCoordinationPanel
+        guards={[]}
+        search={{}}
+        onSearchChange={() => {}}
+        onGuardsChanged={async () => {}}
+        catalogs={<p>Catalog content</p>}
+        initialSection={initialSection}
+      />,
+    );
+
+  it("keeps guard filters out of the catalogs section", () => {
+    const guards = render("guards");
+    expect(guards).toContain("Catálogos");
+    expect(guards).toContain('<div hidden="" class="space-y-6"><p>Catalog content</p>');
+    expect(guards).toContain(">Filtros");
+    const catalogs = render("catalogs");
+    expect(catalogs).toContain('<div class="space-y-6"><p>Catalog content</p>');
+    expect(catalogs).not.toContain(">Filtros");
+  });
+});

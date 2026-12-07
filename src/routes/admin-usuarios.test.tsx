@@ -17,8 +17,6 @@ vi.mock("@tanstack/react-router", () => ({
       agents: [],
       links: [],
       accounts: [],
-      bases: [],
-      institutions: [],
     }),
   }),
   redirect: vi.fn(),
@@ -36,8 +34,6 @@ vi.mock("@/components/SeliarNavigationProvider", () => ({
 vi.mock("@/lib/staff-account-link.functions", () => ({ listStaffAccountLinks: vi.fn() }));
 vi.mock("@/lib/accounts.functions", () => ({ listAccounts: vi.fn() }));
 vi.mock("@/lib/compensatory-bank.functions", () => ({ listCompensatoryStaff: vi.fn() }));
-vi.mock("@/lib/efa-bases.functions", () => ({ listAdminBases: vi.fn() }));
-vi.mock("@/lib/efa-institutions.functions", () => ({ listAdminInstitutions: vi.fn() }));
 vi.mock("@/lib/auth.functions", () => ({ readSession: vi.fn() }));
 vi.mock("@/components/AgentDirectory", () => ({
   AgentDirectory: ({ actions }: { actions?: React.ReactNode }) => (
@@ -47,9 +43,6 @@ vi.mock("@/components/AgentDirectory", () => ({
 vi.mock("@/components/AgentToolDialog", () => ({ AgentToolDialog: () => <p>Add agent</p> }));
 vi.mock("@/components/AccountAdminForm", () => ({ AccountAdminForm: () => <p>Account form</p> }));
 vi.mock("@/components/AccountAdminList", () => ({ AccountAdminList: () => <p>Account list</p> }));
-vi.mock("@/components/AdminBaseCatalog", () => ({ AdminBaseCatalog: () => null }));
-vi.mock("@/components/AdminStaffingPlan", () => ({ AdminStaffingPlan: () => null }));
-vi.mock("@/components/AdminInstitutionCatalog", () => ({ AdminInstitutionCatalog: () => null }));
 
 import { redirect } from "@tanstack/react-router";
 import { readSession } from "@/lib/auth.functions";
@@ -58,13 +51,10 @@ import { Route as IndexRoute } from "./admin-usuarios.index";
 
 const source = (file: string) => readFileSync(resolve(process.cwd(), "src/routes", file), "utf8");
 
-describe("administrator institutional catalog route wiring", () => {
-  it("loads the server-authorized shared catalog and renders its maintenance UI", () => {
-    expect(source("admin-usuarios.index.tsx")).toContain("listAdminInstitutions()");
-    expect(source("admin-usuarios.index.tsx")).toContain(
-      "<AdminInstitutionCatalog initialInstitutions={data.institutions} />",
-    );
+describe("agent pages scope", () => {
+  it("guards by administrator role and leaves EFA catalogs to Coordinación EFA", () => {
     expect(source("admin-usuarios.tsx")).toContain("isAdministrator(session.roles)");
+    expect(source("admin-usuarios.index.tsx")).not.toContain("Catalog");
   });
 });
 

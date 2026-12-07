@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { EfaCoordinationGuardCards } from "@/components/EfaCoordinationGuardCard";
 import { EfaCoordinationGuardTable } from "@/components/EfaCoordinationGuardTable";
-import { EfaCoordinationLayout } from "@/components/EfaCoordinationLayout";
+import {
+  EfaCoordinationLayout,
+  type CoordinationSectionId,
+} from "@/components/EfaCoordinationLayout";
 import type { EfaOversightGuardView } from "@/lib/efa-guard-oversight.functions";
 import {
   filterOversightGuards,
@@ -45,6 +48,8 @@ export function EfaCoordinationPanel({
   onSearchChange,
   onGuardsChanged,
   now: fixedNow,
+  catalogs,
+  initialSection = "guards",
 }: {
   guards: EfaOversightGuardView[];
   search: CoordinationSearch;
@@ -53,7 +58,11 @@ export function EfaCoordinationPanel({
   onGuardsChanged: () => Promise<unknown>;
   /** Fixed clock for tests; otherwise the page clock ticks every minute. */
   now?: Date;
+  /** Content of the "Catálogos" section. */
+  catalogs?: ReactNode;
+  initialSection?: CoordinationSectionId;
 }) {
+  const [section, setSection] = useState<CoordinationSectionId>(initialSection);
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     if (fixedNow) return;
@@ -69,48 +78,57 @@ export function EfaCoordinationPanel({
 
   return (
     <EfaCoordinationLayout
-      active="guards"
+      active={section}
+      onSectionChange={setSection}
       owners={owners}
       search={search}
       onSearchChange={onSearchChange}
       meta={
-        visible.length === guards.length
-          ? plural(guards.length)
-          : `${plural(visible.length)} de ${guards.length}`
+        section !== "guards"
+          ? undefined
+          : visible.length === guards.length
+            ? plural(guards.length)
+            : `${plural(visible.length)} de ${guards.length}`
       }
     >
-      <EfaCoordinationSummaryStrip summary={summary} />
-      <section aria-label="Lista de guardias" className="min-w-0 space-y-4">
-        {guards.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            Todavía no hay guardias registradas.
-          </p>
-        ) : visible.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No hay guardias con estos filtros.
-          </p>
-        ) : (
-          <>
-            {/* From md the table takes over once the main column (next to the sidebar) has room. */}
-            <div className="hidden md:@[44rem]/main:block">
-              <EfaCoordinationGuardTable
-                guards={sorted}
-                grouped={grouped}
-                now={now}
-                onGuardChanged={onGuardsChanged}
-              />
-            </div>
-            <div className="md:@[44rem]/main:hidden">
-              <EfaCoordinationGuardCards
-                guards={sorted}
-                grouped={grouped}
-                now={now}
-                onGuardChanged={onGuardsChanged}
-              />
-            </div>
-          </>
-        )}
-      </section>
+      {/* Both stay mounted so half-filled catalog forms survive switching sections. */}
+      <div hidden={section !== "catalogs"} className="space-y-6">
+        {catalogs}
+      </div>
+      <div hidden={section !== "guards"} className="space-y-4">
+        <EfaCoordinationSummaryStrip summary={summary} />
+        <section aria-label="Lista de guardias" className="min-w-0 space-y-4">
+          {guards.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Todavía no hay guardias registradas.
+            </p>
+          ) : visible.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No hay guardias con estos filtros.
+            </p>
+          ) : (
+            <>
+              {/* From md the table takes over once the main column (next to the sidebar) has room. */}
+              <div className="hidden md:@[44rem]/main:block">
+                <EfaCoordinationGuardTable
+                  guards={sorted}
+                  grouped={grouped}
+                  now={now}
+                  onGuardChanged={onGuardsChanged}
+                />
+              </div>
+              <div className="md:@[44rem]/main:hidden">
+                <EfaCoordinationGuardCards
+                  guards={sorted}
+                  grouped={grouped}
+                  now={now}
+                  onGuardChanged={onGuardsChanged}
+                />
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </EfaCoordinationLayout>
   );
 }
