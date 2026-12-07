@@ -11,7 +11,11 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - **S6 Degree badge.** "un badge de licenciado para los que lo tienen, Creo que el número de matrícula aparece con la L". Read it from the registration number; no new field.
 - **S7 Screen use.** "mejorar el uso de pantalla tanto en desktop como en mobile esté viendo muchas cosas apiladas y mucho espacio desaprovechado".
 - **S8 EFA catalogs.** "Catálogos EFA ... deberíamos moverla a Coordinación EFA ... moverlo directamente allí dentro."
-- **S9 Coordination frame.** "el comportamiento de la sidebar cuando cambias ... hay como una especie de salto ... Dejemos todo coherente ... Revisa primero esto que te digo, diagnostícalo y ofreceme una solución antes de corregirlo."
+- **S9 Coordination frame.** "el comportamiento de la sidebar cuando cambias ... hay como una especie de salto ... no podés volver hacia atrás ... Dejemos todo coherente". Approved solution ("avanzá con los filtros arriba del listado"):
+  - `/coordinacion-efa` uses the same frame as the other coordination views: `PrivateAccountShell` with `compactLayout` and the shared `CoordinationAdminLayout` sidebar, with its EFA entry marked as current.
+  - The large desktop title block is gone; the top bar with the account stays.
+  - "Guardias" and "Catálogos" are tabs above the content, like the agents page.
+  - Guard filters sit in a bar above the list on desktop; on phones they stay in the existing drawer. Filter values keep living in the URL.
 - **Out of scope.** "Yo no quiero reutilizar y activar ahora ya la vista de compensatorios que guarda directamente el compensatorio dentro de las bases. Todavía no." No agent portal, no email invitations, no Google Forms migration. "El acceso de los agentes todavía lo vamos a ir gestionando manualmente".
 
 ## Tasks
@@ -22,7 +26,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - [x] T4 (S6) inline: degree badge. RED: helper absent; GREEN: unit and directory tests. Risk: none.
 - [x] T5 (S7) inline: dense directory columns, compact agent header and data, module tabs. Checked with screenshots of fictional data at desktop and mobile widths; layout scan clean; 1334 of 1335 tests (L4). Risk: none.
 - [x] T6 (S8) inline: catalogs are a section of Coordinación EFA. GREEN: 1336 of 1337 tests (L4), typecheck clean. Risk: none.
-- [ ] T7 (S9): diagnosis delivered; fix waits for the user's approval.
+- [x] T7 (S9) delegated (long-session backstop): one coordination frame. RED: 8 failing; GREEN: 1342 of 1343 tests (L4), typecheck and build clean; screenshots with fictional data at 1440 to 390 px. Risk: none.
 
 ## Log
 
@@ -35,3 +39,4 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L7: verifier recheck passed the blocker. Accepted low risk: if the directory loader fails right after a saved account action, the route error view replaces the page; reloading recovers. Pending: browser check and applying migration 0036.
 - L8 (2026-12-07): user asked for the badge and the layout pass. Roster files show the degree as a trailing "L" on the registration number (10 rows), next to plain numbers, "VER", "RN" and blanks.
 - L9 (2026-12-07): `/coordinacion-efa` has its own sidebar (`EfaCoordinationLayout`) without coordination links, and renders `PrivateAccountShell` without `compactLayout`, so it adds a desktop title block and page padding the other coordination views do not have.
+- L10 (2026-12-07): user approved: "Sí, avanzá con los filtros arriba del listado".

@@ -21,7 +21,7 @@ const statusOptions: ReadonlyArray<readonly [CoordinationStatusFilter, string]> 
 
 /**
  * The guard filters of the coordination area. It edits a search value and reports the next one;
- * the sidebar applies it at once and the mobile drawer keeps it as a draft until "Aplicar".
+ * the desktop bar applies it at once and the mobile drawer keeps it as a draft until "Aplicar".
  */
 export function EfaCoordinationFilterFields({
   idPrefix,
@@ -29,14 +29,17 @@ export function EfaCoordinationFilterFields({
   value,
   onChange,
   touch = false,
+  layout = "stack",
 }: {
-  /** Keeps label ids unique when the sidebar and the drawer render the fields together. */
+  /** Keeps label ids unique when the bar and the drawer render the fields together. */
   idPrefix: string;
   owners: readonly CoordinationOwnerOption[];
   value: CoordinationSearch;
   onChange: (next: CoordinationSearch) => void;
   /** Larger targets for the mobile drawer. */
   touch?: boolean;
+  /** "bar" lays the fields out in the caller's wrapping row; "stack" in one column. */
+  layout?: "stack" | "bar";
 }) {
   const update = (patch: CoordinationSearchPatch) =>
     onChange(patchCoordinationSearch(value, patch));
@@ -45,10 +48,11 @@ export function EfaCoordinationFilterFields({
     touch ? "min-h-11" : "h-9",
   );
   const caption = "text-xs font-medium text-muted-foreground";
+  const bar = layout === "bar";
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <div className="grid gap-1.5">
+    <div className={bar ? "contents" : "grid min-w-0 gap-4"}>
+      <div className={cn("grid gap-1.5", bar && "w-48")}>
         <Label htmlFor={`${idPrefix}-user`} className={caption}>
           Usuario
         </Label>
@@ -66,7 +70,7 @@ export function EfaCoordinationFilterFields({
           ))}
         </select>
       </div>
-      <div className="grid gap-1.5">
+      <div className={cn("grid gap-1.5", bar && "w-60")}>
         <span id={`${idPrefix}-status`} className={caption}>
           Estado
         </span>
@@ -75,7 +79,7 @@ export function EfaCoordinationFilterFields({
           variant="outline"
           size="sm"
           aria-labelledby={`${idPrefix}-status`}
-          className="grid grid-cols-3 gap-1"
+          className={cn("grid grid-cols-3 gap-1", bar && "[&>button]:h-9")}
           value={value.status ?? "all"}
           onValueChange={(status) => {
             if (status) update({ status: status as CoordinationStatusFilter });
@@ -92,7 +96,7 @@ export function EfaCoordinationFilterFields({
           ))}
         </ToggleGroup>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={cn("grid grid-cols-2 gap-2", bar && "w-72")}>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor={`${idPrefix}-from`} className={caption}>
             Desde
@@ -120,7 +124,9 @@ export function EfaCoordinationFilterFields({
           />
         </div>
       </div>
-      <div className={cn("flex items-center justify-between gap-3", touch && "min-h-11")}>
+      <div
+        className={cn("flex items-center justify-between gap-3", touch && "min-h-11", bar && "h-9")}
+      >
         <Label htmlFor={`${idPrefix}-group`} className="text-sm font-normal">
           Agrupar por usuario
         </Label>

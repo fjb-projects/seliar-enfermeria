@@ -5,6 +5,7 @@ import {
   type AdminInstitutionView,
 } from "@/components/AdminInstitutionCatalog";
 import { AdminStaffingPlan } from "@/components/AdminStaffingPlan";
+import { CoordinationAdminLayout } from "@/components/CoordinationAdminLayout";
 import { EfaCoordinationPanel } from "@/components/EfaCoordinationPanel";
 import { PrivateAccountShell, type PrivateSession } from "@/components/PrivateAccountShell";
 import { SessionLoadError } from "@/components/SessionLoadError";
@@ -55,24 +56,27 @@ function EfaCoordinationPage() {
   return (
     <PrivateAccountShell
       session={session}
-      title="Coordinación EFA"
+      title="Coordinación"
       description="Guardias de todos los usuarios"
       contentWidth="full"
       surface="calm"
+      compactLayout
     >
-      <EfaCoordinationPanel
-        guards={guards as EfaOversightGuardView[]}
-        search={search}
-        onSearchChange={(next) => void navigate({ search: next, replace: true })}
-        onGuardsChanged={() => router.invalidate()}
-        catalogs={
-          <>
-            <AdminInstitutionCatalog initialInstitutions={institutions} />
-            <AdminBaseCatalog initialBases={bases} />
-            <AdminStaffingPlan bases={bases} />
-          </>
-        }
-      />
+      <CoordinationAdminLayout active="efa">
+        <EfaCoordinationPanel
+          guards={guards as EfaOversightGuardView[]}
+          search={search}
+          onSearchChange={(next) => void navigate({ search: next, replace: true })}
+          onGuardsChanged={() => router.invalidate()}
+          catalogs={
+            <>
+              <AdminInstitutionCatalog initialInstitutions={institutions} />
+              <AdminBaseCatalog initialBases={bases} />
+              <AdminStaffingPlan bases={bases} />
+            </>
+          }
+        />
+      </CoordinationAdminLayout>
     </PrivateAccountShell>
   );
 }
