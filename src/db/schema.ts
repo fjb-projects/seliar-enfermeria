@@ -476,6 +476,44 @@ export const compensatoryStaff = pgTable(
   ],
 );
 
+// One optional login per agent. Kept apart so the shared staff row stays untouched.
+export const staffAccountLink = pgTable("staff_account_link", {
+  staffId: uuid("staff_id")
+    .primaryKey()
+    .references(() => compensatoryStaff.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .unique("staff_account_link_user_unique")
+    .references(() => user.id, { onDelete: "restrict" }),
+  linkedByUserId: text("linked_by_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "restrict" }),
+  linkedAt: timestamp("linked_at").notNull().defaultNow(),
+});
+
+export const staffAccountLinkAudit = pgTable(
+  "staff_account_link_audit",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    // No foreign key: the trail must survive deletion of the agent.
+    staffId: uuid("staff_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    action: text("action").notNull(),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "staff_account_link_audit_action_allowed",
+      sql`${table.action} in ('linked', 'unlinked')`,
+    ),
+  ],
+);
+
 export const compensatoryRequest = pgTable(
   "compensatory_request",
   {

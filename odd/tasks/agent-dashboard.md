@@ -14,7 +14,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 
 - [x] T1 (S1, S2) inline: directory plus read-only agent panel with data and compensatory history. RED: new modules absent; GREEN: focused tests 5 files plus route tests, typecheck clean. Risk: none (guard unchanged, pinned by test).
 - [x] T2 (S3) inline: add and edit agent, reusing the staff panel create and profile modes. RED: dialog module absent; GREEN: 20 focused tests, typecheck clean. Risk: none.
-- [ ] T3 (S4, S5) inline: account link (schema migration, audit) and access section. Risk: items 1 and 2.
+- [x] T3 (S4, S5) inline: account link (additive migration 0036, link audit) and access section. RED: service and section modules absent; GREEN: full suite 1318 of 1319 (the one failure is L4), typecheck clean. Risk: item 2 (new admin-only link actions).
 
 ## Log
 
@@ -22,3 +22,4 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L2 (2026-12-07): the user narrowed the scope (quotes in S1-S4 and Out of scope) and approved the three-step plan with "ok vamos".
 - L3: `compensatory_staff` has no link to `user` today. `CompensatoryHistoryPanel` already takes a `staff` prop.
 - L4: T1 full suite has one failure outside this change (`compensatory-email-template.test.ts`, gradient color). Visual check in a browser pending: it needs a session against a real database.
+- L5: the link lives in new tables (`staff_account_link`, `staff_account_link_audit`) instead of a column on the staff row, so no existing table or data changes. Migration 0036 is not applied to any database yet.

@@ -7,10 +7,18 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function AccountAdminForm({ onCreated }: { onCreated: () => Promise<void> }) {
+export function AccountAdminForm({
+  onCreated,
+  initialName = "",
+  initialEmail = "",
+}: {
+  onCreated: (userId: string) => Promise<void>;
+  initialName?: string;
+  initialEmail?: string;
+}) {
   const createFn = useServerFn(createAccount);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [efa, setEfa] = useState(false);
   const [admin, setAdmin] = useState(false);
@@ -24,7 +32,7 @@ export function AccountAdminForm({ onCreated }: { onCreated: () => Promise<void>
     setMessage("");
     setError("");
     try {
-      await createFn({
+      const created = await createFn({
         data: {
           name,
           email,
@@ -37,7 +45,7 @@ export function AccountAdminForm({ onCreated }: { onCreated: () => Promise<void>
       setPassword("");
       setEfa(false);
       setAdmin(false);
-      await onCreated();
+      await onCreated(created.id);
       setMessage("La cuenta se creó correctamente.");
     } catch {
       setError("No se pudo crear la cuenta. Revisa los datos o actualiza la lista.");

@@ -13,7 +13,13 @@ vi.mock("@tanstack/react-router", () => ({
         expiresAt: "2030-01-01T00:00:00Z",
       },
     }),
-    useLoaderData: () => ({ agents: [], accounts: [], bases: [], institutions: [] }),
+    useLoaderData: () => ({
+      agents: [],
+      links: [],
+      accounts: [],
+      bases: [],
+      institutions: [],
+    }),
   }),
   redirect: vi.fn(),
   useRouter: () => ({ invalidate: vi.fn() }),
@@ -27,6 +33,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/SeliarNavigationProvider", () => ({
   useSeliarNavigation: () => ({ requestLogout: vi.fn(), logoutPending: false, logoutError: "" }),
 }));
+vi.mock("@/lib/staff-account-link.functions", () => ({ listStaffAccountLinks: vi.fn() }));
 vi.mock("@/lib/accounts.functions", () => ({ listAccounts: vi.fn() }));
 vi.mock("@/lib/compensatory-bank.functions", () => ({ listCompensatoryStaff: vi.fn() }));
 vi.mock("@/lib/efa-bases.functions", () => ({ listAdminBases: vi.fn() }));
