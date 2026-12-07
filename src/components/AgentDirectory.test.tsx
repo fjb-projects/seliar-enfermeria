@@ -43,17 +43,28 @@ const agents = [
 ];
 
 describe("filterAgents", () => {
+  const ids = (...args: Parameters<typeof filterAgents>) => filterAgents(...args).map((a) => a.id);
+  const roster = [
+    agent({ id: "a", name: "A", operationalStatus: "SI", registrationNumber: "10 L" }),
+    agent({ id: "b", name: "B", operationalStatus: "NO", registrationNumber: "11" }),
+    agent({ id: "c", name: "C", operationalStatus: null, isActive: false }),
+  ];
   it("sorts every agent by name", () => {
-    expect(filterAgents(agents, "", "all").map((a) => a.id)).toEqual(["a", "c", "b"]);
+    expect(ids(agents, "")).toEqual(["a", "c", "b"]);
   });
   it("searches by name ignoring accents, by DNI and by registration number", () => {
-    expect(filterAgents(agents, "angel", "all").map((a) => a.id)).toEqual(["a"]);
-    expect(filterAgents(agents, "3333", "all").map((a) => a.id)).toEqual(["c"]);
-    expect(filterAgents(agents, "mat-7", "all").map((a) => a.id)).toEqual(["b"]);
+    expect(ids(agents, "angel")).toEqual(["a"]);
+    expect(ids(agents, "3333")).toEqual(["c"]);
+    expect(ids(agents, "mat-7")).toEqual(["b"]);
   });
-  it("filters by active state", () => {
-    expect(filterAgents(agents, "", "active").map((a) => a.id)).toEqual(["a", "b"]);
-    expect(filterAgents(agents, "", "inactive").map((a) => a.id)).toEqual(["c"]);
+  it("filters by operational condition, leaving unknown ones out of both", () => {
+    expect(ids(roster, "", { condition: "operative" })).toEqual(["a"]);
+    expect(ids(roster, "", { condition: "not-operative" })).toEqual(["b"]);
+  });
+  it("tells graduates from the rest and combines both filters", () => {
+    expect(ids(roster, "", { degree: "degree" })).toEqual(["a"]);
+    expect(ids(roster, "", { degree: "no-degree" })).toEqual(["b", "c"]);
+    expect(ids(roster, "", { condition: "not-operative", degree: "degree" })).toEqual([]);
   });
 });
 
@@ -79,6 +90,24 @@ describe("AgentDirectory", () => {
       <AgentDirectory agents={[agent({ id: "l", registrationNumber: "123 L" }), agent({})]} />,
     );
     expect(html.match(/>Lic\.</g)).toHaveLength(1);
+  });
+  it("tells operative agents from non operative ones, without guessing", () => {
+    const html = renderToStaticMarkup(
+      <AgentDirectory
+        agents={[" sí ", "NO", null, "SIN DATOS"].map((operationalStatus, index) =>
+          agent({ id: String(index), operationalStatus }),
+        )}
+      />,
+    );
+    expect(html.match(/>Operativo</g)).toHaveLength(1);
+    expect(html.match(/>No operativo</g)).toHaveLength(1);
+  });
+  it("offers both filters", () => {
+    const html = renderToStaticMarkup(<AgentDirectory agents={agents} />);
+    for (const label of ["Operativos", "No operativos", "Licenciados", "No licenciados"]) {
+      expect(html).toContain(`>${label}<`);
+    }
+    expect(html).not.toContain(">Activos<");
   });
   it("keeps the add action available, even with an empty roster", () => {
     for (const list of [agents, []]) {

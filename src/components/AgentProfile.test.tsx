@@ -30,7 +30,7 @@ const staff = {
   region: "Santa Fe",
   contactPhone: "000",
   workplace: "Base 1",
-  operationalStatus: "Activo",
+  operationalStatus: "SI",
   operationalRole: "Móvil",
   isActive: true,
   balanceMinutes: 90,
@@ -55,6 +55,17 @@ describe("AgentProfile", () => {
     ]) {
       expect(html).toContain(value);
     }
+  });
+  it("badges the operational condition instead of the roster state", () => {
+    const html = renderToStaticMarkup(<AgentProfile staff={staff} requests={[]} />);
+    expect(html).toContain(">Operativo<");
+    expect(html).not.toContain(">Activo<");
+    expect(html).toContain("Condición operativa");
+    expect(
+      renderToStaticMarkup(
+        <AgentProfile staff={{ ...staff, operationalStatus: "NO" }} requests={[]} />,
+      ),
+    ).toContain(">No operativo<");
   });
   it("marks missing values instead of leaving blanks", () => {
     const html = renderToStaticMarkup(
