@@ -127,6 +127,7 @@ function isNavigationItemActive(pathname: string, destination: NavigationPath) {
       pathname === destination ||
       pathname.startsWith("/coordinacion/") ||
       pathname === "/admin-usuarios" ||
+      pathname.startsWith("/admin-usuarios/") ||
       pathname === "/coordinacion-efa"
     );
   }
