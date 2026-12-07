@@ -31,7 +31,7 @@ export const Route = createFileRoute("/admin-usuarios/")({
 });
 
 // Panels stay mounted so a half-filled form survives switching tabs.
-const panelClass = "mt-4 space-y-6 data-[state=inactive]:hidden";
+const panelClass = "mt-3 space-y-4 data-[state=inactive]:hidden";
 
 function AgentsPage() {
   const { session } = Route.useRouteContext();
@@ -55,13 +55,8 @@ function AgentsPage() {
     ]),
   );
   return (
-    <div className="space-y-4">
-      <header>
-        <h2 className="text-2xl font-semibold">Agentes y accesos</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Consulta cada agente y administra las cuentas de la plataforma.
-        </p>
-      </header>
+    <div className="space-y-3">
+      <h2 className="text-xl font-semibold">Agentes y accesos</h2>
       <Tabs defaultValue="agents">
         <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="agents" className="min-h-10">
@@ -75,15 +70,25 @@ function AgentsPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="agents" forceMount className={panelClass}>
-          <AgentToolDialog tool="create" agents={data.agents} onSaved={refreshAgents} />
-          <AgentDirectory agents={data.agents} access={access} />
+          <AgentDirectory
+            agents={data.agents}
+            access={access}
+            actions={<AgentToolDialog tool="create" agents={data.agents} onSaved={refreshAgents} />}
+          />
         </TabsContent>
         <TabsContent value="accounts" forceMount className={panelClass}>
-          <AccountAdminForm
-            onCreated={async () => {
-              await reload();
-            }}
-          />
+          <details className="rounded-lg border bg-card">
+            <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
+              Crear una cuenta sin agente
+            </summary>
+            <div className="px-4 pb-4">
+              <AccountAdminForm
+                onCreated={async () => {
+                  await reload();
+                }}
+              />
+            </div>
+          </details>
           <AccountAdminList accounts={unlinked} onReload={reload} actorId={session.user.id} />
         </TabsContent>
         <TabsContent value="catalogs" forceMount className={panelClass}>

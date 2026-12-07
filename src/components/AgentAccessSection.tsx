@@ -57,7 +57,7 @@ export function AgentAccessSection({
 
   return (
     <section aria-labelledby="agent-access-title" className="space-y-3">
-      <h3 id="agent-access-title" className="text-lg font-semibold">
+      <h3 id="agent-access-title" className="sr-only">
         Acceso a la plataforma
       </h3>
       {error && (
@@ -71,7 +71,7 @@ export function AgentAccessSection({
         </p>
       ) : linked ? (
         <>
-          <AccountAdminList accounts={[linked]} actorId={actorId} onReload={onChanged} />
+          <AccountAdminList embedded accounts={[linked]} actorId={actorId} onReload={onChanged} />
           {confirming ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm">La cuenta seguirá existiendo, sin agente asociado.</p>

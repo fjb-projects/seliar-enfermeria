@@ -22,10 +22,13 @@ export function AccountAdminList({
   accounts,
   onReload,
   actorId,
+  embedded = false,
 }: {
   accounts: AccountView[];
   onReload: () => Promise<boolean>;
   actorId: string;
+  /** Single account inside another page: no list heading, refresh only when needed. */
+  embedded?: boolean;
 }) {
   const rolesFn = useServerFn(setAccountRoles);
   const activeFn = useServerFn(setAccountActive);
@@ -74,18 +77,20 @@ export function AccountAdminList({
 
   return (
     <section className="space-y-4" aria-label="Cuentas existentes">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-xl font-semibold">Cuentas existentes</h2>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={busyId !== ""}
-          onClick={() => void refreshExplicitly()}
-        >
-          Actualizar lista
-        </Button>
-      </div>
+      {(!embedded || stale) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!embedded && <h2 className="text-lg font-semibold">Cuentas existentes</h2>}
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={busyId !== ""}
+            onClick={() => void refreshExplicitly()}
+          >
+            Actualizar lista
+          </Button>
+        </div>
+      )}
       {error && (
         <div
           role="alert"
@@ -128,7 +133,7 @@ export function AccountAdminList({
                   </Badge>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="grid items-start gap-3 @2xl/main:grid-cols-2">
                 <fieldset className="space-y-2 rounded-lg border p-3">
                   <legend className="px-1 text-sm font-medium">Permisos explícitos</legend>
                   <p className="text-sm text-muted-foreground">
@@ -179,92 +184,101 @@ export function AccountAdminList({
                     Guardar permisos
                   </Button>
                 </fieldset>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button
-                    type="button"
-                    variant={account.isActive ? "destructive" : "outline"}
-                    className="min-h-11"
-                    disabled={busyId === account.id || stale}
-                    onClick={() => {
-                      const next = !account.isActive;
+                <div className="space-y-3">
+                  <form
+                    className="space-y-2 rounded-lg border p-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const password = passwords[account.id] ?? "";
                       if (
-                        window.confirm(
-                          next
-                            ? "¿Reactivar esta cuenta?"
-                            : "¿Desactivar esta cuenta? Se cerrarán sus sesiones.",
+                        password.length < 12 ||
+                        password.length > 128 ||
+                        !window.confirm(
+                          "¿Restablecer la contraseña y cerrar las sesiones de esta cuenta?",
                         )
                       )
-                        void mutate(
-                          account.id,
-                          () =>
-                            activeFn({
-                              data: {
-                                userId: account.id,
-                                expectedVersion: account.version,
-                                isActive: next,
-                              },
-                            }),
-                          next ? "Cuenta reactivada." : "Cuenta desactivada.",
-                        );
+                        return;
+                      void mutate(
+                        account.id,
+                        async () => {
+                          await resetFn({
+                            data: {
+                              userId: account.id,
+                              expectedVersion: account.version,
+                              password,
+                            },
+                          });
+                          setPasswords((current) => ({ ...current, [account.id]: "" }));
+                          if (account.id === actorId) window.location.assign("/login");
+                        },
+                        "Contraseña restablecida; las sesiones existentes se cerraron.",
+                      );
                     }}
                   >
-                    {account.isActive ? "Desactivar cuenta" : "Reactivar cuenta"}
-                  </Button>
+                    <label className="block text-sm font-medium" htmlFor={`reset-${account.id}`}>
+                      Nueva contraseña
+                    </label>
+                    <Input
+                      id={`reset-${account.id}`}
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={12}
+                      maxLength={128}
+                      required
+                      value={passwords[account.id] ?? ""}
+                      onChange={(event) =>
+                        setPasswords((current) => ({
+                          ...current,
+                          [account.id]: event.target.value,
+                        }))
+                      }
+                      disabled={busyId === account.id || stale}
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="min-h-11 w-full sm:w-auto"
+                      disabled={busyId === account.id || stale}
+                    >
+                      {busyId === account.id ? "Guardando…" : "Restablecer contraseña"}
+                    </Button>
+                  </form>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Button
+                      type="button"
+                      variant={account.isActive ? "destructive" : "outline"}
+                      className="min-h-11"
+                      disabled={busyId === account.id || stale}
+                      onClick={() => {
+                        const next = !account.isActive;
+                        if (
+                          window.confirm(
+                            next
+                              ? "¿Reactivar esta cuenta?"
+                              : "¿Desactivar esta cuenta? Se cerrarán sus sesiones.",
+                          )
+                        )
+                          void mutate(
+                            account.id,
+                            () =>
+                              activeFn({
+                                data: {
+                                  userId: account.id,
+                                  expectedVersion: account.version,
+                                  isActive: next,
+                                },
+                              }),
+                            next ? "Cuenta reactivada." : "Cuenta desactivada.",
+                          );
+                      }}
+                    >
+                      {account.isActive ? "Desactivar cuenta" : "Reactivar cuenta"}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Versión de cuenta: {account.version}
+                  </p>
                 </div>
-                <form
-                  className="space-y-2 rounded-lg border p-3"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const password = passwords[account.id] ?? "";
-                    if (
-                      password.length < 12 ||
-                      password.length > 128 ||
-                      !window.confirm(
-                        "¿Restablecer la contraseña y cerrar las sesiones de esta cuenta?",
-                      )
-                    )
-                      return;
-                    void mutate(
-                      account.id,
-                      async () => {
-                        await resetFn({
-                          data: { userId: account.id, expectedVersion: account.version, password },
-                        });
-                        setPasswords((current) => ({ ...current, [account.id]: "" }));
-                        if (account.id === actorId) window.location.assign("/login");
-                      },
-                      "Contraseña restablecida; las sesiones existentes se cerraron.",
-                    );
-                  }}
-                >
-                  <label className="block text-sm font-medium" htmlFor={`reset-${account.id}`}>
-                    Nueva contraseña
-                  </label>
-                  <Input
-                    id={`reset-${account.id}`}
-                    type="password"
-                    autoComplete="new-password"
-                    minLength={12}
-                    maxLength={128}
-                    required
-                    value={passwords[account.id] ?? ""}
-                    onChange={(event) =>
-                      setPasswords((current) => ({ ...current, [account.id]: event.target.value }))
-                    }
-                    disabled={busyId === account.id || stale}
-                  />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    className="min-h-11 w-full sm:w-auto"
-                    disabled={busyId === account.id || stale}
-                  >
-                    {busyId === account.id ? "Guardando…" : "Restablecer contraseña"}
-                  </Button>
-                </form>
-                <p className="text-xs text-muted-foreground">
-                  Versión de cuenta: {account.version}
-                </p>
               </CardContent>
             </Card>
           );
