@@ -23,3 +23,4 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L3: `compensatory_staff` has no link to `user` today. `CompensatoryHistoryPanel` already takes a `staff` prop.
 - L4: T1 full suite has one failure outside this change (`compensatory-email-template.test.ts`, gradient color). Visual check in a browser pending: it needs a session against a real database.
 - L5: the link lives in new tables (`staff_account_link`, `staff_account_link_audit`) instead of a column on the staff row, so no existing table or data changes. Migration 0036 is not applied to any database yet.
+- L6: verifier found one blocker (stale access badges after panel changes) and that deleting an agent dropped its account link silently. Corrected in one batch: accounts read from loader data, reloads wait with sync invalidation, link foreign key now restricts deletion (0036 regenerated before ever being applied). Full suite 1321 of 1322 (L4), typecheck clean.

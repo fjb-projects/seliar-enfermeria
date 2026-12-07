@@ -1,5 +1,5 @@
 {
-  "id": "839f87cf-97fd-4061-b257-e48fda322d01",
+  "id": "9ce6d127-9a69-41c1-93f5-a132e60e8636",
   "prevId": "870cca68-c982-4326-8cb0-fb655d10dc2b",
   "version": "7",
   "dialect": "postgresql",
@@ -9562,7 +9562,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "staff_account_link_user_id_user_id_fk": {

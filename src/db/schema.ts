@@ -480,7 +480,7 @@ export const compensatoryStaff = pgTable(
 export const staffAccountLink = pgTable("staff_account_link", {
   staffId: uuid("staff_id")
     .primaryKey()
-    .references(() => compensatoryStaff.id, { onDelete: "cascade" }),
+    .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
   userId: text("user_id")
     .notNull()
     .unique("staff_account_link_user_unique")

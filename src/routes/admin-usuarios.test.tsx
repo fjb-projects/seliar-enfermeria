@@ -84,6 +84,14 @@ describe("accounts coordination layout", () => {
   });
 });
 
+describe("access state freshness", () => {
+  it("never copies loader accounts into component state", () => {
+    expect(source("admin-usuarios.index.tsx")).not.toContain("useState");
+    expect(source("admin-usuarios.index.tsx")).toContain("invalidate({ sync: true })");
+    expect(source("admin-usuarios.$agentId.tsx")).toContain("invalidate({ sync: true })");
+  });
+});
+
 describe("agent pages guard", () => {
   const beforeLoad = Route.options.beforeLoad as () => Promise<unknown>;
 
