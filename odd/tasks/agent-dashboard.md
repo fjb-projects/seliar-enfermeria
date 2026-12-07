@@ -13,7 +13,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 ## Tasks
 
 - [x] T1 (S1, S2) inline: directory plus read-only agent panel with data and compensatory history. RED: new modules absent; GREEN: focused tests 5 files plus route tests, typecheck clean. Risk: none (guard unchanged, pinned by test).
-- [ ] T2 (S3) inline: add and edit agent.
+- [x] T2 (S3) inline: add and edit agent, reusing the staff panel create and profile modes. RED: dialog module absent; GREEN: 20 focused tests, typecheck clean. Risk: none.
 - [ ] T3 (S4, S5) inline: account link (schema migration, audit) and access section. Risk: items 1 and 2.
 
 ## Log

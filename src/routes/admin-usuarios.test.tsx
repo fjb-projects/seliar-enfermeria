@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
     useLoaderData: () => ({ agents: [], accounts: [], bases: [], institutions: [] }),
   }),
   redirect: vi.fn(),
+  useRouter: () => ({ invalidate: vi.fn() }),
   Outlet: () => <p>Child page</p>,
   Link: ({ to, children, ...props }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...props}>
@@ -32,6 +33,7 @@ vi.mock("@/lib/efa-bases.functions", () => ({ listAdminBases: vi.fn() }));
 vi.mock("@/lib/efa-institutions.functions", () => ({ listAdminInstitutions: vi.fn() }));
 vi.mock("@/lib/auth.functions", () => ({ readSession: vi.fn() }));
 vi.mock("@/components/AgentDirectory", () => ({ AgentDirectory: () => <p>Agent directory</p> }));
+vi.mock("@/components/AgentToolDialog", () => ({ AgentToolDialog: () => <p>Add agent</p> }));
 vi.mock("@/components/AccountAdminForm", () => ({ AccountAdminForm: () => <p>Account form</p> }));
 vi.mock("@/components/AccountAdminList", () => ({ AccountAdminList: () => <p>Account list</p> }));
 vi.mock("@/components/AdminBaseCatalog", () => ({ AdminBaseCatalog: () => null }));
@@ -69,6 +71,7 @@ describe("accounts coordination layout", () => {
     const Page = IndexRoute.options.component!;
     const html = renderToStaticMarkup(<Page />);
     expect(html.includes("Agent directory")).toBe(true);
+    expect(html.includes("Add agent")).toBe(true);
     expect(html.includes("Account form")).toBe(true);
     expect(html.includes("Account list")).toBe(true);
   });
