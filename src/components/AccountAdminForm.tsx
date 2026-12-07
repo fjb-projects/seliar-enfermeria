@@ -60,7 +60,7 @@ export function AccountAdminForm({
         <CardTitle>Nueva cuenta de enfermería</CardTitle>
       </CardHeader>
       <CardContent>
-        <form className="space-y-4" onSubmit={submit}>
+        <form className="grid items-start gap-3 @2xl/main:grid-cols-3" onSubmit={submit}>
           <div className="space-y-2">
             <Label htmlFor="account-name">Nombre</Label>
             <Input
@@ -100,7 +100,7 @@ export function AccountAdminForm({
               Entre 12 y 128 caracteres. Comunícala por un canal seguro.
             </p>
           </div>
-          <fieldset className="space-y-3 rounded-lg border p-3">
+          <fieldset className="col-span-full space-y-1 rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">Permisos explícitos</legend>
             <label className="flex min-h-11 items-center gap-3">
               <Checkbox checked={efa} onCheckedChange={(checked) => setEfa(checked === true)} />
@@ -116,16 +116,20 @@ export function AccountAdminForm({
             </p>
           </fieldset>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="col-span-full text-sm text-destructive">
               {error}
             </p>
           )}
           {message && (
-            <p role="status" className="text-sm text-green-700">
+            <p role="status" className="col-span-full text-sm text-green-700">
               {message}
             </p>
           )}
-          <Button type="submit" disabled={busy} className="min-h-11 w-full sm:w-auto">
+          <Button
+            type="submit"
+            disabled={busy}
+            className="col-span-full min-h-11 w-full justify-self-start sm:w-auto"
+          >
             {busy ? "Creando…" : "Crear cuenta"}
           </Button>
         </form>

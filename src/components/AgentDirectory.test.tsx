@@ -74,6 +74,19 @@ describe("AgentDirectory", () => {
     expect(html.match(/Con acceso/g)).toHaveLength(1);
     expect(html.match(/Acceso deshabilitado/g)).toHaveLength(1);
   });
+  it("badges only agents whose registration carries the degree mark", () => {
+    const html = renderToStaticMarkup(
+      <AgentDirectory agents={[agent({ id: "l", registrationNumber: "123 L" }), agent({})]} />,
+    );
+    expect(html.match(/>Lic\.</g)).toHaveLength(1);
+  });
+  it("keeps the add action available, even with an empty roster", () => {
+    for (const list of [agents, []]) {
+      expect(
+        renderToStaticMarkup(<AgentDirectory agents={list} actions={<button>Add</button>} />),
+      ).toContain("<button>Add</button>");
+    }
+  });
   it("explains an empty roster", () => {
     expect(renderToStaticMarkup(<AgentDirectory agents={[]} />)).toContain(
       "Todavía no hay agentes registrados.",

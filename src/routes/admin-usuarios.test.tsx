@@ -39,7 +39,11 @@ vi.mock("@/lib/compensatory-bank.functions", () => ({ listCompensatoryStaff: vi.
 vi.mock("@/lib/efa-bases.functions", () => ({ listAdminBases: vi.fn() }));
 vi.mock("@/lib/efa-institutions.functions", () => ({ listAdminInstitutions: vi.fn() }));
 vi.mock("@/lib/auth.functions", () => ({ readSession: vi.fn() }));
-vi.mock("@/components/AgentDirectory", () => ({ AgentDirectory: () => <p>Agent directory</p> }));
+vi.mock("@/components/AgentDirectory", () => ({
+  AgentDirectory: ({ actions }: { actions?: React.ReactNode }) => (
+    <div>Agent directory{actions}</div>
+  ),
+}));
 vi.mock("@/components/AgentToolDialog", () => ({ AgentToolDialog: () => <p>Add agent</p> }));
 vi.mock("@/components/AccountAdminForm", () => ({ AccountAdminForm: () => <p>Account form</p> }));
 vi.mock("@/components/AccountAdminList", () => ({ AccountAdminList: () => <p>Account list</p> }));

@@ -1,4 +1,6 @@
 import { Badge } from "@/components/ui/badge";
+import { DegreeBadge } from "@/components/DegreeBadge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   CompensatoryHistoryPanel,
   type CompensatoryHistoryPanelRequest,
@@ -21,37 +23,48 @@ function fields(staff: StaffView): [string, string | null | undefined][] {
   ];
 }
 
+// Panels stay mounted so history filters and half-filled forms survive switching tabs.
+const panelClass = "mt-3 space-y-3 data-[state=inactive]:hidden";
+
 export function AgentProfile({
   staff,
   requests,
   onSaved,
+  back,
   actions,
   access,
 }: {
   staff: StaffView;
   requests: readonly CompensatoryHistoryPanelRequest[];
   onSaved?: () => void | Promise<void>;
+  back?: React.ReactNode;
   actions?: React.ReactNode;
   access?: React.ReactNode;
 }) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="text-2xl font-semibold text-balance">{staff.name}</h2>
-        <Badge variant={staff.isActive ? "outline" : "secondary"}>
+        {back}
+        <h2 className="min-w-0 text-xl font-semibold text-balance">{staff.name}</h2>
+        <DegreeBadge registrationNumber={staff.registrationNumber} />
+        <Badge variant={staff.isActive ? "outline" : "secondary"} className="text-foreground">
           {staff.isActive ? "Activo" : "Inactivo"}
         </Badge>
         {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
       </header>
 
-      <section aria-labelledby="agent-data-title" className="space-y-3">
-        <h3 id="agent-data-title" className="text-lg font-semibold">
-          Datos del agente
-        </h3>
-        <dl className="grid gap-x-6 gap-y-3 rounded-lg border bg-card p-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Datos del agente">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-card p-3 text-sm @2xl/main:grid-cols-3 @4xl/main:grid-cols-5">
           {fields(staff).map(([label, value]) => (
-            <div key={label} className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
+            <div
+              key={label}
+              className={
+                label === "Correo electrónico"
+                  ? "col-span-2 min-w-0 @2xl/main:col-span-1"
+                  : "min-w-0"
+              }
+            >
+              <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="break-words">
                 {value || <span className="text-muted-foreground">Sin dato</span>}
               </dd>
@@ -60,25 +73,38 @@ export function AgentProfile({
         </dl>
       </section>
 
-      {access}
-
-      <section aria-labelledby="agent-compensatory-title" className="space-y-3">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h3 id="agent-compensatory-title" className="text-lg font-semibold">
+      <Tabs defaultValue="compensatory">
+        <TabsList>
+          <TabsTrigger value="compensatory" className="min-h-9">
             Compensatorios
-          </h3>
+          </TabsTrigger>
+          {access && (
+            <TabsTrigger value="access" className="min-h-9">
+              Acceso
+            </TabsTrigger>
+          )}
+        </TabsList>
+        <TabsContent value="compensatory" forceMount className={panelClass}>
           <p className="text-sm text-muted-foreground tabular-nums">
-            Saldo disponible: {formatHistoryHours(staff.balanceMinutes)} · Referencia mensual:{" "}
-            {formatHistoryHours(staff.monthlyLimitMinutes)}
+            Saldo disponible:{" "}
+            <strong className="font-semibold text-foreground">
+              {formatHistoryHours(staff.balanceMinutes)}
+            </strong>{" "}
+            · Referencia mensual: {formatHistoryHours(staff.monthlyLimitMinutes)}
           </p>
-        </div>
-        <CompensatoryHistoryPanel
-          key={`${staff.id}:${staff.version}`}
-          staff={staff}
-          requests={requests}
-          {...(onSaved ? { onSaved } : {})}
-        />
-      </section>
+          <CompensatoryHistoryPanel
+            key={`${staff.id}:${staff.version}`}
+            staff={staff}
+            requests={requests}
+            {...(onSaved ? { onSaved } : {})}
+          />
+        </TabsContent>
+        {access && (
+          <TabsContent value="access" forceMount className={panelClass}>
+            {access}
+          </TabsContent>
+        )}
+      </Tabs>
     </div>
   );
 }

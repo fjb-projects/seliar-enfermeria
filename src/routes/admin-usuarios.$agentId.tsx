@@ -31,17 +31,19 @@ function AgentPage() {
   const { agents, staff, requests, accounts, links } = Route.useLoaderData();
   const router = useRouter();
   const refresh = useCallback(() => void router.invalidate(), [router]);
+  const back = (
+    <Button asChild variant="ghost" size="icon" className="size-11">
+      <Link to="/admin-usuarios" aria-label="Todos los agentes" title="Todos los agentes">
+        <ArrowLeft aria-hidden="true" />
+      </Link>
+    </Button>
+  );
   return (
     <div className="space-y-4">
-      <Button asChild variant="ghost" className="min-h-11 px-2">
-        <Link to="/admin-usuarios">
-          <ArrowLeft aria-hidden="true" />
-          Todos los agentes
-        </Link>
-      </Button>
       {staff ? (
         <AgentProfile
           key={staff.id}
+          back={back}
           staff={staff}
           requests={requests}
           onSaved={refresh}
@@ -62,9 +64,12 @@ function AgentPage() {
           }
         />
       ) : (
-        <p role="alert" className="text-sm text-muted-foreground">
-          No encontramos ese agente. Vuelve al listado para elegir otro.
-        </p>
+        <div className="flex items-center gap-2">
+          {back}
+          <p role="alert" className="text-sm text-muted-foreground">
+            No encontramos ese agente. Vuelve al listado para elegir otro.
+          </p>
+        </div>
       )}
     </div>
   );
