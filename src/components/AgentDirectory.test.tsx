@@ -104,7 +104,7 @@ describe("AgentDirectory", () => {
   });
   it("offers both filters", () => {
     const html = renderToStaticMarkup(<AgentDirectory agents={agents} />);
-    for (const label of ["Operativos", "No operativos", "Licenciados", "No licenciados"]) {
+    for (const label of ["Operativos", "No operativos", "Licenciados", "Enfermeros"]) {
       expect(html).toContain(`>${label}<`);
     }
     expect(html).not.toContain(">Activos<");

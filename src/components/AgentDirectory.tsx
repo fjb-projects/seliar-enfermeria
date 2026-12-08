@@ -114,7 +114,7 @@ export function AgentDirectory({
         >
           <option value="all">Título: todos</option>
           <option value="degree">Licenciados</option>
-          <option value="no-degree">No licenciados</option>
+          <option value="no-degree">Enfermeros</option>
         </select>
         <div className="ml-auto">{actions}</div>
       </div>
