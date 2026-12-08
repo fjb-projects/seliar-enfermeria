@@ -83,7 +83,7 @@ export function AccountAdminList({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="bg-background min-h-11"
             disabled={busyId !== ""}
             onClick={() => void refreshExplicitly()}
           >
@@ -133,19 +133,16 @@ export function AccountAdminList({
                   </Badge>
                 </div>
               </CardHeader>
-              <CardContent className="grid items-start gap-3 @2xl/main:grid-cols-2">
-                <fieldset className="space-y-2 rounded-lg border p-3">
-                  <legend className="px-1 text-sm font-medium">Permisos explícitos</legend>
-                  <p className="text-sm text-muted-foreground">
-                    Rol base: Enfermería (siempre asignado)
-                  </p>
+              <CardContent className="grid items-start gap-6 @2xl/main:grid-cols-2">
+                <fieldset className="space-y-1">
+                  <legend className="text-sm font-medium">Permisos</legend>
                   <label className="flex min-h-11 items-center gap-3">
                     <Checkbox
                       checked={grants.includes("efa")}
                       onCheckedChange={(checked) => changeRole(account, "efa", checked === true)}
                       disabled={!account.isActive || busyId === account.id || stale}
                     />
-                    <span>Acceso EFA explícito</span>
+                    <span>Acceso EFA</span>
                   </label>
                   <label className="flex min-h-11 items-center gap-3">
                     <Checkbox
@@ -155,16 +152,15 @@ export function AccountAdminList({
                     />
                     <span>Administración</span>
                   </label>
-                  <p className="text-xs text-muted-foreground">
-                    Acceso EFA efectivo: {view.efaEffective ? "Sí" : "No"}
-                    {view.adminGranted && !view.efaGranted
-                      ? " (por administración, sin concesión explícita)"
-                      : ""}
-                  </p>
+                  {view.adminGranted && !view.efaGranted && (
+                    <p className="text-xs text-muted-foreground">
+                      Con administración ya tiene acceso EFA.
+                    </p>
+                  )}
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-11 w-full sm:w-auto"
+                    className="bg-background min-h-11 w-full sm:w-auto"
                     disabled={!changed || !account.isActive || busyId === account.id || stale}
                     onClick={() =>
                       void mutate(
@@ -186,7 +182,7 @@ export function AccountAdminList({
                 </fieldset>
                 <div className="space-y-3">
                   <form
-                    className="space-y-2 rounded-lg border p-3"
+                    className="space-y-2"
                     onSubmit={(event) => {
                       event.preventDefault();
                       const password = passwords[account.id] ?? "";
@@ -237,17 +233,17 @@ export function AccountAdminList({
                     <Button
                       type="submit"
                       variant="outline"
-                      className="min-h-11 w-full sm:w-auto"
+                      className="bg-background min-h-11 w-full sm:w-auto"
                       disabled={busyId === account.id || stale}
                     >
                       {busyId === account.id ? "Guardando…" : "Restablecer contraseña"}
                     </Button>
                   </form>
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="flex flex-col gap-2 border-t pt-3 sm:flex-row">
                     <Button
                       type="button"
-                      variant={account.isActive ? "destructive" : "outline"}
-                      className="min-h-11"
+                      variant="ghost"
+                      className={account.isActive ? "min-h-11 text-destructive" : "min-h-11"}
                       disabled={busyId === account.id || stale}
                       onClick={() => {
                         const next = !account.isActive;
@@ -275,9 +271,6 @@ export function AccountAdminList({
                       {account.isActive ? "Desactivar cuenta" : "Reactivar cuenta"}
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Versión de cuenta: {account.version}
-                  </p>
                 </div>
               </CardContent>
             </Card>

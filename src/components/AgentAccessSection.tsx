@@ -103,7 +103,7 @@ export function AgentAccessSection({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
+              className="bg-background min-h-11"
               onClick={() => setConfirming(true)}
             >
               Desvincular cuenta
@@ -112,13 +112,11 @@ export function AgentAccessSection({
         </>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            Este agente no tiene una cuenta vinculada.
-          </p>
+          <p className="text-sm text-muted-foreground">Este agente todavía no tiene acceso.</p>
           {free.length > 0 && (
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid min-w-0 gap-1 text-sm font-medium">
-                Cuenta existente
+                Vincular una cuenta existente
                 <select
                   className="min-h-11 max-w-full rounded-md border border-input bg-background px-3 font-normal"
                   value={selected}
@@ -148,22 +146,27 @@ export function AgentAccessSection({
               </Button>
             </div>
           )}
-          <details className="rounded-lg border bg-card">
-            <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
-              Crear una cuenta nueva para este agente
+          <details open={free.length === 0} className="border-t">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
+              Crear una cuenta nueva
             </summary>
-            <div className="px-4 pb-4">
-              <AccountAdminForm
-                initialName={staff.name.slice(0, 120)}
-                initialEmail={staff.email ?? ""}
-                onCreated={async (userId) => {
-                  await save(
-                    () => linkFn({ data: { staffId: staff.id, userId } }),
-                    "La cuenta se creó, pero no se pudo vincular. Vuelve a cargar la página y vincúlala desde la lista.",
-                  );
-                }}
-              />
-            </div>
+            <AccountAdminForm
+              // Remounts when the stored email changes, so the field never goes stale.
+              key={staff.email ?? ""}
+              initialName={staff.name.slice(0, 120)}
+              initialEmail={staff.email ?? ""}
+              emailHint={
+                staff.email
+                  ? "Es el correo cargado en la ficha."
+                  : "El agente no tiene correo cargado."
+              }
+              onCreated={async (userId) => {
+                await save(
+                  () => linkFn({ data: { staffId: staff.id, userId } }),
+                  "La cuenta se creó, pero no se pudo vincular. Vuelve a cargar la página y vincúlala desde la lista.",
+                );
+              }}
+            />
           </details>
         </>
       )}
