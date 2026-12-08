@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Banknote, Menu, UsersRound } from "lucide-react";
+import { Ambulance, Banknote, Menu, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -13,7 +13,7 @@ import {
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-type CoordinationAdminSection = "home" | "compensatorios" | "users";
+type CoordinationAdminSection = "home" | "compensatorios" | "users" | "efa";
 const entries = [
   {
     href: "/admin-usuarios",
@@ -27,7 +27,12 @@ const entries = [
     icon: Banknote,
     section: "compensatorios" as const,
   },
-  { href: "/coordinacion-efa", label: "Coordinación EFA", icon: UsersRound },
+  {
+    href: "/coordinacion-efa",
+    label: "Coordinación EFA",
+    icon: Ambulance,
+    section: "efa" as const,
+  },
 ];
 
 const onGradientText = "font-semibold text-white [text-shadow:0_2px_2px_rgb(0_0_0/0.75)]";

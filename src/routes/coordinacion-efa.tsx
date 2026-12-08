@@ -1,12 +1,21 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { AdminBaseCatalog, type AdminBaseView } from "@/components/AdminBaseCatalog";
+import {
+  AdminInstitutionCatalog,
+  type AdminInstitutionView,
+} from "@/components/AdminInstitutionCatalog";
+import { AdminStaffingPlan } from "@/components/AdminStaffingPlan";
+import { CoordinationAdminLayout } from "@/components/CoordinationAdminLayout";
 import { EfaCoordinationPanel } from "@/components/EfaCoordinationPanel";
 import { PrivateAccountShell, type PrivateSession } from "@/components/PrivateAccountShell";
 import { SessionLoadError } from "@/components/SessionLoadError";
+import { listAdminBases } from "@/lib/efa-bases.functions";
 import { validateCoordinationSearch } from "@/lib/efa-coordination-filters";
 import {
   listEfaGuardOversight,
   type EfaOversightGuardView,
 } from "@/lib/efa-guard-oversight.functions";
+import { listAdminInstitutions } from "@/lib/efa-institutions.functions";
 import {
   navigationSessionQueryOptions,
   type NavigationSessionSnapshot,
@@ -30,30 +39,44 @@ export const Route = createFileRoute("/coordinacion-efa")({
     resolveCoordinationSession(
       await context.queryClient.fetchQuery(navigationSessionQueryOptions()),
     ),
-  loader: async () => ({ guards: await listEfaGuardOversight() }),
+  loader: async () => ({
+    guards: await listEfaGuardOversight(),
+    bases: (await listAdminBases()) as AdminBaseView[],
+    institutions: (await listAdminInstitutions()) as AdminInstitutionView[],
+  }),
   component: EfaCoordinationPage,
 });
 
 function EfaCoordinationPage() {
   const { session } = Route.useRouteContext();
-  const { guards } = Route.useLoaderData();
+  const { guards, bases, institutions } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
   return (
     <PrivateAccountShell
       session={session}
-      title="Coordinación EFA"
+      title="Coordinación"
       description="Guardias de todos los usuarios"
       contentWidth="full"
       surface="calm"
+      compactLayout
     >
-      <EfaCoordinationPanel
-        guards={guards as EfaOversightGuardView[]}
-        search={search}
-        onSearchChange={(next) => void navigate({ search: next, replace: true })}
-        onGuardsChanged={() => router.invalidate()}
-      />
+      <CoordinationAdminLayout active="efa">
+        <EfaCoordinationPanel
+          guards={guards as EfaOversightGuardView[]}
+          search={search}
+          onSearchChange={(next) => void navigate({ search: next, replace: true })}
+          onGuardsChanged={() => router.invalidate()}
+          catalogs={
+            <>
+              <AdminInstitutionCatalog initialInstitutions={institutions} />
+              <AdminBaseCatalog initialBases={bases} />
+              <AdminStaffingPlan bases={bases} />
+            </>
+          }
+        />
+      </CoordinationAdminLayout>
     </PrivateAccountShell>
   );
 }
