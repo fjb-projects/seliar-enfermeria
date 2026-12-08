@@ -118,6 +118,8 @@ export function SeliarNavigationProvider({ children }: { children: ReactNode }) 
       const hadAuthenticatedSession = previousActorId.current !== null;
       previousActorId.current = null;
       clearPrivateNavigationCache(queryClient);
+      // Agent panels share the return path of their directory.
+      const privatePath = pathname.startsWith("/admin-usuarios/") ? "/admin-usuarios" : pathname;
       if (
         hadAuthenticatedSession &&
         !logoutCompleted.current &&
@@ -129,9 +131,9 @@ export function SeliarNavigationProvider({ children }: { children: ReactNode }) 
           "/coordinacion-efa",
           "/coordinacion",
           "/coordinacion/compensatorios",
-        ].includes(pathname)
+        ].includes(privatePath)
       ) {
-        const returnTo = safePrivateReturnPath(pathname);
+        const returnTo = safePrivateReturnPath(privatePath);
         window.location.assign(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       }
     }

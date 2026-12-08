@@ -41,4 +41,14 @@ describe("coordination admin layout", () => {
     expect(html).toContain('href="/coordinacion-efa"');
     expect(html).toContain("Accounts");
   });
+
+  it("marks the EFA entry as the current section", () => {
+    const html = renderToStaticMarkup(
+      <CoordinationAdminLayout active="efa">
+        <p>Guards</p>
+      </CoordinationAdminLayout>,
+    );
+    expect(html).toMatch(/href="\/coordinacion-efa"[^>]*aria-current="page"/);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  });
 });

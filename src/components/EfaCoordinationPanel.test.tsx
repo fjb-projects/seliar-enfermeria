@@ -169,30 +169,49 @@ describe("EfaCoordinationPanel", () => {
     expect(html).toContain('<option value="ana">Ana Pérez</option>');
   });
 
-  it("renders the area with its sections, sidebar filters and mobile entry points", () => {
+  it("puts the filter bar above the list on desktop and keeps the phone drawer", () => {
     const html = render(
       <EfaCoordinationPanel
         guards={guards}
         search={{ status: "open", from: "2026-10-01" }}
         onSearchChange={() => {}}
         onGuardsChanged={async () => {}}
-        now={new Date("2026-10-09T15:00:00.000Z")}
+        now={now}
       />,
     );
 
-    expect(html).toContain('aria-label="Coordinación EFA"');
-    expect(html).toContain('aria-current="page"');
-    expect(html).toContain("<span>Guardias</span>");
-    expect(html).not.toContain("Estadísticas");
+    expect(html).toMatch(
+      /<div role="group" aria-label="Filtros de guardias" class="hidden [^"]*md:block/,
+    );
+    expect(html.indexOf('aria-label="Filtros de guardias"')).toBeLessThan(
+      html.indexOf('aria-label="Lista de guardias"'),
+    );
     expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>En curso</);
-    expect(html).toContain('id="sidebar-filter-from"');
+    expect(html).toContain('id="bar-filter-from"');
     expect(html).toContain('value="2026-10-01"');
     expect(html).toMatch(/role="switch" aria-checked="true"/);
-    expect(html).toContain("2 activos");
-    expect(html).toContain('aria-label="Mostrar filtros (2)"');
-    expect(html).toContain('aria-label="Secciones de Coordinación EFA"');
-    expect(html).toContain("Filtros (2)");
+    expect(html).toContain("Limpiar filtros (2)");
+    expect(html).toMatch(/<button[^>]*class="[^"]*md:hidden[^"]*"[^>]*>.*?Filtros \(2\)<\/button>/);
     expect(html).toContain("1 guardia de 3");
+  });
+
+  it("leaves navigation to the shared coordination frame", () => {
+    const html = render(
+      <EfaCoordinationPanel
+        guards={guards}
+        search={{}}
+        onSearchChange={() => {}}
+        onGuardsChanged={async () => {}}
+        now={now}
+      />,
+    );
+
+    expect(html).not.toContain("data-sidebar");
+    expect(html).not.toContain("Secciones");
+    expect(html).not.toContain("sidebar-filter");
+    expect(html).not.toContain("--workflow-background");
+    // The frame owns the named container the list sizes itself against.
+    expect(html).not.toMatch(/class="@container\/main/);
   });
 
   it("shows the table from md once the main column has room and keeps phone cards below", () => {
@@ -206,35 +225,9 @@ describe("EfaCoordinationPanel", () => {
       />,
     );
 
-    expect(html).toContain("@container/main");
     expect(html).toContain('class="hidden md:@[44rem]/main:block"');
     expect(html).toContain('class="md:@[44rem]/main:hidden"');
     expect(html).not.toContain("lg:block");
-    // The sidebar is a full-height sticky column, pinned once the top nav scrolls away.
-    expect(html).toContain("sticky top-0 h-svh");
-  });
-
-  it("puts the workflow gradient on the sidebar and keeps the list on theme colors", () => {
-    const html = render(
-      <EfaCoordinationPanel
-        guards={guards}
-        search={{}}
-        onSearchChange={() => {}}
-        onGuardsChanged={async () => {}}
-        now={now}
-      />,
-    );
-
-    expect(html).toContain(
-      "[&amp;&gt;[data-sidebar=sidebar]]:bg-[image:var(--workflow-background)]",
-    );
-    expect(html).not.toContain("[&amp;&gt;[data-sidebar=sidebar]]:bg-transparent");
-    // Sidebar labels and nav items sit on the gradient; the filter fields sit on an opaque card.
-    expect(html).toContain("[text-shadow:0_2px_2px_rgb(0_0_0/0.75)]");
-    expect(html).toContain("bg-card p-2");
-    // The list no longer needs the on-gradient text or the blur that tamed the gradient.
-    expect(html).not.toContain("[&_*]:text-white!");
-    expect(html).not.toContain("backdrop-blur");
   });
 
   it("summarizes today's guards above the list", () => {
@@ -429,5 +422,46 @@ describe("coordination guard detail", () => {
     expect(render(<EfaCoordinationServiceList episodes={[]} />)).toContain(
       "No hubo servicios en esta guardia.",
     );
+  });
+});
+
+describe("EfaCoordinationPanel tabs", () => {
+  const render = (initialSection: "guards" | "catalogs") =>
+    renderToStaticMarkup(
+      <EfaCoordinationPanel
+        guards={[]}
+        search={{}}
+        onSearchChange={() => {}}
+        onGuardsChanged={async () => {}}
+        catalogs={<p>Catalog content</p>}
+        initialSection={initialSection}
+      />,
+    );
+  const tab = (label: string, selected: boolean) =>
+    new RegExp(`role="tab" aria-selected="${selected}"[^>]*>${label}</button>`);
+
+  it("offers guards and catalogs as tabs under the area heading", () => {
+    const html = render("guards");
+    expect(html).toContain('<h2 class="text-xl font-semibold">Coordinación EFA</h2>');
+    expect(html).toMatch(tab("Guardias", true));
+    expect(html).toMatch(tab("Catálogos", false));
+    expect(html.indexOf('role="tablist"')).toBeLessThan(html.indexOf('role="tabpanel"'));
+  });
+
+  it("keeps both panels mounted so half-filled catalog forms survive switching", () => {
+    const html = render("guards");
+    expect(html).toMatch(
+      /data-state="inactive"[^>]*role="tabpanel"[^>]*data-\[state=inactive\]:hidden[^>]*><p>Catalog content/,
+    );
+    expect(html).toContain("Todavía no hay guardias registradas.");
+  });
+
+  it("keeps guard filters and the guard count out of the catalogs tab", () => {
+    const html = render("catalogs");
+    expect(html).toMatch(tab("Catálogos", true));
+    expect(html).toMatch(/data-state="active"[^>]*role="tabpanel"[^>]*><p>Catalog content/);
+    expect(html).toMatch(/data-state="inactive"[^>]*role="tabpanel"[^>]*>.*Filtros de guardias/);
+    expect(html).not.toContain(">0 guardias</p>");
+    expect(html).not.toMatch(/Filtros<\/button>/);
   });
 });
