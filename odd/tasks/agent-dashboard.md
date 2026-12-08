@@ -17,6 +17,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
   - "Guardias" and "Catálogos" are tabs above the content, like the agents page.
   - Guard filters sit in a bar above the list on desktop; on phones they stay in the existing drawer. Filter values keep living in the URL.
 - **S10 Operational badge.** "que hagamos el batch de operativo. Más vale que activo. Que se distinga entre operativo y no operativo." The agent list and panel badge the operational condition (SI / NO); blank or other values get no badge. "Inactivo" still shows when the agent is deactivated. "el filtrado debe ser igual, por operativo y no operativo, y ademas distinguir los lic de los no lic": the list filters by operational condition and by degree, replacing the active/inactive filter.
+- **S11 Access tab.** "agregar aca, en el campo de correo, el mail que ya esta cargado para el agente, si es que hay cargado" and "sacarle el ai slop a esta seccion que no me gusta". The new account form shows the stored email or says there is none; the tab has no nested boxes, repeated headings or internal jargon. No account action changes.
 - **Out of scope.** "Yo no quiero reutilizar y activar ahora ya la vista de compensatorios que guarda directamente el compensatorio dentro de las bases. Todavía no." No agent portal, no email invitations, no Google Forms migration. "El acceso de los agentes todavía lo vamos a ir gestionando manualmente".
 
 ## Tasks
@@ -29,6 +30,7 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - [x] T6 (S8) inline: catalogs are a section of Coordinación EFA. GREEN: 1336 of 1337 tests (L4), typecheck clean. Risk: none.
 - [x] T7 (S9) delegated (long-session backstop): one coordination frame. RED: 8 failing; GREEN: 1342 of 1343 tests (L4), typecheck and build clean; screenshots with fictional data at 1440 to 390 px. Risk: none.
 - [x] T8 (S10) inline: operational badge plus condition and degree filters. RED: 2 then 5 failing; GREEN: full suite with only the L4 failure, typecheck and build clean; screenshots with fictional data at desktop and phone widths. Risk: none.
+- [x] T9 (S11) inline: flat access tab and honest email field. RED: 3 failing; GREEN: 1349 of 1350 tests (L4), typecheck clean. Risk: none (account actions unchanged).
 
 ## Log
 
@@ -44,3 +46,5 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L10 (2026-12-07): user approved: "Sí, avanzá con los filtros arriba del listado".
 - L11 (2026-12-07): "Preferiría, en todo caso, que hagamos el batch de operativo. Más vale que activo. Que se distinga entre operativo y no operativo. Eso me parece mejor, más útil y práctico."
 - L12 (2026-12-07): "el filtrado debe ser igual, por operativo y no operativo, y ademas distinguir los lic de los no lic"
+- L13 (2026-12-07): "podemos agregar aca, en el campo de correo, el mail que ya esta cargado para el agente, si es que hay cargado? si funciona asi y es porque el aagente no tiene correo, ok. ademas usa /impeccable para sacarle el ai slop a esta seccion que no me gusta". The user also renamed the "No licenciados" filter option to "Enfermeros" by hand; kept.
+- L14: the shared button `outline` variant is hardcoded to `bg-indigo-400`; only this tab overrides it. App-wide change is the user's call.
