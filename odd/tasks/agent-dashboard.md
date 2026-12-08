@@ -48,3 +48,4 @@ Branch: `feat/agent-dashboard` (stacked on `feat/compensatory-monthly-import`). 
 - L12 (2026-12-07): "el filtrado debe ser igual, por operativo y no operativo, y ademas distinguir los lic de los no lic"
 - L13 (2026-12-07): "podemos agregar aca, en el campo de correo, el mail que ya esta cargado para el agente, si es que hay cargado? si funciona asi y es porque el aagente no tiene correo, ok. ademas usa /impeccable para sacarle el ai slop a esta seccion que no me gusta". The user also renamed the "No licenciados" filter option to "Enfermeros" by hand; kept.
 - L14: the shared button `outline` variant is hardcoded to `bg-indigo-400`; only this tab overrides it. App-wide change is the user's call.
+- L15 (2026-12-08): delivery is a single pull request to `main` with a size exception, approved by the user ("si").
