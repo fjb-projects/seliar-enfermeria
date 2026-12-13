@@ -1,0 +1,37 @@
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { Route as HomeRoute } from "../routes/index";
+import { Route as DirectoryRoute } from "../routes/postas";
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
+    <a href={to} {...props}>{children}</a>
+  ),
+}));
+vi.mock("@/components/SeliarNavigationProvider", () => ({
+  useSeliarNavigation: () => ({ sessionStatus: "anonymous" }),
+}));
+vi.mock("@/lib/navigation-query-options", () => ({ navigationSessionQueryOptions: vi.fn() }));
+
+describe("Postas sanitarias", () => {
+  it("places the directory link between Tu guardia and Gestiones on the public home", () => {
+    const Home = HomeRoute.options.component!;
+    const html = renderToStaticMarkup(<Home />);
+    const linkPosition = html.indexOf('href="/postas"');
+
+    expect(linkPosition).toBeGreaterThan(html.indexOf("Tu guardia"));
+    expect(linkPosition).toBeLessThan(html.indexOf("Gestiones"));
+    expect(html).toContain("Postas sanitarias");
+    expect(html).toContain("Ubicaciones y cómo llegar.");
+  });
+
+  it("exposes the directory without a sign-in guard or unverified locations", () => {
+    expect(DirectoryRoute.options.beforeLoad).toBeUndefined();
+    const Directory = DirectoryRoute.options.component!;
+    const html = renderToStaticMarkup(<Directory />);
+    expect(html).toContain("Postas sanitarias");
+    expect(html).toContain("Todavía no hay ubicaciones publicadas.");
+  });
+});
