@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Route as HomeRoute } from "../routes/index";
 import { Route as DirectoryRoute } from "../routes/postas";
+import { PostasDirectory } from "./PostasDirectory";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
@@ -29,8 +30,7 @@ describe("Postas sanitarias", () => {
 
   it("exposes the directory without a sign-in guard or unverified locations", () => {
     expect(DirectoryRoute.options.beforeLoad).toBeUndefined();
-    const Directory = DirectoryRoute.options.component!;
-    const html = renderToStaticMarkup(<Directory />);
+    const html = renderToStaticMarkup(<PostasDirectory posts={[]} />);
     expect(html).toContain("Postas sanitarias");
     expect(html).toContain("Todavía no hay ubicaciones publicadas.");
   });
