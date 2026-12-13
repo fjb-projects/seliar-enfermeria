@@ -11,8 +11,8 @@ Branch: feat/postas-sanitarias. Delivery: single-pr strategy for one coherent fe
 
 ## Tasks
 
-- [ ] T1 · S1, S4 · inline · Restore the tested navigation and public shell on the new baseline.
-- [ ] T2 · S2–S3 · inline, dependent on directory shell; one independent verifier for the admin/public boundary · Persist and publish locations through the existing catalog and render a shareable public detail. Risk: item 2 (admin write authorization and anonymous publication boundary); item 4 (concurrent location edits).
+- [x] T1 · S1, S4 · inline · Restore the tested navigation and public shell on the new baseline. Commit `ff03b46`.
+- [x] T2 · S2–S3 · inline, dependent on directory shell; independent admin/public audit plus local PostgreSQL probe · Persist and publish locations through the existing catalog and render a shareable public detail. Commit `cfa3a04`. Risk: item 2 (admin write authorization and anonymous publication boundary); item 4 (concurrent location edits).
 
 ## Log
 
@@ -21,3 +21,8 @@ Branch: feat/postas-sanitarias. Delivery: single-pr strategy for one coherent fe
 - L3: Forecast: about 500–650 authored lines excluding generated migration snapshots and router tree, across the navigable shell and the persistence/publication behavior. Single feature branch; split commits by work unit, not by file type.
 - L4: The earlier request was clarified as read-only and paused. The user later selected same-table optional fields and added verbatim: Sí además vamos a dejar por las dudas la demostrar la dirección la dirección cargada para tener las dos cosas la dirección y el botón de cómo llegar
 - L5: In response to explicit confirmation to implement on feat/postas-sanitarias, the user authorized with: Ok
+- L6: T1 RED detected the missing route and signed-in link; GREEN: eight focused tests and typecheck passed. The T1 work unit is local on `ff03b46`. RDD is off for the clone.
+- L7: T2 RED detected missing directory and location functions. GREEN: 34 focused tests and typecheck passed. Migration 0037 generated offline. Location edits use their own check-and-update version, leaving the operational base's version and audit contract unchanged. Publication defaults to off; existing bases need no backfill.
+- L8: Production build and diff check passed. Final full suite: 1,358 passed, one existing compensatory email fallback-color assertion failed; both affected files are unchanged versus `405861a`. No live visual browser pass.
+- L9: Independent verifier found no change-caused blockers on S1–S4 and could not start its own scratch through Git Bash. The parent completed a separate actual PostgreSQL 15 smoke probe: migration defaults, address-only listing, public projection, hidden drafts and inactive bases, stale-write rejection with unchanged row state, rejected partial coordinates, unchanged operational version, and withdrawal all passed. The scratch cluster was stopped and removed. No production migration or data load occurred.
+- L10: Local rollback boundary is `cfa3a04` (location columns, migration, admin editor, and public directory integration) after T1 `ff03b46` (entry points and empty shell). Do not automatically drop location columns once real data exists.
