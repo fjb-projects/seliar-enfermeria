@@ -8,7 +8,6 @@ import {
   HeartPulse,
   LogIn,
 } from "lucide-react";
-import { PostasDirectoryLink } from "@/components/PostasDirectoryLink";
 import { useSeliarNavigation } from "@/components/SeliarNavigationProvider";
 import { navigationSessionQueryOptions } from "@/lib/navigation-query-options";
 
@@ -164,10 +163,6 @@ function Home() {
             ))}
           </div>
         </section>
-
-        <div className="mt-4 sm:mt-5">
-          <PostasDirectoryLink />
-        </div>
 
         <section
           className="mt-4 min-h-[calc(100vh-15rem)] rounded-t-[24px] bg-white px-4 pb-8 pt-5 shadow-[0_-10px_28px_oklch(0.27_0.035_202/0.12)] sm:mt-5 sm:px-6 sm:pt-6"
