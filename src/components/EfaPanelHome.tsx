@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { PostasDirectoryLink } from "@/components/PostasDirectoryLink";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getEfaPanelQuickActions, type EfaPanelQuickAction } from "@/lib/efa-panel-quick-actions";
@@ -84,7 +83,6 @@ export function EfaPanelHome({ summary }: { summary: EfaPanelSummary }) {
             </div>
           </section>
         )}
-        <PostasDirectoryLink />
         {isAdmin && (
           <nav aria-label="Administración" className="flex flex-col gap-3 border-t pt-4 sm:flex-row">
             <ActionLink to={action("manage-accounts").to} variant="outline">
