@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AdminBaseLocationEditor } from "@/components/AdminBaseLocationEditor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -174,7 +173,6 @@ export function AdminBaseCatalog({ initialBases }: { initialBases: AdminBaseView
               >
                 {base.isActive ? "Desactivar" : "Reactivar"}
               </Button>
-              <AdminBaseLocationEditor baseId={base.id} baseName={base.name} />
             </div>
           ))}
           {bases.length === 0 && (
