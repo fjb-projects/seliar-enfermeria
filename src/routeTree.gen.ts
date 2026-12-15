@@ -23,6 +23,7 @@ import { Route as IngresoRouteImport } from './routes/ingreso'
 import { Route as LaoRouteImport } from './routes/lao'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PanelRouteImport } from './routes/panel'
+import { Route as PostasRouteImport } from './routes/postas'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin-usuarios.index'
 import { Route as AdminUsuariosAgentIdRouteImport } from './routes/admin-usuarios.$agentId'
 import { Route as CoordinacionIndexRouteImport } from './routes/coordinacion.index'
@@ -98,6 +99,11 @@ const PanelRoute = PanelRouteImport.update({
   path: '/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PostasRoute = PostasRouteImport.update({
+  id: '/postas',
+  path: '/postas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/lao': typeof LaoRoute
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
+  '/postas': typeof PostasRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/lao': typeof LaoRoute
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
+  '/postas': typeof PostasRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/admin-usuarios': typeof AdminUsuariosIndexRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/lao': typeof LaoRoute
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
+  '/postas': typeof PostasRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/lao'
     | '/login'
     | '/panel'
+    | '/postas'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
     | '/admin-usuarios/'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/lao'
     | '/login'
     | '/panel'
+    | '/postas'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
     | '/admin-usuarios'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/lao'
     | '/login'
     | '/panel'
+    | '/postas'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
     | '/admin-usuarios/'
@@ -255,6 +267,7 @@ export interface RootRouteChildren {
   LaoRoute: typeof LaoRoute
   LoginRoute: typeof LoginRoute
   PanelRoute: typeof PanelRoute
+  PostasRoute: typeof PostasRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -357,6 +370,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/postas': {
+      id: '/postas'
+      path: '/postas'
+      fullPath: '/postas'
+      preLoaderRoute: typeof PostasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin-usuarios/': {
       id: '/admin-usuarios/'
       path: '/'
@@ -431,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaoRoute: LaoRoute,
   LoginRoute: LoginRoute,
   PanelRoute: PanelRoute,
+  PostasRoute: PostasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
