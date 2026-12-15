@@ -24,10 +24,10 @@ export function SipsalQuickAccess({
       className="group/sipsal rounded-xl bg-[var(--brand-orange)] text-primary shadow-sm"
     >
       <CollapsibleTrigger
-        className={`flex w-full items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset ${home ? "min-h-16 px-3 py-3" : "min-h-12 px-3 py-2"}`}
+        className={`flex w-full items-center gap-3 rounded-xl text-left text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.65),0_1px_2px_rgb(0_0_0/0.65)] [&>svg]:[filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.65))_drop-shadow(0_1px_2px_rgb(0_0_0/0.65))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset ${home ? "min-h-16 px-3 py-3" : "min-h-12 px-3 py-2"}`}
       >
         <span
-          className={`flex shrink-0 items-center justify-center rounded-xl bg-white/90 ${home ? "size-10" : "size-8"}`}
+          className={`flex shrink-0 items-center justify-center rounded-xl bg-white/90 text-primary ${home ? "size-10" : "size-8"}`}
         >
           <Stethoscope className="size-5" aria-hidden="true" />
         </span>
@@ -37,8 +37,8 @@ export function SipsalQuickAccess({
           >
             SIPSAL
           </span>
-          <span className={`block leading-5 text-primary/80 ${home ? "text-sm" : "text-xs"}`}>
-            Licencias por salud
+          <span className={`block leading-5 ${home ? "text-sm" : "text-xs"}`}>
+            Enfermedad y accidente laboral
           </span>
         </span>
         <ChevronDown
@@ -50,7 +50,7 @@ export function SipsalQuickAccess({
         <Link
           to="/sipsal"
           onClick={onNavigate}
-          className="flex min-h-12 items-center gap-3 rounded-lg border border-primary/25 px-3 py-2 text-sm font-bold transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset motion-reduce:transition-none"
+          className="flex min-h-12 items-center gap-3 rounded-lg border border-white/70 px-3 py-2 text-sm font-bold text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.65),0_1px_2px_rgb(0_0_0/0.65)] [&>svg]:[filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.65))_drop-shadow(0_1px_2px_rgb(0_0_0/0.65))] transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset motion-reduce:transition-none"
         >
           <BookOpen className="size-5 shrink-0" aria-hidden="true" />
           <span className="flex-1">Cómo se tramita</span>
