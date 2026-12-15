@@ -334,3 +334,63 @@
     }
   }
 }
+
+/* Postas directory: the first paint settles each post into place, top to bottom. */
+@keyframes posta-settle {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(6px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-intro] > .posta-item {
+    animation: posta-settle 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(min(var(--posta-index, 0), 8) * 55ms + 80ms);
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 260ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+/* Filtering moves the post cards, never the page: no whole-document crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* Postas cards: neutrals and the red-orange accent are sampled from the SIES
+   ambulance photo; the accent is deepened so white text keeps 4.5:1. */
+.postas-surface {
+  --posta-canvas: #f4f2ee;
+  --posta-stage: #e9e6e0;
+  --posta-line: #dcd8d0;
+  --posta-ink: #1f1b17;
+  --posta-red: #c92d29;
+  --posta-orange: #b34712;
+}
+
+/* The post number painted over the ambulance's side panel. A tight warm
+   halo keeps white above 3:1 on the yellow end of the panel (2.05:1 bare). */
+.posta-plate-number {
+  font-family: "Barlow Condensed", var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: calc(var(--plate-size, 20) * 1cqw);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: #fff;
+  /* Centre the digits' cap height, not the font's 1.2em ascent+descent box. */
+  text-box: trim-both cap alphabetic;
+  text-shadow:
+    0 0 0.03em rgb(122 32 14 / 0.65),
+    0 0.02em 0.08em rgb(122 32 14 / 0.45);
+}
+
+/* Italic ink sits 0.06em right of the digits' advance; pull it back to centre. */
+.posta-plate-digits {
+  translate: -0.06em 0;
+}
