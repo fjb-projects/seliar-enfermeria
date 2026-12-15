@@ -58,3 +58,6 @@ scripts/bootstrap-admin.test.mjs
 *.sln
 *.sw?
  docs/*
+
+# Python env for scripts/ambulance-card
+.venv-images/
