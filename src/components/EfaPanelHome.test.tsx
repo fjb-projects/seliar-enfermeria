@@ -19,10 +19,10 @@ function render(value: EfaPanelSummary) {
 }
 
 describe("EfaPanelHome", () => {
-  it("links to the same directory for signed-in staff without write permissions", () => {
-    const html = render(summary());
-    expect(html).toContain('href="/postas"');
-    expect(html).toContain("Postas sanitarias");
+  it("keeps the health post directory off the signed-in home", () => {
+    const html = render(summary({ canWrite: true, isAdmin: true }));
+    expect(html).not.toContain('href="/postas"');
+    expect(html).not.toContain("Postas sanitarias");
   });
 
   it("guides an EFA writer without a guard through the three steps", () => {
