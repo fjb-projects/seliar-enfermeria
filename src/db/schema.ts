@@ -9,6 +9,7 @@ import type { CompensatoryJsonValue } from "../lib/compensatory-lifecycle.server
 import {
   boolean,
   check,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -153,6 +154,11 @@ export const efaBase = pgTable(
     normalizedName: text("normalized_name").notNull(),
     isActive: boolean("is_active").notNull().default(true),
     version: integer("version").notNull().default(1),
+    address: text("address"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    locationPublished: boolean("location_published").notNull().default(false),
+    locationVersion: integer("location_version").notNull().default(0),
     createdByUserId: text("created_by_user_id")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -166,6 +172,20 @@ export const efaBase = pgTable(
       sql`char_length(btrim(${table.name})) between 1 and 120 and char_length(${table.normalizedName}) between 1 and 120`,
     ),
     check("efa_base_version_positive", sql`${table.version} > 0`),
+    check(
+      "efa_base_address_valid",
+      sql`${table.address} is null or char_length(btrim(${table.address})) between 1 and 240`,
+    ),
+    check(
+      "efa_base_location_coordinates_valid",
+      sql`(${table.latitude} is null and ${table.longitude} is null)
+          or (${table.latitude} is not null and ${table.longitude} is not null
+              and ${table.latitude} between -90 and 90 and ${table.longitude} between -180 and 180)`,
+    ),
+    check(
+      "efa_base_location_publication_valid",
+      sql`not ${table.locationPublished} or ${table.address} is not null or ${table.latitude} is not null`,
+    ),
   ],
 );
 
