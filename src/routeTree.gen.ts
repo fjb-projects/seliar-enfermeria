@@ -24,6 +24,7 @@ import { Route as LaoRouteImport } from './routes/lao'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PanelRouteImport } from './routes/panel'
 import { Route as PostasRouteImport } from './routes/postas'
+import { Route as SipsalRouteImport } from './routes/sipsal'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin-usuarios.index'
 import { Route as AdminUsuariosAgentIdRouteImport } from './routes/admin-usuarios.$agentId'
 import { Route as CoordinacionIndexRouteImport } from './routes/coordinacion.index'
@@ -104,6 +105,11 @@ const PostasRoute = PostasRouteImport.update({
   path: '/postas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SipsalRoute = SipsalRouteImport.update({
+  id: '/sipsal',
+  path: '/sipsal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUsuariosIndexRoute = AdminUsuariosIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
   '/postas': typeof PostasRoute
+  '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
   '/postas': typeof PostasRoute
+  '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/admin-usuarios': typeof AdminUsuariosIndexRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/panel': typeof PanelRoute
   '/postas': typeof PostasRoute
+  '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/panel'
     | '/postas'
+    | '/sipsal'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
     | '/admin-usuarios/'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/panel'
     | '/postas'
+    | '/sipsal'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
     | '/admin-usuarios'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/panel'
     | '/postas'
+    | '/sipsal'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
     | '/admin-usuarios/'
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   PanelRoute: typeof PanelRoute
   PostasRoute: typeof PostasRoute
+  SipsalRoute: typeof SipsalRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PostasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sipsal': {
+      id: '/sipsal'
+      path: '/sipsal'
+      fullPath: '/sipsal'
+      preLoaderRoute: typeof SipsalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin-usuarios/': {
       id: '/admin-usuarios/'
       path: '/'
@@ -452,6 +472,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   PanelRoute: PanelRoute,
   PostasRoute: PostasRoute,
+  SipsalRoute: SipsalRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
