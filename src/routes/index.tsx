@@ -9,6 +9,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { PostasDirectoryLink } from "@/components/PostasDirectoryLink";
+import { SipsalQuickAccess } from "@/components/SipsalQuickAccess";
 import { useSeliarNavigation } from "@/components/SeliarNavigationProvider";
 import { navigationSessionQueryOptions } from "@/lib/navigation-query-options";
 
@@ -176,6 +177,9 @@ function Home() {
           <h2 id="gestiones-title" className="font-display text-2xl font-semibold text-foreground">
             Gestiones
           </h2>
+          <div className="mt-3">
+            <SipsalQuickAccess variant="home" />
+          </div>
           <div className="mt-2 divide-y divide-border">
             {managementWorkflows.map((workflow) => (
               <ManagementLink key={workflow.to} {...workflow} />

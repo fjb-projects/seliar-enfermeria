@@ -11,6 +11,7 @@ import {
   LogIn,
   LogOut,
   Palmtree,
+  Stethoscope,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +23,7 @@ import {
   EfaQuickGuardEndDesktop,
   EfaQuickGuardEndStrip,
 } from "@/components/EfaQuickGuardEnd";
+import { SipsalQuickAccess } from "@/components/SipsalQuickAccess";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -52,6 +54,7 @@ type NavigationPath =
   | "/cambio-guardia"
   | "/compensatorio"
   | "/lao"
+  | "/sipsal"
   | "/guardia-efa"
   | "/episodios-efa"
   | "/coordinacion-efa"
@@ -327,6 +330,16 @@ export function SeliarMobileNav() {
             >
               Inicio
             </Link>
+            {navigation.sessionStatus === "anonymous" && (
+              <Link
+                to="/sipsal"
+                aria-current={pathname === "/sipsal" ? "page" : undefined}
+                className={`flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname === "/sipsal" ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+              >
+                <Stethoscope className="size-4" aria-hidden="true" />
+                SIPSAL
+              </Link>
+            )}
             {navigation.sessionStatus === "anonymous" &&
               navigationGroups
                 .flatMap(({ items }) => items)
@@ -452,6 +465,11 @@ export function SeliarMobileNav() {
             role="group"
             aria-label={`${groups.find(({ id }) => id === openGroup)?.label ?? "Área privada"} destinos`}
           >
+            {openGroup === "gestiones" && (
+              <div className="mb-2 border-b border-border pb-2">
+                <SipsalQuickAccess variant="menu" onNavigate={() => setOpenGroup(null)} />
+              </div>
+            )}
             <div className="grid gap-1 sm:grid-cols-2">
               {groups
                 .find(({ id }) => id === openGroup)
@@ -505,7 +523,9 @@ export function SeliarMobileNav() {
                 </Link>
               )}
               {groups.map(({ id, label, icon: Icon, items }) => {
-                const activeRoute = items.find(({ to }) => pathname === to);
+                const activeRoute =
+                  items.find(({ to }) => pathname === to) ??
+                  (id === "gestiones" && pathname === "/sipsal" ? { label: "SIPSAL" } : undefined);
                 const isOpen = openGroup === id;
                 return (
                   <button
@@ -525,7 +545,9 @@ export function SeliarMobileNav() {
                       setOpenGroup(id);
                       if (event.detail === 0) {
                         window.requestAnimationFrame(() => {
-                          document.querySelector<HTMLAnchorElement>(`#${id}-menu a`)?.focus();
+                          document
+                            .querySelector<HTMLElement>(`#${id}-menu :is(a, button)`)
+                            ?.focus();
                         });
                       }
                     }}
