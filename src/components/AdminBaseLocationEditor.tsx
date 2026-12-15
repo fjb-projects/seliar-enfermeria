@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { baseLocationInput, mapsDirectionsUrl } from "@/lib/efa-base-location";
+import { baseLocationInput, mapsDirectionsUrl, parseCoordinatePair } from "@/lib/efa-base-location";
 import { getEfaBaseLocation, saveEfaBaseLocation } from "@/lib/efa-base-locations.functions";
 
 const fields = [
@@ -55,7 +55,8 @@ export function AdminBaseLocationEditor({
       const current = await read({ data: { baseId } });
       setLocation(current);
       setDraft(toDraft(current));
-    } catch {
+    } catch (cause) {
+      console.error("Location load failed", cause);
       setError("No se pudo cargar la ubicación. Vuelve a intentarlo.");
     } finally {
       setBusy(false);
@@ -84,7 +85,8 @@ export function AdminBaseLocationEditor({
       setLocation(current);
       setDraft(toDraft(current));
       setMessage(published ? "Ubicación publicada." : "Ubicación guardada sin publicar.");
-    } catch {
+    } catch (cause) {
+      console.error("Location save failed", cause);
       setError(
         "No se pudo guardar. Verifica tu sesión y vuelve a abrir la ubicación para actualizarla.",
       );
@@ -151,9 +153,13 @@ export function AdminBaseLocationEditor({
                       inputMode={name === "address" ? "text" : "decimal"}
                       maxLength={name === "address" ? 240 : 32}
                       disabled={busy}
-                      onChange={(event) =>
-                        setDraft((current) => ({ ...current, [name]: event.target.value }))
-                      }
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        const pair = name === "address" ? null : parseCoordinatePair(value);
+                        setDraft((current) =>
+                          pair ? { ...current, ...pair } : { ...current, [name]: value },
+                        );
+                      }}
                     />
                   </div>
                 ))}
