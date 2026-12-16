@@ -89,5 +89,10 @@ describe("SIPSAL guide page", () => {
     expect(html).not.toContain("Etapa 1");
     expect(html).toContain('href="/sipsal/instructivo-sipsal-santa-fe.pdf"');
     expect(html).toContain("download");
+    expect(html).not.toContain("licencia por salud");
+    expect(html).toContain("enfermedad o un accidente laboral");
+    expect(renderToStaticMarkup(<SipsalQuickAccess variant="home" />)).toContain(
+      "Enfermedad y accidente laboral",
+    );
   });
 });
