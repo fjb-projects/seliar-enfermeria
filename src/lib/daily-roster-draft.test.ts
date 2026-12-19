@@ -114,9 +114,9 @@ it("shows hours and shifts as they are read aloud", () => {
 
 it("offers active agents and the ones in use, telling equal names apart by DNI", () => {
   const staff = [
-    { id: "a", dni: "1", name: "Ana Paz", isActive: true },
-    { id: "b", dni: "2", name: "Ana Paz", isActive: true },
-    { id: "c", dni: "3", name: "Luis Sol", isActive: false },
+    { id: "a", dni: "1", name: "Ana Paz", isActive: true, balanceMinutes: 0 },
+    { id: "b", dni: "2", name: "Ana Paz", isActive: true, balanceMinutes: 0 },
+    { id: "c", dni: "3", name: "Luis Sol", isActive: false, balanceMinutes: 0 },
   ];
   expect(staffOptions(staff).map((item) => item.label)).toEqual(["Ana Paz · 1", "Ana Paz · 2"]);
   expect(staffOptions(staff, ["c"]).at(-1)).toEqual({ id: "c", label: "Luis Sol" });

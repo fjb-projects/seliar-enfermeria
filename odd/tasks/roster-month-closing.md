@@ -16,7 +16,7 @@ Branch `feat/roster-month-closing`, stacked on `feat/daily-roster`. Delivery: as
 
 ## Tasks
 - T1 S1-S3 — negative balance in the bank, the settlement and the screens; migration 0039. Route: inline. Status: done (RED 4 failing, then GREEN; full suite only fails in the known email template test).
-- T2 S4-S10 — closing service, adapter and server functions, with tests. Route: inline. Status: pending.
+- T2 S4-S10 — closing service, adapter and server functions, with tests. Route: inline. Status: done (tests written after the code for this task, so there is no RED; every rule of S5-S10 has one).
 - T3 S3, S6-S8, S10 — "Cierre de mes" tab with preview, registration and reversal. Route: inline. Status: pending.
 
 Route reason: each task depends on the previous one. Risk: item 1 (migration that drops constraints on existing tables, stored balances) and item 4 (locking); independent verification once at the end.
@@ -24,3 +24,4 @@ Route reason: each task depends on the previous one. Risk: item 1 (migration tha
 ## Log
 - L1 (2026-12-19) User, verbatim: "Seguí con la fase 2."
 - L2 Design: `compensatory_period.origin` (`manual` by default, `daily_roster` for the closing) marks which periods protect the roster, so months imported from JSON do not lock it. The closing reuses `recordCompensatoryPeriod` inside the same transaction that reads the rosters. A single advisory lock serializes roster changes and closings. Protection compares the ledger of the registered agents before and after each change, instead of locking whole dates: correcting one agent does not force reverting the rest.
+- L3 T2: the dates loaded as compensatory of a registered agent are protected too, because Coordination enters those hours by hand from them.

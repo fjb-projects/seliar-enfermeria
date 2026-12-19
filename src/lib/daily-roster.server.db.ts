@@ -5,6 +5,7 @@ import {
   accountRoleGrant,
   calendarHoliday,
   compensatoryOperation,
+  compensatoryPeriod,
   compensatoryRequest,
   compensatoryStaff,
   dailyRoster,
@@ -13,7 +14,11 @@ import {
   staffExtraActivity,
   tripDestination,
 } from "../db/schema";
-import { compensatoryDatabaseClock } from "./compensatory-bank.server.db";
+import { createCompensatoryBankService } from "./compensatory-bank.server";
+import {
+  compensatoryDatabaseClock,
+  createCompensatoryBankStore,
+} from "./compensatory-bank.server.db";
 import {
   createDailyRosterService,
   type ActivityRecord,
@@ -21,6 +26,7 @@ import {
   type DailyRosterTransaction,
   type DestinationRecord,
   type HolidayRecord,
+  type MonthPeriod,
   type RosterEntry,
   type RosterRecord,
 } from "./daily-roster.server";
@@ -119,6 +125,7 @@ export function createDailyRosterStore(
                 dni: compensatoryStaff.dni,
                 name: compensatoryStaff.name,
                 isActive: compensatoryStaff.isActive,
+                balanceMinutes: compensatoryStaff.balanceMinutes,
               })
               .from(compensatoryStaff)
               .orderBy(asc(compensatoryStaff.name));
@@ -285,6 +292,46 @@ export function createDailyRosterStore(
               staffId: string;
               date: string;
             }[];
+          },
+          async listMonthPeriods(year, month) {
+            return (await db
+              .select({
+                id: compensatoryPeriod.id,
+                staffId: compensatoryPeriod.staffId,
+                origin: compensatoryPeriod.origin,
+                generatedMinutes: compensatoryPeriod.generatedMinutes,
+                externalTakenMinutes: compensatoryPeriod.externalTakenMinutes,
+              })
+              .from(compensatoryPeriod)
+              .where(
+                and(
+                  eq(compensatoryPeriod.year, year),
+                  eq(compensatoryPeriod.month, month),
+                  eq(compensatoryPeriod.status, "active"),
+                ),
+              )) as MonthPeriod[];
+          },
+          async listClosedMonths() {
+            return (await db
+              .select({
+                staffId: compensatoryPeriod.staffId,
+                year: compensatoryPeriod.year,
+                month: compensatoryPeriod.month,
+              })
+              .from(compensatoryPeriod)
+              .where(
+                and(
+                  eq(compensatoryPeriod.origin, "daily_roster"),
+                  eq(compensatoryPeriod.status, "active"),
+                ),
+              )) as { staffId: string; year: number; month: number }[];
+          },
+          async recordPeriod(userId, period) {
+            // The bank opens its own transaction: here it becomes a savepoint of this one.
+            const bank = createCompensatoryBankService(
+              createCompensatoryBankStore(db as unknown as ReturnType<typeof getDatabase>),
+            );
+            return bank.recordCompensatoryPeriod(userId, period);
           },
         };
         return work(tx);

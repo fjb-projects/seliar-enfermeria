@@ -7,6 +7,7 @@ import {
   type DailyRosterTransaction,
   type DestinationRecord,
   type HolidayRecord,
+  type MonthPeriod,
   type RosterAuditRecord,
   type RosterEntry,
   type RosterRecord,
@@ -20,6 +21,12 @@ function createStore() {
     holidays: [] as HolidayRecord[],
     audits: [] as RosterAuditRecord[],
     operations: {} as Record<string, { payloadHash: string; resultId: string }>,
+    periods: [] as (MonthPeriod & {
+      year: number;
+      month: number;
+      reason: string;
+      operationId: string;
+    })[],
   };
   const context = {
     state,
@@ -47,8 +54,8 @@ function createStore() {
     },
     insertAudit: async (audit) => void context.state.audits.push(structuredClone(audit)),
     listStaff: async () => [
-      { id: "a", dni: "11111111", name: "Agente A", isActive: true },
-      { id: "b", dni: "22222222", name: "Agente B", isActive: true },
+      { id: "a", dni: "11111111", name: "Agente A", isActive: true, balanceMinutes: 0 },
+      { id: "b", dni: "22222222", name: "Agente B", isActive: true, balanceMinutes: 0 },
     ],
     listRosters: async (from, to) => between(context.state.rosters, from, to),
     firstRosterDate: async () => context.state.rosters.map((item) => item.date).sort()[0] ?? null,
@@ -68,6 +75,27 @@ function createStore() {
       context.state.holidays = context.state.holidays.filter((item) => item.id !== id);
     },
     listApprovedCompensatories: async (from, to) => between(context.approved, from, to),
+    listMonthPeriods: async (year, month) =>
+      context.state.periods.filter((item) => item.year === year && item.month === month),
+    listClosedMonths: async () =>
+      context.state.periods.filter((item) => item.origin === "daily_roster"),
+    recordPeriod: async (_userId, { annualNetMinutes: _annual, ...period }) => {
+      const { periods } = context.state;
+      const replayed = periods.find((item) => item.operationId === period.operationId);
+      if (replayed) return { id: replayed.id };
+      if (
+        periods.some(
+          (item) =>
+            item.staffId === period.staffId &&
+            item.year === period.year &&
+            item.month === period.month,
+        )
+      )
+        throw new Error("Ya existe un período para ese agente y fecha.");
+      const id = `period-${periods.length + 1}`;
+      periods.push({ ...period, id });
+      return { id };
+    },
   };
   const store: DailyRosterStore = {
     async transaction(work) {
@@ -490,5 +518,206 @@ describe("cases found by the independent verification", () => {
       agents: 2,
       minutes: 2040,
     });
+  });
+});
+
+describe("month closing", () => {
+  const closing = (year = 2027, value = 2) => service.getClosing("admin", { year, month: value });
+  const close = (staffId: string, expected: number, overrides = {}) =>
+    service.closeAgentMonth("admin", {
+      ...op(),
+      year: 2027,
+      month: 2,
+      staffId,
+      externalTakenMinutes: 0,
+      expectedGeneratedMinutes: expected,
+      ...overrides,
+    });
+  const trip = (overrides = {}) =>
+    service.saveActivity("admin", {
+      ...op(),
+      ...tripInput,
+      date: "2027-02-10",
+      destinationId: store.state.destinations[0]!.id,
+      description: null,
+      ...overrides,
+    });
+
+  /** Every date from 31/1 to 28/2: agent A on duty in `guards`, agent B the rest of the days. */
+  async function february(guards: string[] = []) {
+    store.now = new Date("2027-03-05T15:00:00Z");
+    await service.saveDestination("admin", {
+      ...op(),
+      id: null,
+      expectedVersion: null,
+      name: "Destino",
+      distanceKm: 90,
+    });
+    const dates = ["2027-01-31"];
+    for (let day = 1; day <= 28; day++) dates.push(`2027-02-${String(day).padStart(2, "0")}`);
+    for (const date of dates) {
+      const entries = guards.includes(date)
+        ? [guard("a")]
+        : [guard("b", { kind: "leave", unit: null, startMinute: null, endMinute: null })];
+      await plan(date, entries);
+      await confirm(date, entries);
+    }
+  }
+  const eightGuards = ["01", "04", "07", "10", "13", "16", "19", "22"].map(
+    (day) => `2027-02-${day}`,
+  );
+
+  it("blocks the closing until the month ended, is confirmed and has nothing pending", async () => {
+    store.now = new Date("2027-02-28T15:00:00Z");
+    expect((await closing()).blockers).toEqual([{ kind: "month_running" }]);
+    expect((await closing(2026, 12)).blockers).toEqual([{ kind: "before_start" }]);
+    store.now = new Date("2027-03-05T15:00:00Z");
+    expect((await closing()).blockers).toHaveLength(29);
+
+    await february();
+    expect((await closing()).blockers).toEqual([]);
+    await trip({ destinationId: null, description: "Destino nuevo" });
+    expect((await closing()).blockers).toEqual([
+      { kind: "pending_activity", staffId: "a", date: "2027-02-10" },
+    ]);
+    await expect(close("a", 0)).rejects.toThrow("todavía no se puede cerrar");
+    expect(store.state.periods).toEqual([]);
+  });
+
+  it("waits for the next month's dates that a trip of the last day can overlap", async () => {
+    await february();
+    await trip({ date: "2027-02-28", startMinute: 1380 });
+    expect((await closing()).blockers).toEqual([{ kind: "unconfirmed", date: "2027-03-01" }]);
+  });
+
+  it("records the hours computed from the rosters with their breakdown", async () => {
+    await february(eightGuards);
+    await trip({ date: "2027-02-25" });
+    const [agent] = (await closing()).agents;
+    // 8 guards of 24 h = 192 h: 32 h over 160 h, plus a trip of 6 h.
+    expect(agent).toMatchObject({
+      staffId: "a",
+      ledger: {
+        guardMinutes: 11520,
+        excessMinutes: 1920,
+        tripMinutes: 360,
+        generatedMinutes: 2280,
+      },
+      period: null,
+    });
+    await close("a", 2280, { externalTakenMinutes: 2880 });
+    const [period] = store.state.periods;
+    expect(period).toMatchObject({
+      staffId: "a",
+      year: 2027,
+      month: 2,
+      generatedMinutes: 2280,
+      externalTakenMinutes: 2880,
+      origin: "daily_roster",
+    });
+    expect(JSON.parse(period!.reason)).toMatchObject({
+      period: "2027-02",
+      excessHours: 32,
+      tripHours: 6,
+      trips: [["25/02", "Destino", 6]],
+      takenHours: 48,
+      netHours: -10,
+    });
+    expect((await closing()).agents[0]!.period).toMatchObject({ id: period!.id });
+  });
+
+  it("refuses hours that differ from the preview, repeats safely and never duplicates", async () => {
+    await february(eightGuards);
+    await expect(close("a", 60)).rejects.toThrow("Las horas del agente cambiaron");
+    await expect(close("a", 1920, { externalTakenMinutes: -1 })).rejects.toThrow("positivo");
+    const retry = { clientOperationId: "close-a" };
+    const first = await close("a", 1920, retry);
+    expect(await close("a", 1920, retry)).toEqual(first);
+    await expect(close("a", 1920)).rejects.toThrow("Ya existe");
+    expect(store.state.periods).toHaveLength(1);
+    await expect(
+      service.closeAgentMonth("nurse", {
+        ...op(),
+        year: 2027,
+        month: 2,
+        staffId: "b",
+        externalTakenMinutes: 0,
+        expectedGeneratedMinutes: 0,
+      }),
+    ).rejects.toThrow();
+    await expect(service.getClosing("nurse", { year: 2027, month: 2 })).rejects.toThrow();
+  });
+
+  it("lists the compensatory dates without a request in the app", async () => {
+    await february();
+    const entries = ["a", "b"].map((staffId) =>
+      guard(staffId, { kind: "compensatory", unit: null, startMinute: null, endMinute: null }),
+    );
+    store.approved = [{ staffId: "b", date: "2027-02-03" }];
+    await confirm("2027-02-03", entries, 2, "Compensatorios");
+    expect((await closing()).agents).toMatchObject([
+      { staffId: "a", compensatoryDates: ["2027-02-03"], ledger: { generatedMinutes: 0 } },
+    ]);
+  });
+
+  it("protects a closed agent's month and leaves the others editable", async () => {
+    await february(eightGuards);
+    const { id: tripId } = await trip({ date: "2027-02-25" });
+    await close("a", 2280);
+    const before = structuredClone(store.state);
+    const refused = async (change: Promise<unknown>) => {
+      await expect(change).rejects.toThrow("Agente A (02/2027)");
+      expect(store.state).toEqual(before);
+    };
+    await refused(confirm("2027-02-01", [guard("b")], 2, "Corrección"));
+    await refused(confirm("2027-01-31", [guard("a")], 2, "Corrección"));
+    await refused(
+      confirm(
+        "2027-02-03",
+        [guard("a", { kind: "compensatory", unit: null, startMinute: null, endMinute: null })],
+        2,
+        "Corrección",
+      ),
+    );
+    await refused(trip({ date: "2027-02-12" }));
+    await refused(
+      service.voidActivity("admin", { ...op(), id: tripId, expectedVersion: 1, reason: "Error" }),
+    );
+    await refused(
+      service.addHoliday("admin", {
+        ...op(),
+        date: "2027-02-01",
+        name: "Feriado",
+        kind: "holiday",
+      }),
+    );
+    const destination = { id: store.state.destinations[0]!.id, expectedVersion: 1 };
+    await refused(
+      service.saveDestination("admin", {
+        ...op(),
+        ...destination,
+        name: "Destino",
+        distanceKm: 170,
+      }),
+    );
+
+    await service.saveDestination("admin", {
+      ...op(),
+      ...destination,
+      name: "Destino corregido",
+      distanceKm: 90,
+    });
+    await confirm("2027-02-02", [guard("b")], 2, "Corrección");
+    await trip({ staffId: "b", date: "2027-02-12" });
+
+    store.state.periods = [];
+    await confirm("2027-02-01", [guard("b")], 2, "Corrección");
+  });
+
+  it("does not protect months that were imported or recorded by hand", async () => {
+    await february(eightGuards);
+    await close("a", 1920);
+    store.state.periods[0]!.origin = "manual";
+    await confirm("2027-02-01", [guard("b")], 2, "Corrección");
   });
 });

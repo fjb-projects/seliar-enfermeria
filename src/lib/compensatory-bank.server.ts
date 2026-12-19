@@ -93,6 +93,8 @@ export type CompensatoryPeriodRecord = {
   actorName: string;
   operationId: string;
   revision: number;
+  /** `daily_roster` when it comes from the month closing; manual otherwise. */
+  origin?: "manual" | "daily_roster";
   status: "active" | "reversed";
   reversedAt: Date | null;
   reversedByUserId: string | null;
@@ -438,6 +440,8 @@ export function createCompensatoryBankService(
         externalTakenMinutes: number | null;
         annualNetMinutes: number | null;
         reason: string;
+        /** Only the month closing sets it; the public schema does not accept it. */
+        origin?: "daily_roster";
       },
     ): Promise<{ id: string }> {
       assertYear(input.year);
@@ -491,6 +495,7 @@ export function createCompensatoryBankService(
             actorName: actor.name,
             operationId: input.operationId,
             revision,
+            origin: input.origin ?? "manual",
             status: "active",
             reversedAt: null,
             reversedByUserId: null,
