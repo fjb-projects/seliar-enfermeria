@@ -415,6 +415,31 @@ describe("cases found by the independent verification", () => {
     expect(store.state.activities[0]).toMatchObject({ startMinute: 1560, endMinute: 1800 });
   });
 
+  it("credits a trip to the month in which it leaves", async () => {
+    await service.saveDestination("admin", {
+      ...op(),
+      id: null,
+      expectedVersion: null,
+      name: "Destino",
+      distanceKm: 90,
+    });
+    await plan("2027-03-31", [guard("b")]);
+    await service.saveActivity("admin", {
+      ...op(),
+      ...tripInput,
+      date: "2027-03-31",
+      destinationId: store.state.destinations[0]!.id,
+      startMinute: 1680,
+      endMinute: 1980,
+    });
+    const tripMinutes = async (value: number) =>
+      (await service.getMonth("admin", { year: 2027, month: value })).agents.find(
+        (agent) => agent.staffId === "a",
+      )?.projected.tripMinutes;
+    expect(await tripMinutes(3)).toBeUndefined();
+    expect(await tripMinutes(4)).toBe(360);
+  });
+
   it("refuses to confirm while a planned guard is still running", async () => {
     store.now = new Date("2027-03-03T17:00:00Z");
     await plan("2027-03-03", [guard("a")]);

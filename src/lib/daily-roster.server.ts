@@ -344,7 +344,7 @@ export function createDailyRosterService(
         await authorize(tx, userId);
         const now = await tx.databaseNow();
         const rosters = await tx.listRosters(from, to);
-        const activities = (await tx.listActivities(first, last)).filter(
+        const activities = (await tx.listActivities(from, last)).filter(
           (activity) => activity.status === "active",
         );
         const destinations = await tx.listDestinations();
