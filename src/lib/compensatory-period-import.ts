@@ -2,6 +2,7 @@
  * Monthly period import: one period per agent and month, recorded through the existing
  * `recordCompensatoryPeriod` operation. The breakdown travels as JSON in the period reason.
  */
+import { monthlyPeriodYears } from "./compensatory-period-years";
 
 export const PERIOD_IMPORT_FORMAT = "seliar.compensatory-monthly-import/v1";
 export const PERIOD_DETAIL_KIND = "seliar.monthly-detail/v1";
@@ -131,10 +132,10 @@ export function planPeriodImport(
     adjustments?: Record<number, PeriodAdjustment>;
   },
 ): { fileIssues: string[]; rows: PlannedPeriodRow[] } {
-  const fileIssues =
-    file.year === options.currentYear
-      ? []
-      : [`Solo se pueden registrar períodos mensuales del año en curso (${options.currentYear}).`];
+  const years = monthlyPeriodYears(options.currentYear);
+  const fileIssues = years.includes(file.year)
+    ? []
+    : [`Solo se pueden registrar períodos mensuales de ${years.join(" o ")}.`];
   const byDni = new Map(staff.map((person) => [digits(person.dni), person]));
   const byId = new Map(staff.map((person) => [person.id, person]));
 

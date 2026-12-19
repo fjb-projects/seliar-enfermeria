@@ -21,6 +21,7 @@ function createStore(): CompensatoryBankStore & {
   operations: Map<string, { payloadHash: string; resultId: string }>;
   setActor(id: string, actor: typeof admin): void;
   setReserved(staffId: string, minutes: number): void;
+  setServiceDay(day: string): void;
   hash(): string;
 } {
   let staff: StaffRecord[] = [];
@@ -29,6 +30,7 @@ function createStore(): CompensatoryBankStore & {
   let periods: CompensatoryPeriodRecord[] = [];
   const operations = new Map<string, { payloadHash: string; resultId: string }>();
   const reservations = new Map<string, number>();
+  let serviceDay = "2026-10-27";
   const actors = new Map([
     ["admin", admin],
     ["nurse", nonAdmin],
@@ -108,7 +110,7 @@ function createStore(): CompensatoryBankStore & {
       return new Date(fixedNow);
     },
     async serviceDay() {
-      return "2026-10-27";
+      return serviceDay;
     },
     async reservedMinutes(staffId) {
       return reservations.get(staffId) ?? 0;
@@ -147,6 +149,11 @@ function createStore(): CompensatoryBankStore & {
     setReserved: {
       value: (staffId: string, minutes: number) => reservations.set(staffId, minutes),
     },
+    setServiceDay: {
+      value: (day: string) => {
+        serviceDay = day;
+      },
+    },
     hash: { value: () => JSON.stringify({ staff, ledger, audits, periods, operations: [...operations] }) },
   }) as CompensatoryBankStore & {
     staff: StaffRecord[];
@@ -156,6 +163,7 @@ function createStore(): CompensatoryBankStore & {
     operations: Map<string, { payloadHash: string; resultId: string }>;
     setActor(id: string, actor: typeof admin): void;
     setReserved(staffId: string, minutes: number): void;
+    setServiceDay(day: string): void;
     hash(): string;
   };
 }
@@ -388,6 +396,70 @@ describe("compensatory bank service", () => {
       }),
     ).rejects.toThrow(/period|período/i);
     expect(store.hash()).toBe(beforeDuplicate);
+  });
+
+  it("records and replaces the previous year's months once the new year has started", async () => {
+    const { service, store } = setup();
+    const { id: staffId } = await service.createStaff("admin", createInput("12345678"));
+    const december = {
+      staffId,
+      year: 2026,
+      month: 12,
+      generatedMinutes: 600,
+      externalTakenMinutes: 0,
+      annualNetMinutes: null,
+      reason: "December close",
+    };
+    store.setServiceDay("2027-01-04");
+    const partial = await service.recordCompensatoryPeriod("admin", {
+      ...december,
+      operationId: "december-partial",
+    });
+    expect(store.staff[0]?.balanceMinutes).toBe(600);
+    expect(store.ledger.at(-1)?.effectiveDate).toBe("2026-12-31");
+    await service.reverseCompensatoryPeriod("admin", {
+      operationId: "december-reversal",
+      staffId,
+      periodId: partial.id,
+      reason: "Full month ready",
+    });
+    await service.recordCompensatoryPeriod("admin", {
+      ...december,
+      operationId: "december-full",
+      generatedMinutes: 900,
+    });
+    expect(store.staff[0]?.balanceMinutes).toBe(900);
+    const history = await service.listCompensatoryPeriods("admin", { staffId, year: 2026 });
+    expect(history.periods).toMatchObject([
+      { month: 12, status: "reversed", revision: 1 },
+      { month: 12, status: "active", revision: 2, netMinutes: 900 },
+    ]);
+  });
+
+  it("refuses monthly periods outside the current and previous year, or covered by an annual net", async () => {
+    const { service, store } = setup();
+    const { id: staffId } = await service.createStaff("admin", createInput("12345678"));
+    const before = store.hash();
+    for (const [serviceDay, year] of [
+      ["2026-10-27", 2025],
+      ["2026-10-27", 2027],
+      ["2028-01-04", 2026],
+    ] as const) {
+      store.setServiceDay(serviceDay);
+      await expect(
+        service.recordCompensatoryPeriod("admin", {
+          operationId: `refused-${serviceDay}-${year}`,
+          staffId,
+          year,
+          month: 12,
+          generatedMinutes: 60,
+          externalTakenMinutes: 0,
+          annualNetMinutes: null,
+          reason: "Out of range",
+        }),
+      ).rejects.toThrow("Solo se admiten períodos mensuales");
+    }
+    expect(store.hash()).toBe(before);
   });
 
   it("canonicalizes DNI and rejects duplicates, including inactive staff, without writes", async () => {
