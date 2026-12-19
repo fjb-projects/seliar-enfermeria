@@ -1,0 +1,30 @@
+# Daily roster and compensatory ledger (phase 1, local)
+Objective: load the next day's guard plan, confirm what was actually worked and accumulate hours per agent in `/coordinacion/parte-diario`. Full plan and rules: `docs/compensatory-daily-roster-automation-plan.md`.
+Branch `feat/daily-roster` (stacked on `fix/compensatory-previous-year-periods`). Delivery: ask-on-risk; nothing is pushed without the user's request. Runner: vitest (`npx vitest run`), `npx tsc --noEmit`, `npx eslint <files>`.
+
+## Specs
+- S1 Scope: "podemos dejar únicamente la cuestión del parte diario para ir \"sumando día a día\" directamente en la app, y evitamos algo innecesario y cumplimos con la idea de computar diariamente, viajes y guardias para cada agente". No assistant, Telegram, image reading or automatic email.
+- S2 Planned then confirmed: "se sube la planificación del día siguiente, no \"cuando termina la guardia\"". A date is `planned` (shown as a projection) until an admin confirms it; only confirmed dates count as worked. A date cannot be confirmed before its last guard ends. The plan is kept after confirming. Correcting a confirmed date requires a reason.
+- S3 Any administrator loads and confirms. Every change is audited with its user, idempotent by operation id and guarded by `expectedVersion`.
+- S4 "Copiar de 4 días antes" takes the planned version of that date.
+- S5 Guard hours: from loaded entry to exit, split by calendar day and month; the same stretch never counts twice for an agent. Leave (LAO) and taken compensatory count 0 for the absent agent. A floating guard does not count when the agent has a guard in a unit on the same date.
+- S6 Excess over a fixed 160 h per month. Holiday: 1 h per guard hour inside the holiday date, non-working days included. Both accumulate: 168 h with 8 h on a holiday generate 16 h.
+- S7 Trips: "hasta 100 km, 6 horas, de 100 a 250 12h y más de 250, 18" (one-way road distance; 100 and 250 belong to the lower band). Fully inside the own guard: 0. Partly outside: only the real outside minutes, never more than the destination's value. Not enough data to tell: 0 and pending. Unknown destination: 0 and pending. Void: nothing.
+- S8 Events: only the stretch outside the own guard; without a schedule, 6 h.
+- S9 "El viaje que cae en feriado suma como viaje, no duplica." Trips and events never add holiday hours nor count towards the 160 h.
+- S10 Monthly view per agent: guard, excess, holiday, trips, events and generated, confirmed and projected; always computed from the rosters, never stored as a balance.
+- S11 Panel notices: date without plan or unconfirmed, agent over 160 h, holiday hours, pending trip or event, agent on duty with an approved compensatory, overlapping units.
+- S12 Trial: "podría ir probando desde el 16 o desde enero no hay problema en una copia local de la BD". Only the local copy, with a previous backup. No production access.
+
+## Tasks
+- T1 S5-S9 — pure engine `src/lib/compensatory-daily-ledger.ts` with one test per rule. Route: inline. Status: done (RED: module missing; GREEN 18 tests).
+- T2 S2-S4, S10, S11 — tables, migration 0038, service, database adapter and server functions, with tests. Route: inline. Status: pending.
+- T3 S1-S4, S10, S11 — `/coordinacion/parte-diario` page and navigation entry, with tests. Route: inline. Status: pending.
+- T4 S12 — verify the local target, back up, migrate and exercise a week in the local copy. Route: inline. Status: pending.
+
+Route reason: each task depends on the previous one, so there are no parallel units and no writer is delegated. Risk: item 1 (new migration); independent verification once at the end.
+
+## Log
+- L1 (2026-12-19) User, verbatim: "No, seguí con e la fase 1". Context: declined publishing phase 0 for now.
+- L2 (2026-12-19) The seven open decisions were closed with the user; see section 7 of the plan.
+- L3 Design choices: guard times are minutes from the midnight of the roster date (Argentina has no DST), so a 7 to 7 guard is 420-1860. Credited trip and event minutes are derived, not stored, so they cannot go stale. `compensatory_operation` is reused for idempotency.
