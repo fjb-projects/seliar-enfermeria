@@ -17,8 +17,8 @@ Branch `feat/daily-roster` (stacked on `fix/compensatory-previous-year-periods`)
 - S12 Trial: "podría ir probando desde el 16 o desde enero no hay problema en una copia local de la BD". Only the local copy, with a previous backup. No production access.
 
 ## Tasks
-- T1 S5-S9 — pure engine `src/lib/compensatory-daily-ledger.ts` with one test per rule. Route: inline. Status: done (RED: module missing; GREEN 18 tests).
-- T2 S2-S4, S10, S11 — tables, migration 0038, service, database adapter and server functions, with tests. Route: inline. Status: pending.
+- T1 S5-S9 — pure engine `src/lib/compensatory-daily-ledger.ts` with one test per rule. Route: inline. Status: done, commit 10c3e64 (RED: module missing; GREEN 18 tests).
+- T2 S2-S4, S10, S11 — tables, migration 0038, service, database adapter and server functions, with tests. Route: inline. Status: done (service tests written after the code: 16 passing; adapter and the 39 migrations exercised on a throwaway local PostgreSQL 18, including a concurrent save, idempotent retry, append-only audit and blocked agent deletion).
 - T3 S1-S4, S10, S11 — `/coordinacion/parte-diario` page and navigation entry, with tests. Route: inline. Status: pending.
 - T4 S12 — verify the local target, back up, migrate and exercise a week in the local copy. Route: inline. Status: pending.
 

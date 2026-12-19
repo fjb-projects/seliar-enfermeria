@@ -267,6 +267,13 @@
       "when": 1797198078710,
       "tag": "0037_efa_base_location",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797700142931,
+      "tag": "0038_daily_roster",
+      "breakpoints": true
     }
   ]
 }
