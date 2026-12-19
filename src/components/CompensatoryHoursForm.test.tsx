@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompensatoryHoursForm, type CompensatoryHoursApi } from "./CompensatoryHoursForm";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
 
@@ -22,7 +22,23 @@ const api: CompensatoryHoursApi = {
   recordPeriod: async () => ({ id: "period-1" }),
 };
 
+const monthlyOptions = (now: string) => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(now));
+  const html = renderToStaticMarkup(
+    <CompensatoryHoursForm staff={staff} onSaved={() => undefined} api={api} />,
+  );
+  return [...html.matchAll(/Mensual · (\d{4})/g)].map((match) => match[1]);
+};
+
 describe("CompensatoryHoursForm", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("offers the previous year's months, except those already covered by an annual balance", () => {
+    expect(monthlyOptions("2026-12-19T15:00:00Z")).toEqual(["2026"]);
+    expect(monthlyOptions("2027-01-04T15:00:00Z")).toEqual(["2027", "2026"]);
+  });
+
   it("starts with one compact mode choice and the Datos to Revisar flow", () => {
     const html = renderToStaticMarkup(
       <CompensatoryHoursForm staff={staff} onSaved={() => undefined} api={api} />,

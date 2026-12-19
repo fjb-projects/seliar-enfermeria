@@ -4,7 +4,7 @@ In Coordination → Compensatory hours, select an agent before recording hours. 
 
 ## Record hours
 
-1. Choose **Liquidación por período** for annual 2024/2025 net balances or a monthly liquidation for the current year. Use **Ajuste manual** only for a documented opening, credit or debit that is not already represented by a period.
+1. Choose **Liquidación por período** for annual 2024/2025 net balances or a monthly liquidation for the current or previous year (from 2026 onwards). Use **Ajuste manual** only for a documented opening, credit or debit that is not already represented by a period.
 2. Fill in the applicable fields and reason, then choose **Revisar**.
 3. Check the period or adjustment, net result, actual bank impact, accounting balance, reservations and available balance before **Confirmar registro**.
 

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { monthlyPeriodYears } from "./compensatory-period-years";
 
 export const staffDirectoryKeys = [
   "registrationNumber",
@@ -453,7 +454,7 @@ export function createCompensatoryBankService(
         !Number.isSafeInteger(input.externalTakenMinutes) || input.externalTakenMinutes! < 0 || input.externalTakenMinutes! > maxInteger ||
         input.annualNetMinutes !== null
       ) {
-        throw new Error("El período mensual requiere el año en curso, mes 1–12 y cantidades enteras no negativas.");
+        throw new Error("El período mensual requiere mes 1–12 y cantidades enteras no negativas.");
       }
       const normalized = { ...input, reason };
       return store.transaction(async (tx) => {
@@ -463,8 +464,11 @@ export function createCompensatoryBankService(
           if (!staff.isActive)
             throw new Error("Reactiva al agente antes de registrar períodos.");
           const monthly = input.month !== null;
-          if (monthly && input.year !== Number((await tx.serviceDay()).slice(0, 4)))
-            throw new Error("Solo se admiten períodos mensuales del año en curso.");
+          if (monthly) {
+            const years = monthlyPeriodYears(Number((await tx.serviceDay()).slice(0, 4)));
+            if (!years.includes(input.year))
+              throw new Error(`Solo se admiten períodos mensuales de ${years.join(" o ")}.`);
+          }
           const effectiveDate = periodDate(input.year, input.month);
           const previousPeriods = await tx.listCompensatoryPeriods(staff.id, input.year);
           if (previousPeriods.some((period) => period.month === input.month && period.status === "active"))
