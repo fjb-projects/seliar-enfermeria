@@ -68,6 +68,7 @@ export function DailyRosterWorkspace({
   const operations = useRef(new Map<string, WorkflowOperation>());
   const requestedDate = useRef("");
   const requestedMonth = useRef({ year: initialMonth.year, month: initialMonth.month });
+  const shownMonth = useRef(requestedMonth.current);
 
   const names = useMemo(
     () => new Map(month.staff.map((item) => [item.id, item.name])),
@@ -92,14 +93,15 @@ export function DailyRosterWorkspace({
   const loadMonth = useCallback(
     async (year: number, value: number) => {
       const target = { year, month: value };
-      const previous = requestedMonth.current;
       requestedMonth.current = target;
       try {
         const result = await api.getMonth({ data: target });
-        if (requestedMonth.current === target) setMonth(result);
+        if (requestedMonth.current !== target) return;
+        shownMonth.current = target;
+        setMonth(result);
       } catch (cause) {
         if (requestedMonth.current !== target) return;
-        requestedMonth.current = previous;
+        requestedMonth.current = shownMonth.current;
         throw cause;
       }
     },

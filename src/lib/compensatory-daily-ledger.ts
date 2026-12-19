@@ -39,6 +39,7 @@ export type MonthlyLedgerInput = {
   entries: LedgerEntry[];
   /** Guards that do not count, but that a trip or event may overlap (still unconfirmed). */
   uncountedEntries?: LedgerEntry[];
+  /** Must include the last date of the previous month. */
   activities: LedgerActivity[];
   holidays: string[];
 };
@@ -115,11 +116,15 @@ function creditedMinutes(activity: LedgerActivity, fixed: number, duty: Interval
 }
 
 export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
-  const prefix = `${input.year}-${String(input.month).padStart(2, "0")}-`;
   const month: Interval = [
     Date.UTC(input.year, input.month - 1, 1) / 60_000,
     Date.UTC(input.year, input.month, 1) / 60_000,
   ];
+  // A trip belongs to the month in which it leaves, also in the small hours after the last date.
+  const leavesInMonth = ({ date, startMinute }: LedgerActivity) => {
+    const departure = midnight(date) + (startMinute ?? 0);
+    return departure >= month[0] && departure < month[1];
+  };
   const holidays = [...new Set(input.holidays)];
   const staffIds = [
     ...new Set([...input.entries, ...input.activities].map((item) => item.staffId)),
@@ -130,7 +135,7 @@ export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
     const inMonth = clip(dutyIntervals(own(input.entries)), month);
     const duty = dutyIntervals(own([...input.entries, ...(input.uncountedEntries ?? [])]));
     const activities = input.activities.filter(
-      (activity) => activity.staffId === staffId && activity.date.startsWith(prefix),
+      (activity) => activity.staffId === staffId && leavesInMonth(activity),
     );
     if (!inMonth.length && !activities.length) return [];
 
