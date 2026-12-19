@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/daily-roster.functions", () => ({
   addCalendarHoliday: vi.fn(),
+  closeRosterAgentMonth: vi.fn(),
   confirmRosterDay: vi.fn(),
+  getRosterClosing: vi.fn(),
   getRosterDay: vi.fn(),
   getRosterMonth: vi.fn(),
   removeCalendarHoliday: vi.fn(),
@@ -12,10 +14,18 @@ vi.mock("@/lib/daily-roster.functions", () => ({
   saveTripDestination: vi.fn(),
   voidRosterActivity: vi.fn(),
 }));
+vi.mock("@/lib/compensatory-period.functions", () => ({ reverseCompensatoryPeriod: vi.fn() }));
 
+import { ClosingTable } from "./DailyRosterClosing";
 import { DailyRosterMonth } from "./DailyRosterMonth";
 import { DailyRosterWorkspace } from "./DailyRosterWorkspace";
-import type { RosterDayView, RosterEntry, RosterMonthView } from "@/lib/daily-roster.server";
+import { closingRows } from "@/lib/daily-roster-closing-rows";
+import type {
+  RosterClosingView,
+  RosterDayView,
+  RosterEntry,
+  RosterMonthView,
+} from "@/lib/daily-roster.server";
 
 const ledger = {
   staffId: "a",
@@ -102,5 +112,45 @@ describe("daily roster page", () => {
     expect(html).toContain("Cuenta 1 día confirmado de 2 cargados.");
     expect(html).toContain("16 h");
     expect(html).toContain("40 h");
+  });
+
+  it("offers registering only the open agents, and only when nothing blocks the month", () => {
+    const agent = { compensatoryDates: ["2027-02-03"], ledger, period: null };
+    const period = { id: "p", staffId: "b", generatedMinutes: 960, externalTakenMinutes: 0 };
+    const closing = {
+      year: 2027,
+      month: 2,
+      blockers: [],
+      agents: [
+        { ...agent, staffId: "a" },
+        { ...agent, staffId: "b", period: { ...period, origin: "daily_roster" as const } },
+      ],
+      staff: month.staff,
+    };
+    const render = (view: RosterClosingView, taken: Record<string, string> = {}) =>
+      renderToStaticMarkup(
+        <ClosingTable
+          view={view}
+          rows={closingRows(view, taken)}
+          taken={taken}
+          failures={{}}
+          busy={false}
+          onTaken={() => {}}
+          onOpenDate={() => {}}
+          onRegister={() => {}}
+          onRevert={() => {}}
+        />,
+      );
+    const html = render(closing, { a: "20" });
+    expect(html).toContain("Registrar 1 agente");
+    expect(html).toContain("−4 h");
+    expect(html).toContain("sin solicitud en la app: 03/02");
+    expect(html).toContain("Revertir el cierre de Agente B");
+    expect(html).not.toContain("Revertir el cierre de Agente A");
+
+    const blocked = render({ ...closing, blockers: [{ kind: "unconfirmed", date: "2027-02-09" }] });
+    expect(blocked).toContain("Abrir el 09/02");
+    expect(blocked).not.toContain("Horas tomadas fuera de la app por");
+    expect(blocked).toMatch(/<button[^>]*disabled=""[^>]*>Registrar 1 agente/);
   });
 });

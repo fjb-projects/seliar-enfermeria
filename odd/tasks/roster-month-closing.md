@@ -17,7 +17,7 @@ Branch `feat/roster-month-closing`, stacked on `feat/daily-roster`. Delivery: as
 ## Tasks
 - T1 S1-S3 — negative balance in the bank, the settlement and the screens; migration 0039. Route: inline. Status: done (RED 4 failing, then GREEN; full suite only fails in the known email template test).
 - T2 S4-S10 — closing service, adapter and server functions, with tests. Route: inline. Status: done (tests written after the code for this task, so there is no RED; every rule of S5-S10 has one).
-- T3 S3, S6-S8, S10 — "Cierre de mes" tab with preview, registration and reversal. Route: inline. Status: pending.
+- T3 S3, S6-S8, S10 — "Cierre de mes" tab with preview, registration and reversal. Route: inline. Status: done (row helpers and table tested; browser walkthrough on desktop and phone widths).
 
 Route reason: each task depends on the previous one. Risk: item 1 (migration that drops constraints on existing tables, stored balances) and item 4 (locking); independent verification once at the end.
 
@@ -25,3 +25,5 @@ Route reason: each task depends on the previous one. Risk: item 1 (migration tha
 - L1 (2026-12-19) User, verbatim: "Seguí con la fase 2."
 - L2 Design: `compensatory_period.origin` (`manual` by default, `daily_roster` for the closing) marks which periods protect the roster, so months imported from JSON do not lock it. The closing reuses `recordCompensatoryPeriod` inside the same transaction that reads the rosters. A single advisory lock serializes roster changes and closings. Protection compares the ledger of the registered agents before and after each change, instead of locking whole dates: correcting one agent does not force reverting the rest.
 - L3 T2: the dates loaded as compensatory of a registered agent are protected too, because Coordination enters those hours by hand from them.
+- L4 Walkthrough with a synthetic database (PostgreSQL 18, server clock moved to 2027-03-05): preview, invalid hours, registering 4 agents, negative balances, refused holiday removal on a closed month, reversal and second registration (revision 2), negative balance notice. No console errors. The history of the agent did not list the 2027 period there only because the browser clock was still in 2026.
+- L5 Full suite before the last text changes: 1460 passed, 1 failed (`compensatory-email-template.test.ts`, already failing on the base). Type check and lint clean.

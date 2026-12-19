@@ -5,6 +5,7 @@ import {
   buildPeriodPayload,
   describePeriodDetail,
   formatDetailHours,
+  parseHoursText,
   parsePeriodImportFile,
   planPeriodImport,
   registerPeriodRows,
@@ -35,13 +36,6 @@ type RecordPeriod = (input: { data: ReturnType<typeof buildPeriodPayload> }) => 
 const hours = (minutes: number) => formatDetailHours(minutes / 60);
 
 type AdjustmentDraft = { net: string; reason: string };
-
-/** "40", "40,5" or "40.5" hours as whole minutes; null when it is not a number of hours. */
-function parseHoursText(value: string): number | null {
-  const text = value.trim().replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(text)) return null;
-  return Math.round(Number(text) * 60);
-}
 
 const hoursText = (minutes: number) =>
   String(Math.round((minutes / 60) * 100) / 100).replace(".", ",");
