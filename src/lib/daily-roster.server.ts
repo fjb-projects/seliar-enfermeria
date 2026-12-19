@@ -422,6 +422,29 @@ export function createDailyRosterService(
     };
   }
 
+  /** What a closing registers of each agent: totals, the trips it lists and compensatory dates. */
+  function monthStates(data: Awaited<ReturnType<typeof loadMonth>>) {
+    const states = new Map<string, unknown[]>();
+    const add = (staffId: string, part: unknown) =>
+      states.set(staffId, [...(states.get(staffId) ?? []), part]);
+    const activities = new Map(data.activities.map((activity) => [activity.id, activity]));
+    for (const { staffId, credited, ...totals } of data.confirmed()) {
+      const trips = credited
+        .filter((item) => item.minutes > 0)
+        .map(({ activityId, minutes }) => {
+          const { date, kind, destinationId, description } = activities.get(activityId)!;
+          return JSON.stringify([date, kind, destinationId ?? description, minutes]);
+        })
+        .sort();
+      if (totals.guardMinutes || trips.length || totals.pending.length)
+        add(staffId, { ...totals, trips });
+    }
+    // Their hours were entered by hand when closing, so the dates count as part of the month.
+    const dates = new Set(data.compensatories.map((item) => `${item.staffId} ${item.date}`));
+    for (const item of [...dates].sort()) add(item.split(" ")[0]!, item);
+    return new Map([...states].map(([staffId, parts]) => [staffId, JSON.stringify(parts)]));
+  }
+
   /**
    * Runs a change and refuses it when it alters the month of an agent who is already registered.
    * `dates` are the ones the change can reach; null means any.
@@ -439,18 +462,11 @@ export function createDailyRosterService(
     if (!closed.length) return change();
     const months = new Map(closed.map((item) => [monthKey(item.year, item.month), item]));
     const snapshot = async () => {
-      const ledgers = new Map<string, string>();
-      for (const [key, { year, month }] of months) {
-        const data = await loadMonth(tx, year, month);
-        for (const item of data.confirmed())
-          ledgers.set(`${key}:${item.staffId}`, JSON.stringify(item));
-        // Their hours were entered by hand when closing, so the dates count as part of the month.
-        for (const { staffId, date } of data.compensatories) {
-          const agent = `${key}:${staffId}`;
-          ledgers.set(agent, `${ledgers.get(agent) ?? ""} ${date}`);
-        }
-      }
-      return ledgers;
+      const states = new Map<string, string>();
+      for (const [key, { year, month }] of months)
+        for (const [staffId, state] of monthStates(await loadMonth(tx, year, month)))
+          states.set(`${key}:${staffId}`, state);
+      return states;
     };
     const before = await snapshot();
     await change();
@@ -481,7 +497,11 @@ export function createDailyRosterService(
     // overlap a guard of the next one.
     let end = last;
     for (const activity of data.ledgerActivities) {
-      if (activity.date < first) continue;
+      const departure = addOperationalDays(
+        activity.date,
+        Math.floor((activity.startMinute ?? 0) / DAY),
+      );
+      if (departure < first || departure > last) continue;
       const days = Math.ceil(activityEndMinute(activity) / DAY) - 1;
       const until = addOperationalDays(activity.date, Math.max(0, days));
       if (until > end) end = until;
@@ -665,7 +685,7 @@ export function createDailyRosterService(
         const generatedMinutes = ledger?.generatedMinutes ?? 0;
         if (generatedMinutes !== input.expectedGeneratedMinutes)
           throw new Error("Las horas del agente cambiaron: actualizá el cierre y revisalo.");
-        return tx.recordPeriod(userId, {
+        const period = await tx.recordPeriod(userId, {
           operationId: input.clientOperationId,
           staffId,
           year,
@@ -683,6 +703,12 @@ export function createDailyRosterService(
           }),
           origin: "daily_roster",
         });
+        // A repeated key answers with the first period, even if somebody reverted it meanwhile.
+        if (!(await tx.listMonthPeriods(year, month)).some((item) => item.id === period.id))
+          throw new Error(
+            "Ese cierre ya fue revertido. Actualizá el cierre y registralo otra vez.",
+          );
+        return period;
       });
     },
 

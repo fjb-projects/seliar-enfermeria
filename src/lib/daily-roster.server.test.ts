@@ -32,6 +32,8 @@ function createStore() {
     state,
     now: new Date("2027-03-03T15:00:00Z"),
     approved: [] as ApprovedCompensatory[],
+    /** Answers of the bank by key, also for periods that were reverted later. */
+    recorded: new Map<string, string>(),
   };
   const put = <T extends { id: string }>(list: T[], item: T) => {
     list[list.findIndex((current) => current.id === item.id)] = structuredClone(item);
@@ -81,8 +83,8 @@ function createStore() {
       context.state.periods.filter((item) => item.origin === "daily_roster"),
     recordPeriod: async (_userId, { annualNetMinutes: _annual, ...period }) => {
       const { periods } = context.state;
-      const replayed = periods.find((item) => item.operationId === period.operationId);
-      if (replayed) return { id: replayed.id };
+      const replayed = context.recorded.get(period.operationId);
+      if (replayed) return { id: replayed };
       if (
         periods.some(
           (item) =>
@@ -94,6 +96,7 @@ function createStore() {
         throw new Error("Ya existe un período para ese agente y fecha.");
       const id = `period-${periods.length + 1}`;
       periods.push({ ...period, id });
+      context.recorded.set(period.operationId, id);
       return { id };
     },
   };
@@ -712,6 +715,33 @@ describe("month closing", () => {
 
     store.state.periods = [];
     await confirm("2027-02-01", [guard("b")], 2, "Corrección");
+  });
+
+  it("refuses a retry whose period was reverted in the meantime", async () => {
+    await february(eightGuards);
+    const retry = { clientOperationId: "close-a" };
+    await close("a", 1920, retry);
+    store.state.periods = [];
+    await expect(close("a", 1920, retry)).rejects.toThrow("ya fue revertido");
+    await close("a", 1920);
+    expect(store.state.periods).toHaveLength(1);
+  });
+
+  it("protects the stored trip list but not what adds nothing to the month", async () => {
+    await february(eightGuards);
+    const { id } = await trip({ date: "2027-02-25" });
+    await close("a", 2280);
+    await expect(trip({ id, expectedVersion: 1, date: "2027-02-26" })).rejects.toThrow(
+      "meses ya cerrados",
+    );
+    // Inside the own guard: it is worth 0 h and the stored breakdown does not list it.
+    await trip({ date: "2027-02-10", startMinute: 600, endMinute: 900 });
+  });
+
+  it("does not wait for the next month's dates when a trip leaves after midnight", async () => {
+    await february();
+    await trip({ date: "2027-02-28", startMinute: 1560 });
+    expect((await closing()).blockers).toEqual([]);
   });
 
   it("does not protect months that were imported or recorded by hand", async () => {
