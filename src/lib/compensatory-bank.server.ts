@@ -503,10 +503,9 @@ export function createCompensatoryBankService(
             ? input.generatedMinutes! - input.externalTakenMinutes!
             : input.annualNetMinutes!;
           const after = staff.balanceMinutes + balanceDelta;
-          if (after < 0) throw new Error("El período supera el saldo disponible.");
-          if (balanceDelta < 0 && after < (await tx.reservedMinutes(staff.id)))
-            throw new Error("El período supera el saldo disponible después de las reservas.");
-          if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
+          // A net negative month is debited in full, even if the balance ends below zero: the
+          // hours were already taken and later months compensate them.
+          if (Math.abs(after) > maxInteger) throw new Error("El saldo supera el máximo registrable.");
           await tx.insertCompensatoryPeriod(period);
           if (balanceDelta !== 0) {
             await appendLedger(tx, {
@@ -555,10 +554,13 @@ export function createCompensatoryBankService(
             throw new Error("El efecto contable del período no coincide con su historial; requiere revisión.");
           const delta = originalEffect ? -originalEffect.minutes : 0;
           const after = staff.balanceMinutes + delta;
-          if (after < 0) throw new Error("La reversión del período supera el saldo disponible.");
-          if (delta < 0 && after < (await tx.reservedMinutes(staff.id)))
-            throw new Error("La reversión del período supera el saldo disponible después de las reservas.");
-          if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
+          // A wrong month has to be correctable even when its hours were already used.
+          if (!monthly && delta < 0) {
+            if (after < 0) throw new Error("La reversión del período supera el saldo disponible.");
+            if (after < (await tx.reservedMinutes(staff.id)))
+              throw new Error("La reversión del período supera el saldo disponible después de las reservas.");
+          }
+          if (Math.abs(after) > maxInteger) throw new Error("El saldo supera el máximo registrable.");
           const occurredAt = await tx.databaseNow();
           if (originalEffect) {
             await appendLedger(tx, {
@@ -781,7 +783,7 @@ export function createCompensatoryBankService(
             if (input.kind === "opening" && input.minutes === 0) return { id: newId() };
             const delta = input.kind === "debit" ? -input.minutes : input.minutes;
             const after = staff.balanceMinutes + delta;
-            if (after < 0) throw new Error("El débito supera el saldo disponible.");
+            if (delta < 0 && after < 0) throw new Error("El débito supera el saldo disponible.");
             if (input.kind === "debit" && after < (await tx.reservedMinutes(staff.id)))
               throw new Error("El débito supera el saldo disponible después de las reservas.");
             if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
@@ -849,7 +851,8 @@ export function createCompensatoryBankService(
             }
             const delta = -original.minutes;
             const after = staff.balanceMinutes + delta;
-            if (after < 0) throw new Error("La reversión supera el saldo disponible.");
+            if (delta < 0 && after < 0)
+              throw new Error("La reversión supera el saldo disponible.");
             if (delta < 0 && after < (await tx.reservedMinutes(staff.id)))
               throw new Error("La reversión supera el saldo disponible después de las reservas.");
             if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");

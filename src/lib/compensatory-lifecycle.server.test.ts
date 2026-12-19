@@ -413,6 +413,31 @@ describe("compensatory lifecycle service", () => {
     expect(overdue.staff().balanceMinutes).toBe(180);
   });
 
+  it("settles an approved request without balance and shows the real negative availability", async () => {
+    const memory = createMemory();
+    await memory.service.classify("admin", {
+      ...classify(),
+      requestedDate: "2026-10-28",
+      minutes: 60,
+    });
+    await memory.service.decide("admin", {
+      requestId: "request-1",
+      expectedVersion: 2,
+      decision: "approve",
+      reason: "Aprobado",
+      clientOperationId: "approve-negative",
+    });
+    memory.staff().balanceMinutes = 20;
+    expect((await memory.service.getWorkspace("admin")).staff[0]).toMatchObject({
+      balanceMinutes: 20,
+      availableMinutes: -40,
+    });
+    memory.setDay("2026-10-30");
+    await expect(memory.service.processDue()).resolves.toEqual({ consumed: 1 });
+    expect(memory.staff().balanceMinutes).toBe(-40);
+    expect(memory.ledger()[0]).toMatchObject({ balanceBeforeMinutes: 20, balanceAfterMinutes: -40 });
+  });
+
   it("queues immutable requester and admin decision notices once without changing same-day consumption", async () => {
     const memory = createMemory();
     await memory.service.classify("admin", classify("classify-queue", 120, "2026-10-27"));

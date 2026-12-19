@@ -492,7 +492,6 @@ export const compensatoryStaff = pgTable(
     ),
     check("compensatory_staff_monthly_limit_positive", sql`${table.monthlyLimitMinutes} > 0`),
     check("compensatory_staff_version_positive", sql`${table.version} > 0`),
-    check("compensatory_staff_balance_nonnegative", sql`${table.balanceMinutes} >= 0`),
   ],
 );
 
@@ -919,10 +918,6 @@ export const compensatoryLedger = pgTable(
       sql`char_length(btrim(${table.reason})) between 1 and 1000`,
     ),
     check(
-      "compensatory_ledger_balance_nonnegative",
-      sql`${table.balanceBeforeMinutes} >= 0 and ${table.balanceAfterMinutes} >= 0`,
-    ),
-    check(
       "compensatory_ledger_balance_delta",
       sql`${table.balanceAfterMinutes} = ${table.balanceBeforeMinutes} + ${table.minutes}`,
     ),
@@ -1063,6 +1058,8 @@ export const compensatoryPeriod = pgTable(
     actorName: text("actor_name").notNull(),
     operationId: uuid("operation_id").notNull(),
     revision: integer("revision").notNull().default(1),
+    /** `daily_roster` periods come from the month closing and protect the rosters behind them. */
+    origin: text("origin").notNull().default("manual"),
     status: text("status").notNull().default("active"),
     reversedAt: timestamp("reversed_at"),
     reversedByUserId: text("reversed_by_user_id").references(() => user.id, {
@@ -1099,6 +1096,10 @@ export const compensatoryPeriod = pgTable(
     ),
     check("compensatory_period_date_valid", sql`${table.effectiveDate} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
     check("compensatory_period_revision_positive", sql`${table.revision} > 0`),
+    check(
+      "compensatory_period_origin_allowed",
+      sql`${table.origin} = 'manual' or (${table.origin} = 'daily_roster' and ${table.month} is not null)`,
+    ),
     check("compensatory_period_status_allowed", sql`${table.status} in ('active', 'reversed')`),
     check(
       "compensatory_period_status_shape",
