@@ -27,6 +27,55 @@ const concepts = [
   ["generatedMinutes", "Generado"],
 ] as const satisfies readonly (readonly [keyof AgentLedger, string])[];
 
+/** Month heading with its previous and next buttons. */
+export function RosterMonthNav({
+  year,
+  month,
+  headingId,
+  busy,
+  onOpenMonth,
+}: {
+  year: number;
+  month: number;
+  headingId: string;
+  busy: boolean;
+  onOpenMonth: (year: number, month: number) => void;
+}) {
+  const move = (offset: number) => {
+    const target = new Date(Date.UTC(year, month - 1 + offset, 1));
+    onOpenMonth(target.getUTCFullYear(), target.getUTCMonth() + 1);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-11"
+        aria-label="Mes anterior"
+        disabled={busy || (year === 2026 && month === 1)}
+        onClick={() => move(-1)}
+      >
+        <ChevronLeft aria-hidden="true" className="size-4" />
+      </Button>
+      <h3 id={headingId} className="min-w-40 text-center text-base font-semibold">
+        {monthNames[month - 1]} {year}
+      </h3>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-11"
+        aria-label="Mes siguiente"
+        disabled={busy}
+        onClick={() => move(1)}
+      >
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </Button>
+    </div>
+  );
+}
+
 export function DailyRosterMonth({
   view,
   name,
@@ -38,43 +87,19 @@ export function DailyRosterMonth({
   busy: boolean;
   onOpenMonth: (year: number, month: number) => void;
 }) {
-  const move = (offset: number) => {
-    const target = new Date(Date.UTC(view.year, view.month - 1 + offset, 1));
-    onOpenMonth(target.getUTCFullYear(), target.getUTCMonth() + 1);
-  };
   const confirmedDays = view.days.filter((day) => day.status === "confirmed").length;
   const agents = [...view.agents].sort((a, b) =>
     name(a.staffId).localeCompare(name(b.staffId), "es"),
   );
   return (
     <section aria-labelledby="roster-month-heading" className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="size-11"
-          aria-label="Mes anterior"
-          disabled={busy || (view.year === 2026 && view.month === 1)}
-          onClick={() => move(-1)}
-        >
-          <ChevronLeft aria-hidden="true" className="size-4" />
-        </Button>
-        <h3 id="roster-month-heading" className="min-w-40 text-center text-base font-semibold">
-          {monthNames[view.month - 1]} {view.year}
-        </h3>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="size-11"
-          aria-label="Mes siguiente"
-          disabled={busy}
-          onClick={() => move(1)}
-        >
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </Button>
-      </div>
+      <RosterMonthNav
+        year={view.year}
+        month={view.month}
+        headingId="roster-month-heading"
+        busy={busy}
+        onOpenMonth={onOpenMonth}
+      />
       <p className="max-w-[70ch] text-sm text-muted-foreground">
         Cuenta {confirmedDays} {confirmedDays === 1 ? "día confirmado" : "días confirmados"} de{" "}
         {view.days.length} {view.days.length === 1 ? "cargado" : "cargados"}. Es provisorio: no

@@ -267,6 +267,13 @@ export function parsePeriodDetail(reason: string): PeriodDetail | null {
   return data as PeriodDetail;
 }
 
+/** "40", "40,5" or "40.5" hours as whole minutes; null when it is not a number of hours. */
+export function parseHoursText(value: string): number | null {
+  const text = value.trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  return Math.round(Number(text) * 60);
+}
+
 export function formatDetailHours(hours: number): string {
   const total = Math.round(hours * 60);
   const whole = Math.trunc(total / 60);

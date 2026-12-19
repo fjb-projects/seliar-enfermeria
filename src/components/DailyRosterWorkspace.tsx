@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DailyRosterActivities } from "@/components/DailyRosterActivities";
+import { DailyRosterClosing } from "@/components/DailyRosterClosing";
 import { DailyRosterDay } from "@/components/DailyRosterDay";
 import { DailyRosterMonth } from "@/components/DailyRosterMonth";
 import { DailyRosterSettings } from "@/components/DailyRosterSettings";
@@ -8,10 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getWorkflowOperation, type WorkflowOperation } from "@/lib/compensatory-hours-workflow";
+import { reverseCompensatoryPeriod } from "@/lib/compensatory-period.functions";
 import { describeNotice, formatDay } from "@/lib/daily-roster-draft";
 import {
   addCalendarHoliday,
+  closeRosterAgentMonth,
   confirmRosterDay,
+  getRosterClosing,
   getRosterDay,
   getRosterMonth,
   removeCalendarHoliday,
@@ -33,6 +37,9 @@ const defaultApi = {
   saveDestination: saveTripDestination,
   addHoliday: addCalendarHoliday,
   removeHoliday: removeCalendarHoliday,
+  getClosing: getRosterClosing,
+  closeMonth: closeRosterAgentMonth,
+  reversePeriod: reverseCompensatoryPeriod,
 };
 export type DailyRosterApi = typeof defaultApi;
 
@@ -246,6 +253,9 @@ export function DailyRosterWorkspace({
           <TabsTrigger value="month" className="min-h-11">
             Acumulado del mes
           </TabsTrigger>
+          <TabsTrigger value="closing" className="min-h-11">
+            Cierre de mes
+          </TabsTrigger>
           <TabsTrigger value="settings" className="min-h-11">
             Feriados y destinos
           </TabsTrigger>
@@ -367,6 +377,17 @@ export function DailyRosterWorkspace({
             name={name}
             busy={busy}
             onOpenMonth={(year, value) => void openMonth(year, value)}
+          />
+        </TabsContent>
+
+        {/* Kept mounted so that opening a date does not drop the typed hours. */}
+        <TabsContent value="closing" forceMount className="pt-3 data-[state=inactive]:hidden">
+          <DailyRosterClosing
+            today={month.today}
+            active={tab === "closing"}
+            api={api}
+            onOpenDate={(target) => void openDate(target)}
+            onBusyChange={setBusy}
           />
         </TabsContent>
 
