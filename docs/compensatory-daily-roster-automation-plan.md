@@ -73,7 +73,7 @@ Son los criterios confirmados por Coordinación para 2026, con los cambios decid
 - **Feriado y excedente se acumulan.** Ejemplo validado: 168 h de guardia con 8 h en feriado generan 16 h (8 + 8). Las horas de feriado integran las 160 h una sola vez, como horas de guardia.
 - Los viajes y los eventos son conceptos separados y no suman a las 160 h.
 - Un viaje hecho por completo dentro de la guardia propia no suma. Si una parte cae fuera, se computan solo las horas reales de esa parte, sin superar las del destino. Si falta el horario de regreso, queda **pendiente de revisión**.
-- Los tramos por distancia rigen desde el 1/1/2027. Los viajes de 2026 conservan el criterio anterior: hasta 70 km 6 h, Buenos Aires y Córdoba 18 h, Rosario, Concordia y el resto 12 h.
+- Los tramos por distancia rigen desde el 1/1/2027. Los viajes de 2026 conservan el criterio anterior: hasta 70 km 6 h, Buenos Aires y Córdoba 18 h, Rosario, Concordia y el resto 12 h. El parte diario usa siempre los tramos nuevos: en la prueba local de diciembre de 2026 los viajes pueden diferir de los reales.
 - La app guarda una lista de destinos con su distancia, de la que salen las horas. Un destino nuevo suma 0 h y queda **pendiente de revisión** hasta que un administrador lo agrega a la lista.
 - Un viaje o evento en feriado suma solo como viaje o evento. No genera además horas de feriado. Las guardias en feriado siguen sumando.
 - Un viaje suspendido no suma.

@@ -37,6 +37,8 @@ export type MonthlyLedgerInput = {
   month: number;
   /** Must include the last date of the previous month and the first dates of the next one. */
   entries: LedgerEntry[];
+  /** Guards that do not count, but that a trip or event may overlap (still unconfirmed). */
+  uncountedEntries?: LedgerEntry[];
   activities: LedgerActivity[];
   holidays: string[];
 };
@@ -124,8 +126,9 @@ export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
   ].sort();
 
   return staffIds.flatMap((staffId): AgentLedger[] => {
-    const duty = dutyIntervals(input.entries.filter((entry) => entry.staffId === staffId));
-    const inMonth = clip(duty, month);
+    const own = (entries: LedgerEntry[]) => entries.filter((entry) => entry.staffId === staffId);
+    const inMonth = clip(dutyIntervals(own(input.entries)), month);
+    const duty = dutyIntervals(own([...input.entries, ...(input.uncountedEntries ?? [])]));
     const activities = input.activities.filter(
       (activity) => activity.staffId === staffId && activity.date.startsWith(prefix),
     );

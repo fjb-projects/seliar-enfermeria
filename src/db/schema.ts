@@ -2922,7 +2922,7 @@ export const staffExtraActivity = pgTable(
     ),
     check(
       "staff_extra_activity_times_valid",
-      sql`(${table.startMinute} is null and ${table.endMinute} is null) or (${table.startMinute} is not null and ${table.startMinute} between 0 and 1439 and (${table.endMinute} is null or (${table.endMinute} > ${table.startMinute} and ${table.endMinute} <= 4320)))`,
+      sql`(${table.startMinute} is null and ${table.endMinute} is null) or (${table.startMinute} is not null and ${table.startMinute} between 0 and 2879 and (${table.endMinute} is null or (${table.endMinute} > ${table.startMinute} and ${table.endMinute} <= 4320)))`,
     ),
     check("staff_extra_activity_version_positive", sql`${table.version} > 0`),
   ],

@@ -90,6 +90,8 @@ export interface DailyRosterTransaction {
   insertAudit(audit: RosterAuditRecord): Promise<void>;
   listStaff(): Promise<RosterStaff[]>;
   listRosters(from: string, to: string): Promise<RosterRecord[]>;
+  /** Date of the first roster ever loaded, or null when the roster is not in use yet. */
+  firstRosterDate(): Promise<string | null>;
   insertRoster(roster: RosterRecord): Promise<void>;
   updateRoster(roster: RosterRecord): Promise<void>;
   listActivities(from: string, to: string): Promise<ActivityRecord[]>;
@@ -297,7 +299,7 @@ export function createDailyRosterService(
     const { startMinute: start, endMinute: end } = input;
     if (
       (start === null && end !== null) ||
-      (start !== null && (!Number.isInteger(start) || start < 0 || start >= DAY)) ||
+      (start !== null && (!Number.isInteger(start) || start < 0 || start >= 2 * DAY)) ||
       (end !== null && (!Number.isInteger(end) || end <= start! || end > 3 * DAY))
     )
       throw new Error("Revisá los horarios: el regreso debe ser posterior a la salida.");
@@ -335,7 +337,8 @@ export function createDailyRosterService(
       const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
       assertDate(first);
       // Guards from the last day before and trips that run into the next month need the margin.
-      const from = addOperationalDays(first, -1);
+      // The week before also keeps its pending dates in sight when a new month starts.
+      const from = addOperationalDays(first, -7);
       const to = addOperationalDays(last, 3);
       return store.transaction(async (tx) => {
         await authorize(tx, userId);
@@ -350,18 +353,18 @@ export function createDailyRosterService(
         const confirmedDates = new Set(
           rosters.filter((roster) => roster.status === "confirmed").map((roster) => roster.date),
         );
+        const entriesWhere = (include: (date: string) => boolean) =>
+          rosters
+            .filter((roster) => include(roster.date))
+            .flatMap((roster) =>
+              currentEntries(roster).map((entry): LedgerEntry => ({ ...entry, date: roster.date })),
+            );
         const ledger = (dates: Set<string> | null) =>
           computeMonthlyLedger({
             year,
             month,
-            entries: rosters
-              .filter((roster) => !dates || dates.has(roster.date))
-              .flatMap((roster) =>
-                currentEntries(roster).map((entry): LedgerEntry => ({
-                  ...entry,
-                  date: roster.date,
-                })),
-              ),
+            entries: entriesWhere((date) => !dates || dates.has(date)),
+            uncountedEntries: entriesWhere((date) => !!dates && !dates.has(date)),
             activities: activities
               .filter((activity) => !dates || dates.has(activity.date))
               .map((activity): LedgerActivity => ({
@@ -388,6 +391,8 @@ export function createDailyRosterService(
             .map(({ date, status }) => ({ date, status })),
           agents,
           notices: buildRosterNotices({
+            from,
+            inUseSince: await tx.firstRosterDate(),
             first,
             last,
             today,
@@ -461,7 +466,8 @@ export function createDailyRosterService(
         const reason = correction ? requiredReason(input.reason) : null;
         const worked = normalizeEntries(input.entries, await staffIds(tx));
         const now = await tx.databaseNow();
-        if (!hasRosterEnded(input.date, worked, now))
+        // The plan counts too: shortening a row must not close a day that is still running.
+        if (!hasRosterEnded(input.date, [...before.planned, ...worked], now))
           throw new Error("Todavía hay guardias en curso: confirmá el parte cuando terminen.");
         const after: RosterRecord = {
           ...before,

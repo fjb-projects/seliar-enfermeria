@@ -45,15 +45,7 @@ export function formatShift(start: number, end: number): string {
 
 export const formatDay = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
-/** An end at or before the start belongs to the next day, so 07:00 to 07:00 is a 24 h guard. */
-export function minutesFromTimes(start: string, end: string): [number, number] | null {
-  const from = minutesOf(start);
-  const to = minutesOf(end);
-  if (from === null || to === null) return null;
-  return [from, to > from ? to : to + DAY];
-}
-
-/** Guards start at 06:00 or 07:00, so an earlier entry is a relief during the following night. */
+/** The day of the roster starts at 06:00 or 07:00: an earlier time is the following night. */
 const EARLIEST_START = 6 * 60;
 
 export function shiftMinutes(
@@ -65,6 +57,19 @@ export function shiftMinutes(
   const from = start < EARLIEST_START ? start + DAY : start;
   while (end <= from) end += DAY;
   return [from, draft.endsNextDay && end < DAY ? end + DAY : end];
+}
+
+/** Whether the exit could be on the same day or on the next one, so the form has to ask. */
+export function canEndNextDay(draft: Pick<RosterDraft, "start" | "end">): boolean {
+  const shift = shiftMinutes({ ...draft, endsNextDay: false });
+  return shift !== null && shift[0] < DAY && shift[1] < DAY;
+}
+
+/** Optional schedule of a trip or event; null when there is a return without a departure. */
+export function activityMinutes(draft: Pick<RosterDraft, "start" | "end" | "endsNextDay">) {
+  if (!draft.start) return draft.end ? null : { startMinute: null, endMinute: null };
+  const shift = shiftMinutes({ ...draft, end: draft.end || draft.start });
+  return shift && { startMinute: shift[0], endMinute: draft.end ? shift[1] : null };
 }
 
 export function draftFromEntry(entry: RosterEntry, key: string): RosterDraft {
@@ -136,6 +141,8 @@ export function describeNotice(notice: RosterNotice, name: (staffId: string) => 
     case "compensatory_on_duty":
       return `${formatDay(notice.date)}: ${name(notice.staffId)} está de guardia y tiene un compensatorio aprobado.`;
     case "overlap":
-      return `${formatDay(notice.date)}: ${name(notice.staffId)} figura en dos móviles con horarios superpuestos.`;
+      return `${formatDay(notice.date)}: ${name(notice.staffId)} tiene dos guardias con horarios superpuestos.`;
+    case "holiday_hours":
+      return `${notice.agents} ${notice.agents === 1 ? "agente suma" : "agentes suman"} ${formatHours(notice.minutes)} por guardias en feriado.`;
   }
 }

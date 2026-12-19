@@ -16,6 +16,7 @@ import {
   type CompensatoryStaffDeleteStore,
   type CompensatoryStaffDeleteTransaction,
 } from "./compensatory-staff-delete.server";
+import { isReferencedRowError } from "./referenced-row-error";
 import type { StaffAuditRecord, StaffRecord } from "./compensatory-bank.server";
 
 const databaseClock = sql<Date>`clock_timestamp()`.mapWith(compensatoryStaff.createdAt);
@@ -143,16 +144,10 @@ const store: CompensatoryStaffDeleteStore = {
               .returning({ id: compensatoryStaff.id });
             if (!rows.length) throw new Error("La ficha cambió; actualiza la lista.");
           } catch (error) {
-            if (
-              typeof error === "object" &&
-              error !== null &&
-              "code" in error &&
-              error.code === "23503"
-            ) {
+            if (isReferencedRowError(error))
               throw new Error(
-                "No se puede eliminar un agente con solicitudes o movimientos registrados.",
+                "No se puede eliminar un agente con solicitudes, movimientos, guardias o viajes registrados.",
               );
-            }
             throw error;
           }
         },

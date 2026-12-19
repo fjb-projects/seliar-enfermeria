@@ -59,12 +59,15 @@ export function DailyRosterWorkspace({
   const [date, setDate] = useState(initialDay?.date ?? addOperationalDays(initialMonth.today, 1));
   const [day, setDay] = useState<RosterDayView | null>(initialDay);
   const [tab, setTab] = useState("day");
-  const [dirty, setDirty] = useState(false);
+  const [rosterDirty, setRosterDirty] = useState(false);
+  const [activityDirty, setActivityDirty] = useState(false);
+  const dirty = rosterDirty || activityDirty;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const operations = useRef(new Map<string, WorkflowOperation>());
   const requestedDate = useRef("");
+  const requestedMonth = useRef({ year: initialMonth.year, month: initialMonth.month });
 
   const names = useMemo(
     () => new Map(month.staff.map((item) => [item.id, item.name])),
@@ -73,26 +76,54 @@ export function DailyRosterWorkspace({
   const name = useCallback((id: string) => names.get(id) ?? "Agente sin ficha", [names]);
 
   const loadDay = useCallback(
-    async (target: string) => {
+    async (target: string, keepRoster = false) => {
       requestedDate.current = target;
       const result = await api.getDay({ data: { date: target } });
       // A slower answer for a date that is no longer open must not replace the current one.
-      if (requestedDate.current === target) setDay(result);
+      if (requestedDate.current !== target) return;
+      // Rows being edited stay on the version they started from, so a change by somebody else
+      // shows up as a conflict when saving instead of silently replacing them.
+      setDay((current) =>
+        keepRoster && current?.date === target ? { ...result, roster: current.roster } : result,
+      );
     },
     [api],
   );
   const loadMonth = useCallback(
-    async (year: number, value: number) =>
-      setMonth(await api.getMonth({ data: { year, month: value } })),
+    async (year: number, value: number) => {
+      const target = { year, month: value };
+      const previous = requestedMonth.current;
+      requestedMonth.current = target;
+      try {
+        const result = await api.getMonth({ data: target });
+        if (requestedMonth.current === target) setMonth(result);
+      } catch (cause) {
+        if (requestedMonth.current !== target) return;
+        requestedMonth.current = previous;
+        throw cause;
+      }
+    },
     [api],
   );
 
+  const openDay = useCallback(
+    (target: string) => {
+      loadDay(target).catch((cause: unknown) => {
+        if (requestedDate.current === target)
+          setError(message(cause, "No se pudo cargar el día. Intentá de nuevo."));
+      });
+    },
+    [loadDay],
+  );
   useEffect(() => {
-    if (day?.date === date) return;
-    loadDay(date).catch((cause: unknown) =>
-      setError(message(cause, "No se pudo cargar el día. Volvé a elegir la fecha.")),
-    );
-  }, [date, day, loadDay]);
+    if (day?.date !== date) openDay(date);
+  }, [date, day, openDay]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   async function openMonth(year: number, value: number) {
     setError("");
@@ -110,11 +141,13 @@ export function DailyRosterWorkspace({
       return;
     setError("");
     setSaved("");
-    setDirty(false);
+    setRosterDirty(false);
+    setActivityDirty(false);
     setDay(null);
     setDate(next);
     const [year, value] = next.split("-").map(Number);
-    if (year !== month.year || value !== month.month) await openMonth(year!, value!);
+    const shown = requestedMonth.current;
+    if (year !== shown.year || value !== shown.month) await openMonth(year!, value!);
   }
 
   const run: RunWrite = async (action, payload, send, done) => {
@@ -136,7 +169,9 @@ export function DailyRosterWorkspace({
     operations.current.delete(action);
     setSaved(done);
     try {
-      await Promise.all([loadDay(date), loadMonth(month.year, month.month)]);
+      const keepRoster = rosterDirty && action !== "plan" && action !== "confirm";
+      const shown = requestedMonth.current;
+      await Promise.all([loadDay(date, keepRoster), loadMonth(shown.year, shown.month)]);
     } catch {
       setError("Los datos se guardaron, pero no se pudo actualizar la pantalla. Recargala.");
     }
@@ -287,7 +322,7 @@ export function DailyRosterWorkspace({
                 api={api}
                 busy={busy}
                 run={run}
-                onDirty={setDirty}
+                onDirty={setRosterDirty}
               />
               <DailyRosterActivities
                 key={`activities:${date}`}
@@ -299,12 +334,28 @@ export function DailyRosterWorkspace({
                 api={api}
                 busy={busy}
                 run={run}
+                onDirty={setActivityDirty}
               />
             </>
           ) : (
-            <p role="status" className="py-8 text-sm text-muted-foreground">
-              {error ? "Este día no se cargó." : "Cargando el día…"}
-            </p>
+            <div className="space-y-3 py-8">
+              <p role="status" className="text-sm text-muted-foreground">
+                {error ? "Este día no se cargó." : "Cargando el día…"}
+              </p>
+              {error && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => {
+                    setError("");
+                    openDay(date);
+                  }}
+                >
+                  Reintentar
+                </Button>
+              )}
+            </div>
           )}
         </TabsContent>
 

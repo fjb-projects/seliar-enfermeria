@@ -51,6 +51,7 @@ function createStore() {
       { id: "b", dni: "22222222", name: "Agente B", isActive: true },
     ],
     listRosters: async (from, to) => between(context.state.rosters, from, to),
+    firstRosterDate: async () => context.state.rosters.map((item) => item.date).sort()[0] ?? null,
     insertRoster: async (roster) => void context.state.rosters.push(structuredClone(roster)),
     updateRoster: async (roster) => put(context.state.rosters, roster),
     listActivities: async (from, to) => between(context.state.activities, from, to),
@@ -362,6 +363,107 @@ describe("month boundary and notices", () => {
       kind: "over_threshold",
       staffId: "a",
       minutes: 480,
+    });
+  });
+});
+
+describe("cases found by the independent verification", () => {
+  const noticeKinds = async (year: number, value: number) =>
+    (await service.getMonth("admin", { year, month: value })).notices.map((notice) =>
+      "date" in notice ? `${notice.kind} ${notice.date}` : notice.kind,
+    );
+
+  it("keeps a trip pending in both totals while the next guard is only planned", async () => {
+    await service.saveDestination("admin", {
+      ...op(),
+      id: null,
+      expectedVersion: null,
+      name: "Destino",
+      distanceKm: 200,
+    });
+    await plan("2027-03-01", [guard("b")]);
+    await confirm("2027-03-01", [guard("b")]);
+    await plan("2027-03-02", [guard("a")]);
+    await service.saveActivity("admin", {
+      ...op(),
+      ...tripInput,
+      date: "2027-03-01",
+      destinationId: store.state.destinations[0]!.id,
+      description: null,
+      startMinute: 1320,
+    });
+    const agent = (await month()).agents.find((item) => item.staffId === "a")!;
+    expect(agent.projected).toMatchObject({
+      tripMinutes: 0,
+      pending: [{ reason: "guard_overlap" }],
+    });
+    expect(agent.confirmed).toMatchObject({
+      guardMinutes: 0,
+      tripMinutes: 0,
+      pending: [{ reason: "guard_overlap" }],
+    });
+  });
+
+  it("accepts a trip that starts in the small hours of the next calendar day", async () => {
+    await service.saveActivity("admin", {
+      ...op(),
+      ...tripInput,
+      date: "2027-03-01",
+      startMinute: 1560,
+      endMinute: 1800,
+    });
+    expect(store.state.activities[0]).toMatchObject({ startMinute: 1560, endMinute: 1800 });
+  });
+
+  it("refuses to confirm while a planned guard is still running", async () => {
+    store.now = new Date("2027-03-03T17:00:00Z");
+    await plan("2027-03-03", [guard("a")]);
+    await expect(confirm("2027-03-03", [guard("a", { endMinute: 800 })])).rejects.toThrow(
+      "Todavía hay guardias en curso",
+    );
+  });
+
+  it("reports the last days of the previous month and gaps after the first roster", async () => {
+    store.now = new Date("2027-04-01T13:00:00Z");
+    await plan("2027-03-30", [guard("a")]);
+    await plan("2027-04-01", [guard("a")]);
+    expect(await noticeKinds(2027, 4)).toEqual([
+      "unconfirmed 2027-03-30",
+      "missing_plan 2027-03-31",
+      "missing_plan 2027-04-02",
+    ]);
+  });
+
+  it("reports a month without any roster once the roster is in use", async () => {
+    await plan("2027-01-20", [guard("a")]);
+    expect(await noticeKinds(2027, 3)).toContain("missing_plan 2027-03-01");
+    expect(await noticeKinds(2027, 4)).toEqual([]);
+  });
+
+  it("reports an overlap between two dates", async () => {
+    await plan("2027-03-01", [guard("a", { endMinute: 1920 })]);
+    await plan("2027-03-02", [guard("a", { unit: "M2" })]);
+    expect((await month()).notices).toContainEqual({
+      kind: "overlap",
+      staffId: "a",
+      date: "2027-03-02",
+    });
+  });
+
+  it("summarizes the hours worked on holidays", async () => {
+    await service.addHoliday("admin", {
+      ...op(),
+      date: "2027-03-01",
+      name: "Feriado",
+      kind: "holiday",
+    });
+    const entries = [guard("a"), guard("b")];
+    await plan("2027-03-01", entries);
+    await confirm("2027-03-01", entries);
+    expect((await month()).notices).toContainEqual({
+      kind: "holiday_hours",
+      agents: 2,
+      minutes: 2040,
     });
   });
 });
