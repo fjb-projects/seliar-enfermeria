@@ -2733,3 +2733,180 @@ export const efaObservationNotice = pgTable(
     ),
   ],
 );
+
+// Daily roster: one row per guard date. The plan is loaded the evening before and confirmed once
+// the guard ends. Times are minutes from the midnight of the roster date.
+export const dailyRoster = pgTable(
+  "daily_roster",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    date: text("date").notNull(),
+    status: text("status").notNull().default("planned"),
+    version: integer("version").notNull().default(1),
+    plannedByUserId: text("planned_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    plannedAt: timestamp("planned_at").notNull().defaultNow(),
+    confirmedByUserId: text("confirmed_by_user_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
+    confirmedAt: timestamp("confirmed_at"),
+  },
+  (table) => [
+    unique("daily_roster_date_unique").on(table.date),
+    check("daily_roster_date_valid", sql`${table.date} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+    check("daily_roster_version_positive", sql`${table.version} > 0`),
+    check(
+      "daily_roster_confirmation_shape",
+      sql`(${table.status} = 'planned' and ${table.confirmedByUserId} is null and ${table.confirmedAt} is null) or (${table.status} = 'confirmed' and ${table.confirmedByUserId} is not null and ${table.confirmedAt} is not null)`,
+    ),
+  ],
+);
+
+export const dailyRosterEntry = pgTable(
+  "daily_roster_entry",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    rosterId: uuid("roster_id")
+      .notNull()
+      .references(() => dailyRoster.id, { onDelete: "restrict" }),
+    stage: text("stage").notNull(),
+    position: integer("position").notNull(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    unit: text("unit"),
+    startMinute: integer("start_minute"),
+    endMinute: integer("end_minute"),
+    note: text("note"),
+  },
+  (table) => [
+    unique("daily_roster_entry_position_unique").on(table.rosterId, table.stage, table.position),
+    index("daily_roster_entry_staff_idx").on(table.staffId),
+    check("daily_roster_entry_stage_allowed", sql`${table.stage} in ('planned', 'worked')`),
+    check(
+      "daily_roster_entry_shape",
+      sql`(${table.kind} in ('guard', 'floating') and ${table.unit} is not null and ${table.startMinute} is not null and ${table.endMinute} is not null and ${table.startMinute} between 0 and 1439 and ${table.endMinute} > ${table.startMinute} and ${table.endMinute} <= 2880) or (${table.kind} in ('leave', 'compensatory') and ${table.startMinute} is null and ${table.endMinute} is null)`,
+    ),
+    check(
+      "daily_roster_entry_text_length",
+      sql`(${table.unit} is null or char_length(btrim(${table.unit})) between 1 and 40) and (${table.note} is null or char_length(btrim(${table.note})) between 1 and 300)`,
+    ),
+  ],
+);
+
+export const tripDestination = pgTable(
+  "trip_destination",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    distanceKm: integer("distance_km").notNull(),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("trip_destination_name_unique").on(table.normalizedName),
+    check("trip_destination_name_valid", sql`char_length(btrim(${table.name})) between 1 and 80`),
+    check("trip_destination_distance_valid", sql`${table.distanceKm} between 1 and 5000`),
+    check("trip_destination_version_positive", sql`${table.version} > 0`),
+  ],
+);
+
+export const staffExtraActivity = pgTable(
+  "staff_extra_activity",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    date: text("date").notNull(),
+    kind: text("kind").notNull(),
+    destinationId: uuid("destination_id").references(() => tripDestination.id, {
+      onDelete: "restrict",
+    }),
+    // Event name, or the destination as typed when it is not in the list yet. No patient data.
+    description: text("description"),
+    startMinute: integer("start_minute"),
+    endMinute: integer("end_minute"),
+    status: text("status").notNull().default("active"),
+    version: integer("version").notNull().default(1),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("staff_extra_activity_date_idx").on(table.date),
+    index("staff_extra_activity_staff_idx").on(table.staffId),
+    check("staff_extra_activity_date_valid", sql`${table.date} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+    check("staff_extra_activity_status_allowed", sql`${table.status} in ('active', 'void')`),
+    check(
+      "staff_extra_activity_shape",
+      sql`(${table.kind} = 'trip' and (${table.destinationId} is not null or ${table.description} is not null)) or (${table.kind} = 'event' and ${table.destinationId} is null and ${table.description} is not null)`,
+    ),
+    check(
+      "staff_extra_activity_description_length",
+      sql`${table.description} is null or char_length(btrim(${table.description})) between 1 and 120`,
+    ),
+    check(
+      "staff_extra_activity_times_valid",
+      sql`(${table.startMinute} is null and ${table.endMinute} is null) or (${table.startMinute} is not null and ${table.startMinute} between 0 and 1439 and (${table.endMinute} is null or (${table.endMinute} > ${table.startMinute} and ${table.endMinute} <= 4320)))`,
+    ),
+    check("staff_extra_activity_version_positive", sql`${table.version} > 0`),
+  ],
+);
+
+export const calendarHoliday = pgTable(
+  "calendar_holiday",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    date: text("date").notNull(),
+    name: text("name").notNull(),
+    kind: text("kind").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("calendar_holiday_date_unique").on(table.date),
+    check("calendar_holiday_date_valid", sql`${table.date} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+    check("calendar_holiday_name_valid", sql`char_length(btrim(${table.name})) between 1 and 120`),
+    check("calendar_holiday_kind_allowed", sql`${table.kind} in ('holiday', 'non_working')`),
+  ],
+);
+
+export const dailyRosterAudit = pgTable(
+  "daily_roster_audit",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    entity: text("entity").notNull(),
+    // No foreign key: the trail must survive the removal of a holiday.
+    entityId: uuid("entity_id").notNull(),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    operationId: uuid("operation_id").notNull(),
+    reason: text("reason"),
+    beforeState: jsonb("before_state").$type<Record<string, unknown> | null>(),
+    afterState: jsonb("after_state").$type<Record<string, unknown> | null>(),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("daily_roster_audit_entity_idx").on(table.entity, table.entityId),
+    check(
+      "daily_roster_audit_entity_allowed",
+      sql`${table.entity} in ('roster', 'activity', 'destination', 'holiday')`,
+    ),
+    check(
+      "daily_roster_audit_action_allowed",
+      sql`${table.action} in ('planned', 'confirmed', 'corrected', 'created', 'updated', 'voided', 'removed')`,
+    ),
+    check(
+      "daily_roster_audit_correction_reason",
+      sql`${table.action} not in ('corrected', 'voided') or (${table.reason} is not null and char_length(btrim(${table.reason})) between 1 and 500)`,
+    ),
+  ],
+);
