@@ -274,6 +274,13 @@
       "when": 1797700142931,
       "tag": "0038_daily_roster",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797703964845,
+      "tag": "0039_roster_month_closing",
+      "breakpoints": true
     }
   ]
 }

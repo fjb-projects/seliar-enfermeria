@@ -42,7 +42,12 @@ import {
 import { addCompensatoryRequestEmailToProfile } from "@/lib/compensatory-request-email.functions";
 import { decideAndNotify, type DecisionEmailResult } from "@/lib/compensatory-decision-email-flow";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
-import { isExpiredPendingRequest, compensatoryRequestPhaseLabel } from "@/lib/compensatory-history-view";
+import {
+  compensatoryRequestPhaseLabel,
+  formatHistoryHours,
+  isExpiredPendingRequest,
+} from "@/lib/compensatory-history-view";
+import { NegativeBalanceNotice } from "./NegativeBalanceNotice";
 
 export type OperationalWorkspaceData = Awaited<
   ReturnType<typeof getCompensatoryOperationalWorkspace>
@@ -102,9 +107,7 @@ export function getRequestEmailPromotionAttempt(
   }
   return { ...next, clientOperationId: newId() };
 }
-function minutesLabel(value: number) {
-  return `${Math.floor(value / 60)} h${value % 60 ? ` ${value % 60} min` : ""}`;
-}
+const minutesLabel = (value: number) => formatHistoryHours(value);
 function displayTime(value: Date | string) {
   return new Date(value).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" });
 }
@@ -546,6 +549,14 @@ export function CompensatoryOperationalWorkspace({
       )}
       <CompensatoryWorkspaceTabPanel value="pending" activeTab={tab}>
         {balance}
+        <NegativeBalanceNotice
+          staff={data?.staff ?? []}
+          disabled={disabled}
+          onSelect={(id) => {
+            setStaffId(id);
+            setTab("history");
+          }}
+        />
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
             Registrar un pedido recibido por otro medio.

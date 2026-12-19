@@ -291,7 +291,7 @@ describe("compensatory bank service", () => {
     ).rejects.toThrow();
   });
 
-  it("protects reservations and admin-only access while recording periods", async () => {
+  it("records a net negative month past the balance and the reservations, for administrators only", async () => {
     const { service, store } = setup();
     const { id: staffId } = await service.createStaff("admin", createInput("12345678"));
     await service.recordMovement("admin", {
@@ -314,9 +314,94 @@ describe("compensatory bank service", () => {
       annualNetMinutes: null,
       reason: "External usage",
     };
-    await expect(service.recordCompensatoryPeriod("admin", input)).rejects.toThrow(/reservas/);
     await expect(service.recordCompensatoryPeriod("nurse", input)).rejects.toThrow(/administración/);
     expect(store.hash()).toBe(before);
+    await service.recordCompensatoryPeriod("admin", { ...input, externalTakenMinutes: 660 });
+    expect(store.staff[0]?.balanceMinutes).toBe(-60);
+    expect(store.ledger.at(-1)).toMatchObject({
+      kind: "debit",
+      minutes: -660,
+      balanceBeforeMinutes: 600,
+      balanceAfterMinutes: -60,
+    });
+  });
+
+  it("reverses a month whose hours were already used and recovers with later credits", async () => {
+    const { service, store } = setup();
+    const { id: staffId } = await service.createStaff("admin", createInput("12345678"));
+    const period = await service.recordCompensatoryPeriod("admin", {
+      operationId: "used-period",
+      staffId,
+      year: 2026,
+      month: 9,
+      generatedMinutes: 600,
+      externalTakenMinutes: 0,
+      annualNetMinutes: null,
+      reason: "September",
+    });
+    const movement = (kind: "credit" | "debit", minutes: number) => ({
+      staffId,
+      kind,
+      minutes,
+      reason: "Movement",
+      effectiveDate: "2026-10-01",
+      clientOperationId: `${kind}-${minutes}`,
+    });
+    await service.recordMovement("admin", movement("debit", 500));
+    await service.reverseCompensatoryPeriod("admin", {
+      operationId: "used-period-reversal",
+      staffId,
+      periodId: period.id,
+      reason: "Correction",
+    });
+    expect(store.staff[0]?.balanceMinutes).toBe(-500);
+
+    await service.recordMovement("admin", movement("credit", 200));
+    expect(store.staff[0]?.balanceMinutes).toBe(-300);
+    await expect(service.recordMovement("admin", movement("debit", 1))).rejects.toThrow("supera");
+    const credit = store.ledger.find((entry) => entry.minutes === 200)!;
+    await expect(
+      service.reverseMovement("admin", {
+        staffId,
+        entryId: credit.id,
+        reason: "Correction",
+        effectiveDate: "2026-10-01",
+        clientOperationId: "reverse-credit",
+      }),
+    ).rejects.toThrow("supera");
+    const debit = store.ledger.find((entry) => entry.minutes === -500)!;
+    await service.reverseMovement("admin", {
+      staffId,
+      entryId: debit.id,
+      reason: "Correction",
+      effectiveDate: "2026-10-01",
+      clientOperationId: "reverse-debit",
+    });
+    expect(store.staff[0]?.balanceMinutes).toBe(200);
+  });
+
+  it("keeps the annual net reversal within the available balance", async () => {
+    const { service, store } = setup();
+    const { id: staffId } = await service.createStaff("admin", createInput("12345678"));
+    const period = await service.recordCompensatoryPeriod("admin", {
+      operationId: "annual",
+      staffId,
+      year: 2025,
+      month: null,
+      generatedMinutes: null,
+      externalTakenMinutes: null,
+      annualNetMinutes: 600,
+      reason: "Annual",
+    });
+    store.setReserved(staffId, 60);
+    await expect(
+      service.reverseCompensatoryPeriod("admin", {
+        operationId: "annual-reversal",
+        staffId,
+        periodId: period.id,
+        reason: "Correction",
+      }),
+    ).rejects.toThrow("reservas");
   });
 
   it("reverses periods atomically, preserves history, and permits an audited replacement revision", async () => {
