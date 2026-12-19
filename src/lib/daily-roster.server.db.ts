@@ -116,6 +116,7 @@ export function createDailyRosterStore(
             return db
               .select({
                 id: compensatoryStaff.id,
+                dni: compensatoryStaff.dni,
                 name: compensatoryStaff.name,
                 isActive: compensatoryStaff.isActive,
               })

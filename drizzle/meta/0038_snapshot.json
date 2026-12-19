@@ -3113,7 +3113,7 @@
         },
         "daily_roster_entry_shape": {
           "name": "daily_roster_entry_shape",
-          "value": "(\"daily_roster_entry\".\"kind\" in ('guard', 'floating') and \"daily_roster_entry\".\"unit\" is not null and \"daily_roster_entry\".\"start_minute\" is not null and \"daily_roster_entry\".\"end_minute\" is not null and \"daily_roster_entry\".\"start_minute\" between 0 and 1439 and \"daily_roster_entry\".\"end_minute\" > \"daily_roster_entry\".\"start_minute\" and \"daily_roster_entry\".\"end_minute\" <= 2880) or (\"daily_roster_entry\".\"kind\" in ('leave', 'compensatory') and \"daily_roster_entry\".\"start_minute\" is null and \"daily_roster_entry\".\"end_minute\" is null)"
+          "value": "(\"daily_roster_entry\".\"kind\" in ('guard', 'floating') and \"daily_roster_entry\".\"unit\" is not null and \"daily_roster_entry\".\"start_minute\" is not null and \"daily_roster_entry\".\"end_minute\" is not null and \"daily_roster_entry\".\"start_minute\" >= 0 and \"daily_roster_entry\".\"end_minute\" > \"daily_roster_entry\".\"start_minute\" and \"daily_roster_entry\".\"end_minute\" <= 2880) or (\"daily_roster_entry\".\"kind\" in ('leave', 'compensatory') and \"daily_roster_entry\".\"start_minute\" is null and \"daily_roster_entry\".\"end_minute\" is null)"
         },
         "daily_roster_entry_text_length": {
           "name": "daily_roster_entry_text_length",

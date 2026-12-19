@@ -1,0 +1,105 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/daily-roster.functions", () => ({
+  addCalendarHoliday: vi.fn(),
+  confirmRosterDay: vi.fn(),
+  getRosterDay: vi.fn(),
+  getRosterMonth: vi.fn(),
+  removeCalendarHoliday: vi.fn(),
+  saveRosterActivity: vi.fn(),
+  saveRosterPlan: vi.fn(),
+  saveTripDestination: vi.fn(),
+  voidRosterActivity: vi.fn(),
+}));
+
+import { DailyRosterMonth } from "./DailyRosterMonth";
+import { DailyRosterWorkspace } from "./DailyRosterWorkspace";
+import type { RosterDayView, RosterEntry, RosterMonthView } from "@/lib/daily-roster.server";
+
+const ledger = {
+  staffId: "a",
+  guardMinutes: 10_080,
+  excessMinutes: 480,
+  holidayMinutes: 480,
+  tripMinutes: 0,
+  eventMinutes: 0,
+  generatedMinutes: 960,
+  pending: [],
+};
+const month: RosterMonthView = {
+  year: 2027,
+  month: 3,
+  today: "2027-03-03",
+  days: [
+    { date: "2027-03-01", status: "confirmed" },
+    { date: "2027-03-02", status: "planned" },
+  ],
+  agents: [{ staffId: "a", confirmed: ledger, projected: { ...ledger, generatedMinutes: 2400 } }],
+  notices: [{ kind: "unconfirmed", date: "2027-03-02" }],
+  holidays: [],
+  destinations: [],
+  staff: [
+    { id: "a", dni: "11111111", name: "Agente A", isActive: true },
+    { id: "b", dni: "22222222", name: "Agente B", isActive: true },
+  ],
+};
+const entry: RosterEntry = {
+  staffId: "a",
+  kind: "guard",
+  unit: "M3",
+  startMinute: 420,
+  endMinute: 1860,
+  note: null,
+};
+const roster = (status: "planned" | "confirmed") =>
+  ({ planned: [entry], worked: [{ ...entry, staffId: "b" }], status, version: 1 }) as never;
+const day = (overrides: Partial<RosterDayView> = {}): RosterDayView => ({
+  date: "2027-03-02",
+  roster: null,
+  activities: [],
+  approvedCompensatories: [],
+  ...overrides,
+});
+const render = (initialDay: RosterDayView) =>
+  renderToStaticMarkup(<DailyRosterWorkspace initialMonth={month} initialDay={initialDay} />);
+
+describe("daily roster page", () => {
+  it("offers the previous cycle for a day without a plan and links the pending days", () => {
+    const html = render(day({ date: "2027-03-05" }));
+    expect(html).toContain("Copiar del 01/03");
+    expect(html).toContain("Sin planificación cargada.");
+    expect(html).toContain("Abrir el 02/03");
+    expect(html).toContain("Confirmar el 02/03");
+  });
+
+  it("asks to confirm a past plan and warns about an approved compensatory", () => {
+    const html = render(
+      day({
+        roster: roster("planned"),
+        approvedCompensatories: [{ staffId: "a", date: "2027-03-02" }] as never,
+      }),
+    );
+    expect(html).toContain("Confirmar parte");
+    expect(html).toContain("24 h, de 07:00 a 07:00 del día siguiente.");
+    expect(html).toContain("Tiene un compensatorio aprobado para esta fecha.");
+    expect(html).not.toContain("Motivo de la corrección");
+  });
+
+  it("shows what was worked apart from the plan once the day is confirmed", () => {
+    const html = render(day({ roster: roster("confirmed") }));
+    expect(html).toContain("Confirmado. Suma al acumulado.");
+    expect(html.indexOf("Agente B")).toBeLessThan(html.indexOf("Ver lo previsto"));
+    expect(html.indexOf("Agente A")).toBeGreaterThan(html.indexOf("Ver lo previsto"));
+    expect(html).not.toContain("Confirmar parte");
+  });
+
+  it("keeps the confirmed total apart from the projected one", () => {
+    const html = renderToStaticMarkup(
+      <DailyRosterMonth view={month} name={() => "Agente A"} busy={false} onOpenMonth={() => {}} />,
+    );
+    expect(html).toContain("Cuenta 1 día confirmado de 2 cargados.");
+    expect(html).toContain("16 h");
+    expect(html).toContain("40 h");
+  });
+});

@@ -47,8 +47,8 @@ function createStore() {
     },
     insertAudit: async (audit) => void context.state.audits.push(structuredClone(audit)),
     listStaff: async () => [
-      { id: "a", name: "Agente A", isActive: true },
-      { id: "b", name: "Agente B", isActive: true },
+      { id: "a", dni: "11111111", name: "Agente A", isActive: true },
+      { id: "b", dni: "22222222", name: "Agente B", isActive: true },
     ],
     listRosters: async (from, to) => between(context.state.rosters, from, to),
     insertRoster: async (roster) => void context.state.rosters.push(structuredClone(roster)),
@@ -123,6 +123,32 @@ beforeEach(() => {
 });
 
 describe("plan and confirmation", () => {
+  it("places a relief of the small hours on the next calendar day", async () => {
+    await service.addHoliday("admin", {
+      ...op(),
+      date: "2027-03-02",
+      name: "Feriado",
+      kind: "holiday",
+    });
+    const entries = [guard("a", { endMinute: 1560 }), guard("b", { startMinute: 1560 })];
+    await plan("2027-03-01", entries);
+    await confirm("2027-03-01", entries);
+    expect((await month()).agents).toMatchObject([
+      { staffId: "a", confirmed: { guardMinutes: 1140, holidayMinutes: 120 } },
+      { staffId: "b", confirmed: { guardMinutes: 300, holidayMinutes: 300 } },
+    ]);
+  });
+
+  it("lists the holidays of the whole year without counting them in another month", async () => {
+    await service.addHoliday("admin", {
+      ...op(),
+      date: "2027-07-09",
+      name: "Feriado",
+      kind: "holiday",
+    });
+    expect((await month()).holidays).toMatchObject([{ date: "2027-07-09" }]);
+  });
+
   it("shows a plan as a projection and counts it only once confirmed", async () => {
     await plan("2027-03-01", [guard("a")]);
     expect((await month()).agents).toMatchObject([

@@ -54,7 +54,7 @@ CREATE TABLE "daily_roster_entry" (
 	"note" text,
 	CONSTRAINT "daily_roster_entry_position_unique" UNIQUE("roster_id","stage","position"),
 	CONSTRAINT "daily_roster_entry_stage_allowed" CHECK ("daily_roster_entry"."stage" in ('planned', 'worked')),
-	CONSTRAINT "daily_roster_entry_shape" CHECK (("daily_roster_entry"."kind" in ('guard', 'floating') and "daily_roster_entry"."unit" is not null and "daily_roster_entry"."start_minute" is not null and "daily_roster_entry"."end_minute" is not null and "daily_roster_entry"."start_minute" between 0 and 1439 and "daily_roster_entry"."end_minute" > "daily_roster_entry"."start_minute" and "daily_roster_entry"."end_minute" <= 2880) or ("daily_roster_entry"."kind" in ('leave', 'compensatory') and "daily_roster_entry"."start_minute" is null and "daily_roster_entry"."end_minute" is null)),
+	CONSTRAINT "daily_roster_entry_shape" CHECK (("daily_roster_entry"."kind" in ('guard', 'floating') and "daily_roster_entry"."unit" is not null and "daily_roster_entry"."start_minute" is not null and "daily_roster_entry"."end_minute" is not null and "daily_roster_entry"."start_minute" >= 0 and "daily_roster_entry"."end_minute" > "daily_roster_entry"."start_minute" and "daily_roster_entry"."end_minute" <= 2880) or ("daily_roster_entry"."kind" in ('leave', 'compensatory') and "daily_roster_entry"."start_minute" is null and "daily_roster_entry"."end_minute" is null)),
 	CONSTRAINT "daily_roster_entry_text_length" CHECK (("daily_roster_entry"."unit" is null or char_length(btrim("daily_roster_entry"."unit")) between 1 and 40) and ("daily_roster_entry"."note" is null or char_length(btrim("daily_roster_entry"."note")) between 1 and 300))
 );
 --> statement-breakpoint

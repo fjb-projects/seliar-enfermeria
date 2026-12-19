@@ -74,7 +74,7 @@ Son los criterios confirmados por Coordinación para 2026, con los cambios decid
 - Los viajes y los eventos son conceptos separados y no suman a las 160 h.
 - Un viaje hecho por completo dentro de la guardia propia no suma. Si una parte cae fuera, se computan solo las horas reales de esa parte, sin superar las del destino. Si falta el horario de regreso, queda **pendiente de revisión**.
 - Los tramos por distancia rigen desde el 1/1/2027. Los viajes de 2026 conservan el criterio anterior: hasta 70 km 6 h, Buenos Aires y Córdoba 18 h, Rosario, Concordia y el resto 12 h.
-- La app guarda una lista de destinos con su distancia y sus horas. Un destino nuevo suma 0 h y queda **pendiente de revisión** hasta que un administrador lo agrega a la lista.
+- La app guarda una lista de destinos con su distancia, de la que salen las horas. Un destino nuevo suma 0 h y queda **pendiente de revisión** hasta que un administrador lo agrega a la lista.
 - Un viaje o evento en feriado suma solo como viaje o evento. No genera además horas de feriado. Las guardias en feriado siguen sumando.
 - Un viaje suspendido no suma.
 
@@ -122,8 +122,8 @@ El acumulado es **provisorio** hasta el cierre y no puede usarse como saldo: el 
 | `calendar_holiday` | Fecha, nombre y tipo (feriado o no laborable) |
 | `daily_roster` | Una fila por fecha: estado, autor y hora de la carga, autor y hora de la confirmación, `version` |
 | `daily_roster_entry` | Parte, etapa (prevista o trabajada), agente, móvil, entrada, salida, tipo (guardia, Flotantes, LAO, compensatorio), agente cubierto y nota |
-| `trip_destination` | Destino, distancia en km y horas acreditadas |
-| `staff_extra_activity` | Viajes y eventos: agente, fecha, tipo, destino, salida, regreso, horas acreditadas, estado (válido, pendiente o anulado) y nota |
+| `trip_destination` | Destino y distancia en km. Las horas se calculan a partir de la distancia |
+| `staff_extra_activity` | Viajes y eventos: agente, fecha, tipo, destino, salida, regreso, estado (vigente o anulado) y nota. Las horas y los pendientes se calculan, no se guardan |
 | `daily_roster_audit` | Cambios del parte y de las actividades: autor, motivo, valores anteriores y posteriores |
 
 Se aplican los patrones del repositorio: `version` con `expectedVersion`, idempotencia por `operationId` y auditoría con usuario.

@@ -18,8 +18,8 @@ Branch `feat/daily-roster` (stacked on `fix/compensatory-previous-year-periods`)
 
 ## Tasks
 - T1 S5-S9 — pure engine `src/lib/compensatory-daily-ledger.ts` with one test per rule. Route: inline. Status: done, commit 10c3e64 (RED: module missing; GREEN 18 tests).
-- T2 S2-S4, S10, S11 — tables, migration 0038, service, database adapter and server functions, with tests. Route: inline. Status: done (service tests written after the code: 16 passing; adapter and the 39 migrations exercised on a throwaway local PostgreSQL 18, including a concurrent save, idempotent retry, append-only audit and blocked agent deletion).
-- T3 S1-S4, S10, S11 — `/coordinacion/parte-diario` page and navigation entry, with tests. Route: inline. Status: pending.
+- T2 S2-S4, S10, S11 — tables, migration 0038, service, database adapter and server functions, with tests. Route: inline. Status: done, commit 802179f (service tests written after the code: 16 passing; adapter and the 39 migrations exercised on a throwaway local PostgreSQL 18, including a concurrent save, idempotent retry, append-only audit and blocked agent deletion).
+- T3 S1-S4, S10, S11 — `/coordinacion/parte-diario` page and navigation entry, with tests. Route: inline. Status: done in the commit that adds the page (full suite 1432 passed, 1 known failure in `compensatory-email-template.test.ts` that also fails on the base; `tsc` clean; walked through in a headless Chrome on desktop and phone widths against a synthetic database).
 - T4 S12 — verify the local target, back up, migrate and exercise a week in the local copy. Route: inline. Status: pending.
 
 Route reason: each task depends on the previous one, so there are no parallel units and no writer is delegated. Risk: item 1 (new migration); independent verification once at the end.
@@ -28,3 +28,5 @@ Route reason: each task depends on the previous one, so there are no parallel un
 - L1 (2026-12-19) User, verbatim: "No, seguí con e la fase 1". Context: declined publishing phase 0 for now.
 - L2 (2026-12-19) The seven open decisions were closed with the user; see section 7 of the plan.
 - L3 Design choices: guard times are minutes from the midnight of the roster date (Argentina has no DST), so a 7 to 7 guard is 420-1860. Credited trip and event minutes are derived, not stored, so they cannot go stale. `compensatory_operation` is reused for idempotency.
+- L4 (2026-12-19) The walkthrough read "07:00 to 08:00" as 1 h when an agent had stayed one hour after a 24 h guard. The row now offers "Sale al día siguiente" (25 h). An entry before 06:00 is a relief in the small hours of the next calendar day, so the `start_minute` limit of migration 0038 (not applied anywhere but throwaway databases) became `>= 0`.
+- L5 (2026-12-19) The page was missing from the two lists of private return paths, so an expired session did not come back to it. Fixed with a test.
