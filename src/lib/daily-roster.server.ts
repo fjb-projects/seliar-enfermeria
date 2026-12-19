@@ -58,7 +58,7 @@ export type HolidayRecord = {
   kind: "holiday" | "non_working";
 };
 export type ApprovedCompensatory = { staffId: string; date: string };
-export type RosterStaff = { id: string; name: string; isActive: boolean };
+export type RosterStaff = { id: string; dni: string; name: string; isActive: boolean };
 export type RosterAuditRecord = {
   id: string;
   entity: "roster" | "activity" | "destination" | "holiday";
@@ -133,6 +133,7 @@ export type RosterMonthView = {
   days: { date: string; status: RosterRecord["status"] }[];
   agents: AgentMonthView[];
   notices: RosterNotice[];
+  /** The whole year, to manage the calendar from any month. */
   holidays: HolidayRecord[];
   destinations: DestinationRecord[];
   staff: RosterStaff[];
@@ -184,7 +185,6 @@ function normalizeEntries(entries: RosterEntry[], staffIds: Set<string>): Roster
       !Number.isInteger(startMinute) ||
       !Number.isInteger(endMinute) ||
       startMinute! < 0 ||
-      startMinute! >= DAY ||
       endMinute! <= startMinute! ||
       endMinute! > 2 * DAY
     )
@@ -345,7 +345,7 @@ export function createDailyRosterService(
           (activity) => activity.status === "active",
         );
         const destinations = await tx.listDestinations();
-        const holidays = await tx.listHolidays(first, last);
+        const holidays = await tx.listHolidays(`${year}-01-01`, `${year}-12-31`);
         const distances = new Map(destinations.map((item) => [item.id, item.distanceKm]));
         const confirmedDates = new Set(
           rosters.filter((roster) => roster.status === "confirmed").map((roster) => roster.date),

@@ -686,7 +686,9 @@ export const compensatoryDecisionNotification = pgTable(
     subject: text("subject").notNull(),
     text: text("text").notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
-    reviewedByUserId: text("reviewed_by_user_id").references(() => user.id, { onDelete: "restrict" }),
+    reviewedByUserId: text("reviewed_by_user_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
     reviewedAt: timestamp("reviewed_at"),
     idempotencyKey: text("idempotency_key"),
     providerId: text("provider_id"),
@@ -719,8 +721,7 @@ export const compensatoryDecisionNotification = pgTable(
       table.decisionVersion,
       table.recipientKind,
     ),
-    index("compensatory_decision_notification_review_idx")
-      .on(table.status, table.createdAt),
+    index("compensatory_decision_notification_review_idx").on(table.status, table.createdAt),
   ],
 );
 
@@ -728,8 +729,12 @@ export const compensatoryDecisionNotificationAttempt = pgTable(
   "compensatory_decision_notification_attempt",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    notificationId: uuid("notification_id").notNull().references(() => compensatoryDecisionNotification.id, { onDelete: "restrict" }),
-    actorUserId: text("actor_user_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+    notificationId: uuid("notification_id")
+      .notNull()
+      .references(() => compensatoryDecisionNotification.id, { onDelete: "restrict" }),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
     clientOperationId: uuid("client_operation_id").notNull(),
     payloadHash: text("payload_hash").notNull(),
     recipient: text("recipient").notNull(),
@@ -739,10 +744,22 @@ export const compensatoryDecisionNotificationAttempt = pgTable(
     providerId: text("provider_id"),
   },
   (table) => [
-    unique("compensatory_decision_notification_attempt_actor_operation_unique").on(table.actorUserId, table.clientOperationId),
-    check("compensatory_decision_notification_attempt_hash_valid", sql`${table.payloadHash} ~ '^[0-9a-f]{64}$'`),
-    check("compensatory_decision_notification_attempt_status_allowed", sql`${table.status} in ('sending','pending_configuration','failed','uncertain','accepted','delivered')`),
-    index("compensatory_decision_notification_attempt_notification_idx").on(table.notificationId, table.requestedAt),
+    unique("compensatory_decision_notification_attempt_actor_operation_unique").on(
+      table.actorUserId,
+      table.clientOperationId,
+    ),
+    check(
+      "compensatory_decision_notification_attempt_hash_valid",
+      sql`${table.payloadHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "compensatory_decision_notification_attempt_status_allowed",
+      sql`${table.status} in ('sending','pending_configuration','failed','uncertain','accepted','delivered')`,
+    ),
+    index("compensatory_decision_notification_attempt_notification_idx").on(
+      table.notificationId,
+      table.requestedAt,
+    ),
   ],
 );
 
@@ -760,8 +777,14 @@ export const compensatoryCoverage = pgTable(
   },
   (table) => [
     check("compensatory_coverage_version_nonnegative", sql`${table.version} >= 0`),
-    check("compensatory_coverage_status_allowed", sql`${table.status} in ('pending','partial','confirmed')`),
-    check("compensatory_coverage_plan_pair", sql`(${table.plannedStart} is null and ${table.plannedEnd} is null and ${table.version} = 0) or (${table.plannedStart} is not null and ${table.plannedEnd} is not null and ${table.plannedEnd} > ${table.plannedStart})`),
+    check(
+      "compensatory_coverage_status_allowed",
+      sql`${table.status} in ('pending','partial','confirmed')`,
+    ),
+    check(
+      "compensatory_coverage_plan_pair",
+      sql`(${table.plannedStart} is null and ${table.plannedEnd} is null and ${table.version} = 0) or (${table.plannedStart} is not null and ${table.plannedEnd} is not null and ${table.plannedEnd} > ${table.plannedStart})`,
+    ),
   ],
 );
 
@@ -769,8 +792,12 @@ export const compensatoryCoverageAssignment = pgTable(
   "compensatory_coverage_assignment",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    requestId: uuid("request_id").notNull().references(() => compensatoryCoverage.requestId, { onDelete: "cascade" }),
-    staffId: uuid("staff_id").notNull().references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => compensatoryCoverage.requestId, { onDelete: "cascade" }),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
     staffName: text("staff_name").notNull(),
     start: timestamp("start").notNull(),
     end: timestamp("end").notNull(),
@@ -779,9 +806,20 @@ export const compensatoryCoverageAssignment = pgTable(
   },
   (table) => [
     check("compensatory_coverage_assignment_interval", sql`${table.end} > ${table.start}`),
-    check("compensatory_coverage_assignment_verification", sql`not ${table.confirmed} or (${table.verificationMethod} is not null and char_length(btrim(${table.verificationMethod})) between 1 and 500)`),
-    index("compensatory_coverage_assignment_staff_interval_idx").on(table.staffId, table.start, table.end),
-    index("compensatory_coverage_assignment_request_interval_idx").on(table.requestId, table.start, table.end),
+    check(
+      "compensatory_coverage_assignment_verification",
+      sql`not ${table.confirmed} or (${table.verificationMethod} is not null and char_length(btrim(${table.verificationMethod})) between 1 and 500)`,
+    ),
+    index("compensatory_coverage_assignment_staff_interval_idx").on(
+      table.staffId,
+      table.start,
+      table.end,
+    ),
+    index("compensatory_coverage_assignment_request_interval_idx").on(
+      table.requestId,
+      table.start,
+      table.end,
+    ),
   ],
 );
 
@@ -789,9 +827,13 @@ export const compensatoryCoverageAudit = pgTable(
   "compensatory_coverage_audit",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    requestId: uuid("request_id").notNull().references(() => compensatoryCoverage.requestId, { onDelete: "restrict" }),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => compensatoryCoverage.requestId, { onDelete: "restrict" }),
     version: integer("version").notNull(),
-    actorUserId: text("actor_user_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
     actorName: text("actor_name").notNull(),
     reason: text("reason").notNull(),
     occurredAt: timestamp("occurred_at").notNull().defaultNow(),
@@ -801,15 +843,22 @@ export const compensatoryCoverageAudit = pgTable(
   (table) => [
     unique("compensatory_coverage_audit_request_version_unique").on(table.requestId, table.version),
     check("compensatory_coverage_audit_version_positive", sql`${table.version} > 0`),
-    check("compensatory_coverage_audit_reason_valid", sql`char_length(btrim(${table.reason})) between 1 and 1000`),
+    check(
+      "compensatory_coverage_audit_reason_valid",
+      sql`char_length(btrim(${table.reason})) between 1 and 1000`,
+    ),
   ],
 );
 
 export const compensatoryCoverageOperation = pgTable(
   "compensatory_coverage_operation",
   {
-    actorUserId: text("actor_user_id").notNull().references(() => user.id, { onDelete: "restrict" }),
-    requestId: uuid("request_id").notNull().references(() => compensatoryRequest.id, { onDelete: "restrict" }),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => compensatoryRequest.id, { onDelete: "restrict" }),
     requestOperationId: uuid("request_operation_id").notNull(),
     payloadHash: text("payload_hash").notNull(),
     resultVersion: integer("result_version").notNull(),
@@ -817,8 +866,14 @@ export const compensatoryCoverageOperation = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.actorUserId, table.requestId, table.requestOperationId], name: "compensatory_coverage_operation_pk" }),
-    check("compensatory_coverage_operation_hash_valid", sql`${table.payloadHash} ~ '^[0-9a-f]{64}$'`),
+    primaryKey({
+      columns: [table.actorUserId, table.requestId, table.requestOperationId],
+      name: "compensatory_coverage_operation_pk",
+    }),
+    check(
+      "compensatory_coverage_operation_hash_valid",
+      sql`${table.payloadHash} ~ '^[0-9a-f]{64}$'`,
+    ),
   ],
 );
 
@@ -1010,7 +1065,9 @@ export const compensatoryPeriod = pgTable(
     revision: integer("revision").notNull().default(1),
     status: text("status").notNull().default("active"),
     reversedAt: timestamp("reversed_at"),
-    reversedByUserId: text("reversed_by_user_id").references(() => user.id, { onDelete: "restrict" }),
+    reversedByUserId: text("reversed_by_user_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
     reversedByName: text("reversed_by_name"),
     reversalOperationId: uuid("reversal_operation_id"),
     reversalReason: text("reversal_reason"),
@@ -1020,15 +1077,26 @@ export const compensatoryPeriod = pgTable(
     uniqueIndex("compensatory_period_active_unique")
       .on(table.staffId, table.year, table.periodKey)
       .where(sql`${table.status} = 'active'`),
-    unique("compensatory_period_revision_unique").on(table.staffId, table.year, table.periodKey, table.revision),
+    unique("compensatory_period_revision_unique").on(
+      table.staffId,
+      table.year,
+      table.periodKey,
+      table.revision,
+    ),
     unique("compensatory_period_operation_unique").on(table.actorUserId, table.operationId),
-    unique("compensatory_period_reversal_operation_unique").on(table.reversedByUserId, table.reversalOperationId),
+    unique("compensatory_period_reversal_operation_unique").on(
+      table.reversedByUserId,
+      table.reversalOperationId,
+    ),
     check("compensatory_period_year_valid", sql`${table.year} between 2000 and 9999`),
     check(
       "compensatory_period_period_shape",
       sql`(${table.month} is null and ${table.year} in (2024, 2025) and ${table.periodKey} = 'annual' and ${table.generatedMinutes} is null and ${table.externalTakenMinutes} is null and ${table.annualNetMinutes} is not null and ${table.annualNetMinutes} >= 0) or (${table.month} between 1 and 12 and ${table.periodKey} = lpad(${table.month}::text, 2, '0') and ${table.generatedMinutes} is not null and ${table.generatedMinutes} >= 0 and ${table.externalTakenMinutes} is not null and ${table.externalTakenMinutes} >= 0 and ${table.annualNetMinutes} is null)`,
     ),
-    check("compensatory_period_reason_valid", sql`char_length(btrim(${table.reason})) between 1 and 1000`),
+    check(
+      "compensatory_period_reason_valid",
+      sql`char_length(btrim(${table.reason})) between 1 and 1000`,
+    ),
     check("compensatory_period_date_valid", sql`${table.effectiveDate} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
     check("compensatory_period_revision_positive", sql`${table.revision} > 0`),
     check("compensatory_period_status_allowed", sql`${table.status} in ('active', 'reversed')`),
@@ -2787,7 +2855,7 @@ export const dailyRosterEntry = pgTable(
     check("daily_roster_entry_stage_allowed", sql`${table.stage} in ('planned', 'worked')`),
     check(
       "daily_roster_entry_shape",
-      sql`(${table.kind} in ('guard', 'floating') and ${table.unit} is not null and ${table.startMinute} is not null and ${table.endMinute} is not null and ${table.startMinute} between 0 and 1439 and ${table.endMinute} > ${table.startMinute} and ${table.endMinute} <= 2880) or (${table.kind} in ('leave', 'compensatory') and ${table.startMinute} is null and ${table.endMinute} is null)`,
+      sql`(${table.kind} in ('guard', 'floating') and ${table.unit} is not null and ${table.startMinute} is not null and ${table.endMinute} is not null and ${table.startMinute} >= 0 and ${table.endMinute} > ${table.startMinute} and ${table.endMinute} <= 2880) or (${table.kind} in ('leave', 'compensatory') and ${table.startMinute} is null and ${table.endMinute} is null)`,
     ),
     check(
       "daily_roster_entry_text_length",

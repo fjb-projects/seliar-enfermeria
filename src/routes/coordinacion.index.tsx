@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, Banknote, UsersRound } from "lucide-react";
+import { ArrowRight, Banknote, CalendarDays, UsersRound } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/coordinacion/")({ component: CoordinationHome });
@@ -29,6 +29,25 @@ function CoordinationHome() {
             <CardContent>
               <span className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
                 Abrir usuarios <ArrowRight aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+        </a>
+        <a
+          href="/coordinacion/parte-diario"
+          className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Card className="h-full transition-colors group-hover:border-primary/50">
+            <CardHeader>
+              <CalendarDays aria-hidden="true" className="size-5 text-primary" />
+              <CardTitle>Parte diario</CardTitle>
+              <CardDescription>
+                Carga guardias y viajes de cada día y consulta el acumulado del mes.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <span className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                Abrir parte diario <ArrowRight aria-hidden="true" className="size-4" />
               </span>
             </CardContent>
           </Card>

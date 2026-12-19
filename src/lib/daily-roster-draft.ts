@@ -1,0 +1,141 @@
+import type { RosterNotice } from "./daily-roster-notices";
+import type { RosterEntry, RosterStaff } from "./daily-roster.server";
+
+/** One editable row, with the values as the form controls hold them. */
+export type RosterDraft = {
+  key: string;
+  staffId: string;
+  kind: RosterEntry["kind"];
+  unit: string;
+  start: string;
+  end: string;
+  /** Only matters when the exit time is later than the entry time, as in 07:00 to 08:00. */
+  endsNextDay: boolean;
+  note: string;
+};
+
+export const entryKindLabels: Record<RosterEntry["kind"], string> = {
+  guard: "Guardia",
+  floating: "Flotante",
+  leave: "LAO",
+  compensatory: "Compensatorio",
+};
+
+export const isAbsence = (kind: RosterEntry["kind"]) => kind === "leave" || kind === "compensatory";
+
+const DAY = 1440;
+const minutesOf = (time: string) => {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+export function formatTime(minute: number): string {
+  const time = minute % DAY;
+  return `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
+}
+
+export function formatHours(minutes: number): string {
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;
+}
+
+export function formatShift(start: number, end: number): string {
+  return `${formatTime(start)} a ${formatTime(end)}${end > DAY ? " del día siguiente" : ""}`;
+}
+
+export const formatDay = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+/** An end at or before the start belongs to the next day, so 07:00 to 07:00 is a 24 h guard. */
+export function minutesFromTimes(start: string, end: string): [number, number] | null {
+  const from = minutesOf(start);
+  const to = minutesOf(end);
+  if (from === null || to === null) return null;
+  return [from, to > from ? to : to + DAY];
+}
+
+/** Guards start at 06:00 or 07:00, so an earlier entry is a relief during the following night. */
+const EARLIEST_START = 6 * 60;
+
+export function shiftMinutes(
+  draft: Pick<RosterDraft, "start" | "end" | "endsNextDay">,
+): [number, number] | null {
+  const start = minutesOf(draft.start);
+  let end = minutesOf(draft.end);
+  if (start === null || end === null) return null;
+  const from = start < EARLIEST_START ? start + DAY : start;
+  while (end <= from) end += DAY;
+  return [from, draft.endsNextDay && end < DAY ? end + DAY : end];
+}
+
+export function draftFromEntry(entry: RosterEntry, key: string): RosterDraft {
+  return {
+    key,
+    staffId: entry.staffId,
+    kind: entry.kind,
+    unit: entry.unit ?? "",
+    start: entry.startMinute === null ? "" : formatTime(entry.startMinute),
+    end: entry.endMinute === null ? "" : formatTime(entry.endMinute),
+    endsNextDay: entry.endMinute! - entry.startMinute! > DAY,
+    note: entry.note ?? "",
+  };
+}
+
+export function entriesFromDrafts(
+  drafts: RosterDraft[],
+): { ok: true; entries: RosterEntry[] } | { ok: false; error: string } {
+  if (!drafts.length) return { ok: false, error: "Agregá al menos un agente." };
+  const entries: RosterEntry[] = [];
+  for (const [index, draft] of drafts.entries()) {
+    const fail = (message: string) => ({
+      ok: false as const,
+      error: `Fila ${index + 1}: ${message}`,
+    });
+    const { staffId, kind } = draft;
+    const unit = draft.unit.trim() || null;
+    const note = draft.note.trim() || null;
+    if (!staffId) return fail("elegí el agente.");
+    if (isAbsence(kind)) {
+      entries.push({ staffId, kind, unit, startMinute: null, endMinute: null, note });
+      continue;
+    }
+    if (!unit) return fail("indicá el móvil.");
+    const minutes = shiftMinutes(draft);
+    if (!minutes) return fail("completá la entrada y la salida.");
+    entries.push({ staffId, kind, unit, startMinute: minutes[0], endMinute: minutes[1], note });
+  }
+  return { ok: true, entries };
+}
+
+/**
+ * Options for the agent picker: active agents plus the ones already in use. The DNI only appears
+ * to tell two equal names apart.
+ */
+export function staffOptions(staff: RosterStaff[], keep: string[] = []) {
+  const counts = new Map<string, number>();
+  for (const { name } of staff) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return staff
+    .filter((item) => item.isActive || keep.includes(item.id))
+    .map(({ id, name, dni }) => ({
+      id,
+      label: counts.get(name) === 1 ? name : `${name} · ${dni}`,
+    }));
+}
+
+export function describeNotice(notice: RosterNotice, name: (staffId: string) => string): string {
+  switch (notice.kind) {
+    case "missing_plan":
+      return `${formatDay(notice.date)}: falta cargar la planificación.`;
+    case "unconfirmed":
+      return `${formatDay(notice.date)}: falta confirmar lo trabajado.`;
+    case "over_threshold":
+      return `${name(notice.staffId)} superó las 160 h del mes por ${formatHours(notice.minutes)}.`;
+    case "pending_activity":
+      return notice.reason === "destination"
+        ? `${formatDay(notice.date)}: el destino del viaje de ${name(notice.staffId)} no está en la lista. Suma 0 h.`
+        : `${formatDay(notice.date)}: falta el horario del viaje o evento de ${name(notice.staffId)}, que coincide con su guardia. Suma 0 h.`;
+    case "compensatory_on_duty":
+      return `${formatDay(notice.date)}: ${name(notice.staffId)} está de guardia y tiene un compensatorio aprobado.`;
+    case "overlap":
+      return `${formatDay(notice.date)}: ${name(notice.staffId)} figura en dos móviles con horarios superpuestos.`;
+  }
+}

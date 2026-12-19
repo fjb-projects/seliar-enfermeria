@@ -15,6 +15,7 @@ describe("private navigation and role presentation", () => {
     expect(safePrivateReturnPath("/coordinacion/compensatorios")).toBe(
       "/coordinacion/compensatorios",
     );
+    expect(safePrivateReturnPath("/coordinacion/parte-diario")).toBe("/coordinacion/parte-diario");
     for (const path of [
       "https://evil.test",
       "//evil.test",

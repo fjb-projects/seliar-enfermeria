@@ -37,7 +37,13 @@ function CoordinationAdminPage() {
       compactLayout
     >
       <CoordinationAdminLayout
-        active={pathname.startsWith("/coordinacion/compensatorios") ? "compensatorios" : "home"}
+        active={
+          pathname.startsWith("/coordinacion/compensatorios")
+            ? "compensatorios"
+            : pathname.startsWith("/coordinacion/parte-diario")
+              ? "parte-diario"
+              : "home"
+        }
       >
         <Outlet />
       </CoordinationAdminLayout>

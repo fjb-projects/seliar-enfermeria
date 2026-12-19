@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Ambulance, Banknote, Menu, UsersRound } from "lucide-react";
+import { Ambulance, Banknote, CalendarDays, Menu, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -13,13 +13,19 @@ import {
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-type CoordinationAdminSection = "home" | "compensatorios" | "users" | "efa";
+type CoordinationAdminSection = "home" | "parte-diario" | "compensatorios" | "users" | "efa";
 const entries = [
   {
     href: "/admin-usuarios",
     label: "Usuarios y accesos",
     icon: UsersRound,
     section: "users" as const,
+  },
+  {
+    href: "/coordinacion/parte-diario",
+    label: "Parte diario",
+    icon: CalendarDays,
+    section: "parte-diario" as const,
   },
   {
     href: "/coordinacion/compensatorios",
