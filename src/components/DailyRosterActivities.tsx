@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { tripMinutes } from "@/lib/compensatory-daily-ledger";
 import {
+  activityMinutes,
+  canEndNextDay,
   formatDay,
   formatHours,
   formatShift,
   formatTime,
-  minutesFromTimes,
   staffOptions,
 } from "@/lib/daily-roster-draft";
 import type { ActivityRecord, DestinationRecord, RosterStaff } from "@/lib/daily-roster.server";
@@ -27,6 +28,7 @@ type Draft = {
   description: string;
   start: string;
   end: string;
+  endsNextDay: boolean;
 };
 
 const emptyDraft: Draft = {
@@ -38,6 +40,7 @@ const emptyDraft: Draft = {
   description: "",
   start: "",
   end: "",
+  endsNextDay: false,
 };
 const toDraft = (activity: ActivityRecord): Draft => ({
   id: activity.id,
@@ -48,6 +51,7 @@ const toDraft = (activity: ActivityRecord): Draft => ({
   description: activity.description ?? "",
   start: activity.startMinute === null ? "" : formatTime(activity.startMinute),
   end: activity.endMinute === null ? "" : formatTime(activity.endMinute),
+  endsNextDay: activity.endMinute !== null && activity.endMinute - activity.startMinute! > 1440,
 });
 
 export function DailyRosterActivities({
@@ -59,6 +63,7 @@ export function DailyRosterActivities({
   api,
   busy,
   run,
+  onDirty,
 }: {
   date: string;
   activities: ActivityRecord[];
@@ -68,10 +73,15 @@ export function DailyRosterActivities({
   api: DailyRosterApi;
   busy: boolean;
   run: RunWrite;
+  onDirty: (dirty: boolean) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [voiding, setVoiding] = useState<{ activity: ActivityRecord; reason: string } | null>(null);
   const [issue, setIssue] = useState("");
+  const schedule = draft && activityMinutes(draft);
+  const pending = draft !== null || voiding !== null;
+  useEffect(() => onDirty(pending), [onDirty, pending]);
+
   const active = activities.filter((activity) => activity.status === "active");
   const destinationOf = (activity: ActivityRecord) =>
     destinations.find((item) => item.id === activity.destinationId);
@@ -82,16 +92,14 @@ export function DailyRosterActivities({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft) return;
-    const { kind, staffId, start, end } = draft;
+    const { kind, staffId } = draft;
     const listed = kind === "trip" && draft.destinationId && draft.destinationId !== OTHER;
     const description = listed ? null : draft.description.trim() || null;
     if (!staffId) return setIssue("Elegí el agente.");
     if (kind === "trip" && !draft.destinationId) return setIssue("Elegí el destino.");
     if (!listed && !description)
       return setIssue(kind === "trip" ? "Escribí el destino." : "Escribí el evento.");
-    if (!start && end) return setIssue("Indicá también la hora de salida.");
-    const both = start && end ? minutesFromTimes(start, end) : null;
-    const startMinute = both?.[0] ?? (start ? minutesFromTimes(start, start)![0] : null);
+    if (!schedule) return setIssue("Indicá también la hora de salida.");
     setIssue("");
     const data = {
       id: draft.id,
@@ -101,8 +109,7 @@ export function DailyRosterActivities({
       kind,
       destinationId: listed ? draft.destinationId : null,
       description,
-      startMinute,
-      endMinute: both?.[1] ?? null,
+      ...schedule,
     };
     const ok = await run(
       "activity",
@@ -175,7 +182,7 @@ export function DailyRosterActivities({
                     {activity.kind === "trip" && !destination && ". Falta agregarlo a la lista"}
                     {activity.startMinute !== null &&
                       (activity.endMinute === null
-                        ? `, salió ${formatTime(activity.startMinute)}`
+                        ? `, salida ${formatTime(activity.startMinute)}${activity.startMinute >= 1440 ? " del día siguiente" : ""}`
                         : `, de ${formatShift(activity.startMinute, activity.endMinute)}`)}
                   </p>
                 </div>
@@ -333,8 +340,29 @@ export function DailyRosterActivities({
           </div>
           <p className="max-w-[70ch] text-xs text-muted-foreground">
             Cargá el horario si coincide con una guardia del agente: solo suma la parte que queda
-            afuera. Un regreso anterior a la salida se toma como del día siguiente.
+            afuera. Una salida antes de las 06:00 es de la madrugada siguiente al {formatDay(date)}.
           </p>
+          {schedule && schedule.startMinute !== null && (
+            <div className="flex flex-wrap items-center gap-x-4 text-sm">
+              <p>
+                {schedule.endMinute === null
+                  ? `Salida ${formatTime(schedule.startMinute)}${schedule.startMinute >= 1440 ? " del día siguiente" : ""}, sin regreso.`
+                  : `${formatHours(schedule.endMinute - schedule.startMinute)}, de ${formatShift(schedule.startMinute, schedule.endMinute)}.`}
+              </p>
+              {draft.end && canEndNextDay(draft) && (
+                <label className="inline-flex min-h-11 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={draft.endsNextDay}
+                    disabled={busy}
+                    onChange={(event) => change({ endsNextDay: event.currentTarget.checked })}
+                  />
+                  Regresa al día siguiente
+                </label>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="min-h-11" disabled={busy}>
               {busy ? "Guardando…" : draft.kind === "trip" ? "Guardar viaje" : "Guardar evento"}

@@ -63,16 +63,21 @@ export function DailyRosterDay({
   const [reason, setReason] = useState("");
   const [issue, setIssue] = useState("");
   const [copying, setCopying] = useState(false);
+  const [edited, setEdited] = useState(false);
   const sourceDate = addOperationalDays(date, -4);
   const locked = busy || copying;
 
+  const markEdited = (value: boolean) => {
+    setEdited(value);
+    onDirty(value);
+  };
   // Mounted again after every save and every change of date: nothing is pending at that point.
   useEffect(() => onDirty(false), [onDirty]);
 
   function change(next: RosterDraft[]) {
     setRows(next);
     setIssue("");
-    onDirty(true);
+    markEdited(true);
   }
 
   function addRow() {
@@ -108,11 +113,12 @@ export function DailyRosterDay({
   }
 
   function startMode(next: Mode, entries: RosterEntry[]) {
+    if (edited && !window.confirm("Hay cambios sin guardar. ¿Querés descartarlos?")) return;
     setMode(next);
     setRows(toDrafts(entries));
     setReason("");
     setIssue("");
-    onDirty(false);
+    markEdited(false);
   }
 
   async function save(event: FormEvent) {
@@ -284,7 +290,7 @@ export function DailyRosterDay({
               disabled={locked}
               onChange={(event) => {
                 setReason(event.currentTarget.value);
-                onDirty(true);
+                markEdited(true);
               }}
             />
           </div>

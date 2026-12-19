@@ -12,9 +12,13 @@ export type RosterNotice =
       activityId: string;
       reason: PendingActivity["reason"];
     }
-  | { kind: "compensatory_on_duty" | "overlap"; staffId: string; date: string };
+  | { kind: "compensatory_on_duty" | "overlap"; staffId: string; date: string }
+  | { kind: "holiday_hours"; agents: number; minutes: number };
 
 type NoticeInput = {
+  /** First loaded date, some days before the month. */
+  from: string;
+  inUseSince: string | null;
   first: string;
   last: string;
   today: string;
@@ -37,11 +41,11 @@ export function buildRosterNotices(input: NoticeInput): RosterNotice[] {
   const byDate = new Map(rosters.map((roster) => [roster.date, roster]));
 
   // Dates before the first loaded roster are not missing: the roster was not in use yet.
-  const start = rosters[0]?.date;
-  if (start) {
+  const { inUseSince } = input;
+  if (inUseSince) {
     const tomorrow = addOperationalDays(input.today, 1);
     const end = tomorrow < input.last ? tomorrow : input.last;
-    let date = start > input.first ? start : input.first;
+    let date = inUseSince > input.from ? inUseSince : input.from;
     for (; date <= end; date = addOperationalDays(date, 1)) {
       const roster = byDate.get(date);
       if (!roster) notices.push({ kind: "missing_plan", date });
@@ -68,28 +72,43 @@ export function buildRosterNotices(input: NoticeInput): RosterNotice[] {
       });
   }
 
+  const onHoliday = input.agents.flatMap(({ confirmed }) => confirmed?.holidayMinutes || []);
+  if (onHoliday.length)
+    notices.push({
+      kind: "holiday_hours",
+      agents: onHoliday.length,
+      minutes: onHoliday.reduce((sum, minutes) => sum + minutes, 0),
+    });
+
   for (const { staffId, date } of input.approvedCompensatories)
     if (byDate.get(date)?.entries.some((entry) => entry.staffId === staffId && onDuty(entry)))
       notices.push({ kind: "compensatory_on_duty", staffId, date });
 
-  for (const roster of rosters) {
-    if (roster.date < input.first || roster.date > input.last) continue;
-    const guards = roster.entries.filter((entry) => entry.kind === "guard");
-    const overlapping = new Set(
-      guards.flatMap((a, index) =>
-        guards
-          .slice(index + 1)
-          .filter(
-            (b) =>
-              a.staffId === b.staffId &&
-              a.startMinute! < b.endMinute! &&
-              b.startMinute! < a.endMinute!,
-          )
-          .map(() => a.staffId),
-      ),
-    );
-    for (const staffId of overlapping)
-      notices.push({ kind: "overlap", staffId, date: roster.date });
-  }
-  return notices;
+  // Compared in absolute time: a guard that runs late can overlap one of the next date.
+  const guards = rosters.flatMap((roster) =>
+    roster.entries
+      .filter((entry) => entry.kind === "guard")
+      .map((entry) => {
+        const midnight = Date.parse(`${roster.date}T00:00:00Z`) / 60_000;
+        return {
+          staffId: entry.staffId,
+          date: roster.date,
+          start: midnight + entry.startMinute!,
+          end: midnight + entry.endMinute!,
+        };
+      }),
+  );
+  const overlaps = new Map<string, RosterNotice>();
+  guards.forEach((a, index) => {
+    for (const b of guards.slice(index + 1)) {
+      if (a.staffId !== b.staffId || a.start >= b.end || b.start >= a.end) continue;
+      if (b.date < input.first || b.date > input.last) continue;
+      overlaps.set(`${b.staffId}:${b.date}`, {
+        kind: "overlap",
+        staffId: b.staffId,
+        date: b.date,
+      });
+    }
+  });
+  return [...notices, ...overlaps.values()];
 }

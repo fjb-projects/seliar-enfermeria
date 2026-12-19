@@ -76,7 +76,7 @@ CREATE TABLE "staff_extra_activity" (
 	CONSTRAINT "staff_extra_activity_status_allowed" CHECK ("staff_extra_activity"."status" in ('active', 'void')),
 	CONSTRAINT "staff_extra_activity_shape" CHECK (("staff_extra_activity"."kind" = 'trip' and ("staff_extra_activity"."destination_id" is not null or "staff_extra_activity"."description" is not null)) or ("staff_extra_activity"."kind" = 'event' and "staff_extra_activity"."destination_id" is null and "staff_extra_activity"."description" is not null)),
 	CONSTRAINT "staff_extra_activity_description_length" CHECK ("staff_extra_activity"."description" is null or char_length(btrim("staff_extra_activity"."description")) between 1 and 120),
-	CONSTRAINT "staff_extra_activity_times_valid" CHECK (("staff_extra_activity"."start_minute" is null and "staff_extra_activity"."end_minute" is null) or ("staff_extra_activity"."start_minute" is not null and "staff_extra_activity"."start_minute" between 0 and 1439 and ("staff_extra_activity"."end_minute" is null or ("staff_extra_activity"."end_minute" > "staff_extra_activity"."start_minute" and "staff_extra_activity"."end_minute" <= 4320)))),
+	CONSTRAINT "staff_extra_activity_times_valid" CHECK (("staff_extra_activity"."start_minute" is null and "staff_extra_activity"."end_minute" is null) or ("staff_extra_activity"."start_minute" is not null and "staff_extra_activity"."start_minute" between 0 and 2879 and ("staff_extra_activity"."end_minute" is null or ("staff_extra_activity"."end_minute" > "staff_extra_activity"."start_minute" and "staff_extra_activity"."end_minute" <= 4320)))),
 	CONSTRAINT "staff_extra_activity_version_positive" CHECK ("staff_extra_activity"."version" > 0)
 );
 --> statement-breakpoint

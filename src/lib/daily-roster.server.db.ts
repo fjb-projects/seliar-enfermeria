@@ -156,6 +156,14 @@ export function createDailyRosterStore(
                 }) as RosterRecord,
             );
           },
+          async firstRosterDate() {
+            const rows = await db
+              .select({ date: dailyRoster.date })
+              .from(dailyRoster)
+              .orderBy(asc(dailyRoster.date))
+              .limit(1);
+            return rows[0]?.date ?? null;
+          },
           async insertRoster(roster) {
             const { planned: _planned, worked: _worked, ...row } = roster;
             await db.insert(dailyRoster).values(row);

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  activityMinutes,
   describeNotice,
   draftFromEntry,
   entriesFromDrafts,
   formatHours,
   formatShift,
-  minutesFromTimes,
   shiftMinutes,
   staffOptions,
   type RosterDraft,
@@ -25,10 +25,22 @@ const draft = (overrides: Partial<RosterDraft> = {}): RosterDraft => ({
 
 describe("roster draft", () => {
   it("reads an exit at or before the entry as the next day", () => {
-    expect(minutesFromTimes("07:00", "07:00")).toEqual([420, 1860]);
-    expect(minutesFromTimes("20:00", "08:00")).toEqual([1200, 1920]);
-    expect(minutesFromTimes("06:00", "14:00")).toEqual([360, 840]);
-    expect(minutesFromTimes("", "14:00")).toBeNull();
+    const times = (start: string, end: string) => shiftMinutes({ start, end, endsNextDay: false });
+    expect(times("07:00", "07:00")).toEqual([420, 1860]);
+    expect(times("20:00", "08:00")).toEqual([1200, 1920]);
+    expect(times("06:00", "14:00")).toEqual([360, 840]);
+    expect(times("", "14:00")).toBeNull();
+  });
+
+  it("reads the schedule of a trip like the one of a guard", () => {
+    const times = (start: string, end: string, endsNextDay = false) =>
+      activityMinutes({ start, end, endsNextDay });
+    expect(times("", "")).toEqual({ startMinute: null, endMinute: null });
+    expect(times("22:00", "")).toEqual({ startMinute: 1320, endMinute: null });
+    expect(times("02:00", "06:00")).toEqual({ startMinute: 1560, endMinute: 1800 });
+    expect(times("02:00", "")).toEqual({ startMinute: 1560, endMinute: null });
+    expect(times("08:00", "10:00", true)).toEqual({ startMinute: 480, endMinute: 2040 });
+    expect(times("", "10:00")).toBeNull();
   });
 
   it("converts rows to entries and back without changes", () => {
@@ -127,6 +139,7 @@ it("describes every notice with its agent and date", () => {
       },
       { kind: "compensatory_on_duty" as const, staffId: "a", date },
       { kind: "overlap" as const, staffId: "a", date },
+      { kind: "holiday_hours" as const, agents: 2, minutes: 2040 },
     ].map((notice) => describeNotice(notice, name)),
   ).toEqual([
     "02/03: falta cargar la planificación.",
@@ -134,6 +147,7 @@ it("describes every notice with its agent and date", () => {
     "Agente A superó las 160 h del mes por 8 h.",
     "02/03: el destino del viaje de Agente A no está en la lista. Suma 0 h.",
     "02/03: Agente A está de guardia y tiene un compensatorio aprobado.",
-    "02/03: Agente A figura en dos móviles con horarios superpuestos.",
+    "02/03: Agente A tiene dos guardias con horarios superpuestos.",
+    "2 agentes suman 34 h por guardias en feriado.",
   ]);
 });

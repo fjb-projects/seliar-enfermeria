@@ -10359,7 +10359,7 @@
         },
         "staff_extra_activity_times_valid": {
           "name": "staff_extra_activity_times_valid",
-          "value": "(\"staff_extra_activity\".\"start_minute\" is null and \"staff_extra_activity\".\"end_minute\" is null) or (\"staff_extra_activity\".\"start_minute\" is not null and \"staff_extra_activity\".\"start_minute\" between 0 and 1439 and (\"staff_extra_activity\".\"end_minute\" is null or (\"staff_extra_activity\".\"end_minute\" > \"staff_extra_activity\".\"start_minute\" and \"staff_extra_activity\".\"end_minute\" <= 4320)))"
+          "value": "(\"staff_extra_activity\".\"start_minute\" is null and \"staff_extra_activity\".\"end_minute\" is null) or (\"staff_extra_activity\".\"start_minute\" is not null and \"staff_extra_activity\".\"start_minute\" between 0 and 2879 and (\"staff_extra_activity\".\"end_minute\" is null or (\"staff_extra_activity\".\"end_minute\" > \"staff_extra_activity\".\"start_minute\" and \"staff_extra_activity\".\"end_minute\" <= 4320)))"
         },
         "staff_extra_activity_version_positive": {
           "name": "staff_extra_activity_version_positive",
