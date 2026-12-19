@@ -82,6 +82,16 @@ export const dailyRosterSchemas = {
     })
     .strict(),
   removeHoliday: z.object({ ...operation, id }).strict(),
+  closeMonth: z
+    .object({
+      ...operation,
+      year: z.number().int().min(2027).max(9999),
+      month: z.number().int().min(1).max(12),
+      staffId: id,
+      externalTakenMinutes: z.number().int().min(0).max(100_000),
+      expectedGeneratedMinutes: z.number().int().min(0),
+    })
+    .strict(),
 };
 
 const getService = createServerOnlyFn(
@@ -99,6 +109,14 @@ export const getRosterDay = createServerFn({ method: "GET" })
 export const getRosterMonth = createServerFn({ method: "GET" })
   .validator((data: unknown) => dailyRosterSchemas.month.parse(data))
   .handler(async ({ data }) => (await getService()).getMonth(await adminId(), data));
+
+export const getRosterClosing = createServerFn({ method: "GET" })
+  .validator((data: unknown) => dailyRosterSchemas.month.parse(data))
+  .handler(async ({ data }) => (await getService()).getClosing(await adminId(), data));
+
+export const closeRosterAgentMonth = createServerFn({ method: "POST" })
+  .validator((data: unknown) => dailyRosterSchemas.closeMonth.parse(data))
+  .handler(async ({ data }) => (await getService()).closeAgentMonth(await adminId(), data));
 
 export const saveRosterPlan = createServerFn({ method: "POST" })
   .validator((data: unknown) => dailyRosterSchemas.plan.parse(data))

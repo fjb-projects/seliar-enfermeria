@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import {
+  activityEndMinute,
   computeMonthlyLedger,
   type AgentLedger,
   type LedgerActivity,
   type LedgerEntry,
   type RosterEntryKind,
 } from "./compensatory-daily-ledger";
+import { buildClosingReason } from "./daily-roster-closing";
 import { buildRosterNotices, type RosterNotice } from "./daily-roster-notices";
 import { addOperationalDays, getOperationalDate } from "./efa-staffing-plan.date";
 
@@ -58,7 +60,21 @@ export type HolidayRecord = {
   kind: "holiday" | "non_working";
 };
 export type ApprovedCompensatory = { staffId: string; date: string };
-export type RosterStaff = { id: string; dni: string; name: string; isActive: boolean };
+export type RosterStaff = {
+  id: string;
+  dni: string;
+  name: string;
+  isActive: boolean;
+  balanceMinutes: number;
+};
+/** Active compensatory period of one agent and month. */
+export type MonthPeriod = {
+  id: string;
+  staffId: string;
+  origin: "manual" | "daily_roster";
+  generatedMinutes: number;
+  externalTakenMinutes: number;
+};
 export type RosterAuditRecord = {
   id: string;
   entity: "roster" | "activity" | "destination" | "holiday";
@@ -106,6 +122,24 @@ export interface DailyRosterTransaction {
   insertHoliday(holiday: HolidayRecord): Promise<void>;
   deleteHoliday(id: string): Promise<void>;
   listApprovedCompensatories(from: string, to: string): Promise<ApprovedCompensatory[]>;
+  listMonthPeriods(year: number, month: number): Promise<MonthPeriod[]>;
+  /** Agents and months registered from the roster and not reverted. */
+  listClosedMonths(): Promise<{ staffId: string; year: number; month: number }[]>;
+  /** Registers the period in the compensatory bank, inside this same transaction. */
+  recordPeriod(
+    userId: string,
+    period: {
+      operationId: string;
+      staffId: string;
+      year: number;
+      month: number;
+      generatedMinutes: number;
+      externalTakenMinutes: number;
+      annualNetMinutes: null;
+      reason: string;
+      origin: "daily_roster";
+    },
+  ): Promise<{ id: string }>;
 }
 export interface DailyRosterStore {
   transaction<T>(work: (tx: DailyRosterTransaction) => Promise<T>): Promise<T>;
@@ -141,10 +175,43 @@ export type RosterMonthView = {
   staff: RosterStaff[];
 };
 
+export type RosterClosingBlocker =
+  | { kind: "before_start" | "month_running" }
+  | { kind: "unconfirmed"; date: string }
+  | { kind: "pending_activity"; staffId: string; date: string };
+export type RosterClosingAgent = {
+  staffId: string;
+  ledger: Omit<AgentLedger, "staffId" | "credited" | "pending">;
+  /** Dates loaded as compensatory without a request in the app: they may be taken outside it. */
+  compensatoryDates: string[];
+  period: MonthPeriod | null;
+};
+export type RosterClosingView = {
+  year: number;
+  month: number;
+  blockers: RosterClosingBlocker[];
+  agents: RosterClosingAgent[];
+  staff: RosterStaff[];
+};
+
 type Operation = { clientOperationId: string };
 
 const DAY = 1440;
 const MAX_ENTRIES = 200;
+/** Months are closed from the roster since January 2027; 2026 keeps its own records. */
+const FIRST_CLOSING_MONTH = "2027-01";
+/** One writer at a time among roster changes and closings. */
+const LEDGER_LOCK = "daily-roster-ledger";
+
+const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, "0")}`;
+const emptyLedger = {
+  guardMinutes: 0,
+  excessMinutes: 0,
+  holidayMinutes: 0,
+  tripMinutes: 0,
+  eventMinutes: 0,
+  generatedMinutes: 0,
+};
 
 const currentEntries = (roster: RosterRecord) =>
   roster.status === "confirmed" ? roster.worked : roster.planned;
@@ -210,6 +277,15 @@ const rosterState = ({ date, status, version, planned, worked }: RosterRecord) =
   planned,
   worked,
 });
+
+/** A guard lasts up to the next day, and a trip of up to three days before can overlap it. */
+const datesReachedByRoster = (date: string) =>
+  [-3, 0, 1].map((offset) => addOperationalDays(date, offset));
+/** A departure in the small hours belongs to the next date. */
+const datesReachedByActivities = (...activities: (ActivityRecord | null)[]) =>
+  activities.flatMap((activity) =>
+    activity ? [activity.date, addOperationalDays(activity.date, 1)] : [],
+  );
 
 /** True once the last guard of the date has ended, in Argentina time (UTC-3, no DST). */
 export function hasRosterEnded(date: string, entries: RosterEntry[], now: Date): boolean {
@@ -286,6 +362,140 @@ export function createDailyRosterService(
       throw new Error("Otra persona cambió estos datos. Actualizá la página y revisá.");
   }
 
+  async function loadMonth(tx: DailyRosterTransaction, year: number, month: number) {
+    const first = `${monthKey(year, month)}-01`;
+    const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    assertDate(first);
+    // Guards from the last day before and trips that run into the next month need the margin.
+    // The week before also keeps its pending dates in sight when a new month starts.
+    const from = addOperationalDays(first, -7);
+    const to = addOperationalDays(last, 3);
+    const rosters = await tx.listRosters(from, to);
+    const activities = (await tx.listActivities(from, last)).filter(
+      (activity) => activity.status === "active",
+    );
+    const destinations = await tx.listDestinations();
+    const holidays = await tx.listHolidays(`${year}-01-01`, `${year}-12-31`);
+    const distances = new Map(destinations.map((item) => [item.id, item.distanceKm]));
+    const ledgerActivities = activities.map((activity): LedgerActivity => ({
+      ...activity,
+      distanceKm: activity.destinationId ? (distances.get(activity.destinationId) ?? null) : null,
+    }));
+    const confirmedDates = new Set(
+      rosters.filter((roster) => roster.status === "confirmed").map((roster) => roster.date),
+    );
+    const entriesWhere = (include: (date: string) => boolean) =>
+      rosters
+        .filter((roster) => include(roster.date))
+        .flatMap((roster) =>
+          currentEntries(roster).map((entry): LedgerEntry => ({ ...entry, date: roster.date })),
+        );
+    const ledger = (dates: Set<string> | null) =>
+      computeMonthlyLedger({
+        year,
+        month,
+        entries: entriesWhere((date) => !dates || dates.has(date)),
+        uncountedEntries: entriesWhere((date) => !!dates && !dates.has(date)),
+        activities: ledgerActivities.filter((activity) => !dates || dates.has(activity.date)),
+        holidays: holidays.map((holiday) => holiday.date),
+      });
+    const compensatories = rosters
+      .filter(({ date }) => date >= first && date <= last && confirmedDates.has(date))
+      .flatMap((roster) =>
+        roster.worked
+          .filter((entry) => entry.kind === "compensatory")
+          .map(({ staffId }) => ({ staffId, date: roster.date })),
+      );
+    return {
+      first,
+      last,
+      from,
+      rosters,
+      compensatories,
+      activities,
+      ledgerActivities,
+      destinations,
+      holidays,
+      confirmedDates,
+      confirmed: () => ledger(confirmedDates),
+      projected: () => ledger(null),
+    };
+  }
+
+  /**
+   * Runs a change and refuses it when it alters the month of an agent who is already registered.
+   * `dates` are the ones the change can reach; null means any.
+   */
+  async function keepClosedMonths(
+    tx: DailyRosterTransaction,
+    dates: string[] | null,
+    change: () => Promise<void>,
+  ) {
+    await tx.lock(LEDGER_LOCK);
+    const reached = dates && new Set(dates.map((date) => date.slice(0, 7)));
+    const closed = (await tx.listClosedMonths()).filter(
+      (item) => !reached || reached.has(monthKey(item.year, item.month)),
+    );
+    if (!closed.length) return change();
+    const months = new Map(closed.map((item) => [monthKey(item.year, item.month), item]));
+    const snapshot = async () => {
+      const ledgers = new Map<string, string>();
+      for (const [key, { year, month }] of months) {
+        const data = await loadMonth(tx, year, month);
+        for (const item of data.confirmed())
+          ledgers.set(`${key}:${item.staffId}`, JSON.stringify(item));
+        // Their hours were entered by hand when closing, so the dates count as part of the month.
+        for (const { staffId, date } of data.compensatories) {
+          const agent = `${key}:${staffId}`;
+          ledgers.set(agent, `${ledgers.get(agent) ?? ""} ${date}`);
+        }
+      }
+      return ledgers;
+    };
+    const before = await snapshot();
+    await change();
+    const after = await snapshot();
+    const altered = closed.filter((item) => {
+      const key = `${monthKey(item.year, item.month)}:${item.staffId}`;
+      return before.get(key) !== after.get(key);
+    });
+    if (!altered.length) return;
+    const names = new Map((await tx.listStaff()).map((staff) => [staff.id, staff.name]));
+    const list = altered.map(
+      ({ staffId, year, month }) =>
+        `${names.get(staffId)} (${String(month).padStart(2, "0")}/${year})`,
+    );
+    throw new Error(
+      `El cambio modifica meses ya cerrados: ${list.join("; ")}. Revertí esos cierres antes de corregir.`,
+    );
+  }
+
+  async function closingBlockers(
+    tx: DailyRosterTransaction,
+    data: Awaited<ReturnType<typeof loadMonth>>,
+  ): Promise<RosterClosingBlocker[]> {
+    const { first, last, confirmedDates } = data;
+    if (first.slice(0, 7) < FIRST_CLOSING_MONTH) return [{ kind: "before_start" }];
+    if (getOperationalDate(await tx.databaseNow()) <= last) return [{ kind: "month_running" }];
+    // The last guard of the previous month runs into this one, and a trip of the last days can
+    // overlap a guard of the next one.
+    let end = last;
+    for (const activity of data.ledgerActivities) {
+      if (activity.date < first) continue;
+      const days = Math.ceil(activityEndMinute(activity) / DAY) - 1;
+      const until = addOperationalDays(activity.date, Math.max(0, days));
+      if (until > end) end = until;
+    }
+    const blockers: RosterClosingBlocker[] = [];
+    for (let date = addOperationalDays(first, -1); date <= end; date = addOperationalDays(date, 1))
+      if (!confirmedDates.has(date)) blockers.push({ kind: "unconfirmed", date });
+    const dates = new Map(data.activities.map((activity) => [activity.id, activity.date]));
+    for (const { staffId, pending } of data.projected())
+      for (const { activityId } of pending)
+        blockers.push({ kind: "pending_activity", staffId, date: dates.get(activityId)! });
+    return blockers;
+  }
+
   const staffIds = async (tx: DailyRosterTransaction) =>
     new Set((await tx.listStaff()).map((staff) => staff.id));
 
@@ -333,50 +543,13 @@ export function createDailyRosterService(
       userId: string,
       { year, month }: { year: number; month: number },
     ): Promise<RosterMonthView> {
-      const first = `${year}-${String(month).padStart(2, "0")}-01`;
-      const last = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-      assertDate(first);
-      // Guards from the last day before and trips that run into the next month need the margin.
-      // The week before also keeps its pending dates in sight when a new month starts.
-      const from = addOperationalDays(first, -7);
-      const to = addOperationalDays(last, 3);
       return store.transaction(async (tx) => {
         await authorize(tx, userId);
         const now = await tx.databaseNow();
-        const rosters = await tx.listRosters(from, to);
-        const activities = (await tx.listActivities(from, last)).filter(
-          (activity) => activity.status === "active",
-        );
-        const destinations = await tx.listDestinations();
-        const holidays = await tx.listHolidays(`${year}-01-01`, `${year}-12-31`);
-        const distances = new Map(destinations.map((item) => [item.id, item.distanceKm]));
-        const confirmedDates = new Set(
-          rosters.filter((roster) => roster.status === "confirmed").map((roster) => roster.date),
-        );
-        const entriesWhere = (include: (date: string) => boolean) =>
-          rosters
-            .filter((roster) => include(roster.date))
-            .flatMap((roster) =>
-              currentEntries(roster).map((entry): LedgerEntry => ({ ...entry, date: roster.date })),
-            );
-        const ledger = (dates: Set<string> | null) =>
-          computeMonthlyLedger({
-            year,
-            month,
-            entries: entriesWhere((date) => !dates || dates.has(date)),
-            uncountedEntries: entriesWhere((date) => !!dates && !dates.has(date)),
-            activities: activities
-              .filter((activity) => !dates || dates.has(activity.date))
-              .map((activity): LedgerActivity => ({
-                ...activity,
-                distanceKm: activity.destinationId
-                  ? (distances.get(activity.destinationId) ?? null)
-                  : null,
-              })),
-            holidays: holidays.map((holiday) => holiday.date),
-          });
-        const confirmed = new Map(ledger(confirmedDates).map((item) => [item.staffId, item]));
-        const agents = ledger(null).map((projected): AgentMonthView => ({
+        const { first, last, from, rosters, activities, destinations, holidays, ...ledgers } =
+          await loadMonth(tx, year, month);
+        const confirmed = new Map(ledgers.confirmed().map((item) => [item.staffId, item]));
+        const agents = ledgers.projected().map((projected): AgentMonthView => ({
           staffId: projected.staffId,
           confirmed: confirmed.get(projected.staffId) ?? null,
           projected,
@@ -413,6 +586,106 @@ export function createDailyRosterService(
       });
     },
 
+    async getClosing(
+      userId: string,
+      { year, month }: { year: number; month: number },
+    ): Promise<RosterClosingView> {
+      return store.transaction(async (tx) => {
+        await authorize(tx, userId);
+        const data = await loadMonth(tx, year, month);
+        const { first, last } = data;
+        const ledgers = new Map(data.confirmed().map((item) => [item.staffId, item]));
+        const periods = new Map(
+          (await tx.listMonthPeriods(year, month)).map((period) => [period.staffId, period]),
+        );
+        const inApp = new Set(
+          (await tx.listApprovedCompensatories(first, last)).map(
+            ({ staffId, date }) => `${staffId}:${date}`,
+          ),
+        );
+        const compensatories = data.compensatories.filter(
+          ({ staffId, date }) => !inApp.has(`${staffId}:${date}`),
+        );
+        const staffIds = new Set([
+          ...ledgers.keys(),
+          ...compensatories.map((item) => item.staffId),
+        ]);
+        return {
+          year,
+          month,
+          blockers: await closingBlockers(tx, data),
+          agents: [...staffIds].map((staffId): RosterClosingAgent => {
+            const {
+              credited: _credited,
+              pending: _pending,
+              ...ledger
+            } = ledgers.get(staffId) ?? {
+              ...emptyLedger,
+              credited: [],
+              pending: [],
+            };
+            return {
+              staffId,
+              ledger,
+              compensatoryDates: [
+                ...new Set(
+                  compensatories.flatMap((item) => (item.staffId === staffId ? item.date : [])),
+                ),
+              ],
+              period: periods.get(staffId) ?? null,
+            };
+          }),
+          staff: await tx.listStaff(),
+        };
+      });
+    },
+
+    /** Registers one agent's month. The hours come from the rosters, never from the request. */
+    async closeAgentMonth(
+      userId: string,
+      input: Operation & {
+        year: number;
+        month: number;
+        staffId: string;
+        externalTakenMinutes: number;
+        /** What the preview showed: a difference means that somebody changed the rosters. */
+        expectedGeneratedMinutes: number;
+      },
+    ): Promise<{ id: string }> {
+      const { year, month, staffId, externalTakenMinutes } = input;
+      if (!Number.isSafeInteger(externalTakenMinutes) || externalTakenMinutes < 0)
+        throw new Error("Las horas tomadas fuera de la app deben ser un número positivo o cero.");
+      return store.transaction(async (tx) => {
+        await authorize(tx, userId);
+        await tx.lock(LEDGER_LOCK);
+        const data = await loadMonth(tx, year, month);
+        if ((await closingBlockers(tx, data)).length)
+          throw new Error("El mes todavía no se puede cerrar: revisá lo que falta.");
+        const ledger = data.confirmed().find((item) => item.staffId === staffId);
+        const generatedMinutes = ledger?.generatedMinutes ?? 0;
+        if (generatedMinutes !== input.expectedGeneratedMinutes)
+          throw new Error("Las horas del agente cambiaron: actualizá el cierre y revisalo.");
+        return tx.recordPeriod(userId, {
+          operationId: input.clientOperationId,
+          staffId,
+          year,
+          month,
+          generatedMinutes,
+          externalTakenMinutes,
+          annualNetMinutes: null,
+          reason: buildClosingReason({
+            year,
+            month,
+            ledger: ledger ?? { ...emptyLedger, staffId, credited: [], pending: [] },
+            externalTakenMinutes,
+            activities: data.activities,
+            destinations: data.destinations,
+          }),
+          origin: "daily_roster",
+        });
+      });
+    },
+
     async savePlan(
       userId: string,
       input: Operation & { date: string; expectedVersion: number | null; entries: RosterEntry[] },
@@ -435,7 +708,9 @@ export function createDailyRosterService(
           planned,
           worked: [],
         };
-        await (before ? tx.updateRoster(after) : tx.insertRoster(after));
+        await keepClosedMonths(tx, datesReachedByRoster(input.date), () =>
+          before ? tx.updateRoster(after) : tx.insertRoster(after),
+        );
         await audit({
           entity: "roster",
           entityId: after.id,
@@ -477,7 +752,7 @@ export function createDailyRosterService(
           confirmedAt: now,
           worked,
         };
-        await tx.updateRoster(after);
+        await keepClosedMonths(tx, datesReachedByRoster(input.date), () => tx.updateRoster(after));
         await audit({
           entity: "roster",
           entityId: after.id,
@@ -514,7 +789,9 @@ export function createDailyRosterService(
           version: (before?.version ?? 0) + 1,
           createdByUserId: before?.createdByUserId ?? userId,
         };
-        await (before ? tx.updateActivity(after) : tx.insertActivity(after));
+        await keepClosedMonths(tx, datesReachedByActivities(before, after), () =>
+          before ? tx.updateActivity(after) : tx.insertActivity(after),
+        );
         await audit({
           entity: "activity",
           entityId: after.id,
@@ -536,7 +813,9 @@ export function createDailyRosterService(
         assertVersion(before, input.expectedVersion);
         const reason = requiredReason(input.reason);
         const after: ActivityRecord = { ...before, status: "void", version: before.version + 1 };
-        await tx.updateActivity(after);
+        await keepClosedMonths(tx, datesReachedByActivities(before), () =>
+          tx.updateActivity(after),
+        );
         await audit({
           entity: "activity",
           entityId: after.id,
@@ -584,7 +863,9 @@ export function createDailyRosterService(
           distanceKm: input.distanceKm,
           version: (before?.version ?? 0) + 1,
         };
-        await (before ? tx.updateDestination(after) : tx.insertDestination(after));
+        await keepClosedMonths(tx, before ? null : [], () =>
+          before ? tx.updateDestination(after) : tx.insertDestination(after),
+        );
         await audit({
           entity: "destination",
           entityId: after.id,
@@ -609,7 +890,7 @@ export function createDailyRosterService(
         const name = cleanText(input.name, 120, "El nombre");
         if (!name) throw new Error("Indicá el nombre del feriado.");
         const holiday: HolidayRecord = { id: newId(), date: input.date, name, kind: input.kind };
-        await tx.insertHoliday(holiday);
+        await keepClosedMonths(tx, [holiday.date], () => tx.insertHoliday(holiday));
         await audit({
           entity: "holiday",
           entityId: holiday.id,
@@ -626,7 +907,7 @@ export function createDailyRosterService(
       return write(userId, "roster_holiday_remove", input, async ({ tx, audit }) => {
         const holiday = await tx.findHoliday(input.id);
         if (!holiday) throw new Error("No se encontró el feriado.");
-        await tx.deleteHoliday(holiday.id);
+        await keepClosedMonths(tx, [holiday.date], () => tx.deleteHoliday(holiday.id));
         await audit({
           entity: "holiday",
           entityId: holiday.id,

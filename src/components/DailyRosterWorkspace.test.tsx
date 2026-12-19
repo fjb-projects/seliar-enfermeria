@@ -25,6 +25,7 @@ const ledger = {
   tripMinutes: 0,
   eventMinutes: 0,
   generatedMinutes: 960,
+  credited: [],
   pending: [],
 };
 const month: RosterMonthView = {
@@ -40,8 +41,8 @@ const month: RosterMonthView = {
   holidays: [],
   destinations: [],
   staff: [
-    { id: "a", dni: "11111111", name: "Agente A", isActive: true },
-    { id: "b", dni: "22222222", name: "Agente B", isActive: true },
+    { id: "a", dni: "11111111", name: "Agente A", isActive: true, balanceMinutes: 0 },
+    { id: "b", dni: "22222222", name: "Agente B", isActive: true, balanceMinutes: 0 },
   ],
 };
 const entry: RosterEntry = {

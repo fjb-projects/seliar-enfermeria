@@ -54,6 +54,7 @@ export type AgentLedger = {
   tripMinutes: number;
   eventMinutes: number;
   generatedMinutes: number;
+  credited: { activityId: string; minutes: number }[];
   pending: PendingActivity[];
 };
 
@@ -98,6 +99,18 @@ function dutyIntervals(entries: LedgerEntry[]): Interval[] {
       return [[day + entry.startMinute, day + entry.endMinute]];
     }),
   );
+}
+
+const fixedMinutes = ({ kind, distanceKm }: LedgerActivity) =>
+  kind === "trip" ? tripMinutes(distanceKm!) : EVENT_DEFAULT_MINUTES;
+
+/** Last minute, from the midnight of its date, in which a trip or event can overlap a guard. */
+export function activityEndMinute(activity: LedgerActivity): number {
+  const { startMinute, endMinute } = activity;
+  if (startMinute === null) return DAY;
+  if (endMinute !== null) return endMinute;
+  const known = activity.kind === "event" || activity.distanceKm !== null;
+  return startMinute + (known ? fixedMinutes(activity) : 0);
 }
 
 /** Minutes to credit, or null when the overlap with the own guard cannot be known. */
@@ -146,18 +159,20 @@ export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
       return sum + total(clip(inMonth, [day, day + DAY]));
     }, 0);
 
-    const credited = { trip: 0, event: 0 };
+    const totals = { trip: 0, event: 0 };
+    const credited: AgentLedger["credited"] = [];
     const pending: PendingActivity[] = [];
     for (const activity of activities) {
       if (activity.kind === "trip" && activity.distanceKm === null) {
         pending.push({ activityId: activity.id, reason: "destination" });
         continue;
       }
-      const fixed =
-        activity.kind === "trip" ? tripMinutes(activity.distanceKm!) : EVENT_DEFAULT_MINUTES;
-      const minutes = creditedMinutes(activity, fixed, duty);
+      const minutes = creditedMinutes(activity, fixedMinutes(activity), duty);
       if (minutes === null) pending.push({ activityId: activity.id, reason: "guard_overlap" });
-      else credited[activity.kind] += minutes;
+      else {
+        totals[activity.kind] += minutes;
+        credited.push({ activityId: activity.id, minutes });
+      }
     }
 
     return [
@@ -166,9 +181,10 @@ export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
         guardMinutes,
         excessMinutes,
         holidayMinutes,
-        tripMinutes: credited.trip,
-        eventMinutes: credited.event,
-        generatedMinutes: excessMinutes + holidayMinutes + credited.trip + credited.event,
+        tripMinutes: totals.trip,
+        eventMinutes: totals.event,
+        generatedMinutes: excessMinutes + holidayMinutes + totals.trip + totals.event,
+        credited,
         pending,
       },
     ];

@@ -20,6 +20,10 @@ export type PeriodDetail = {
   excessHours: number;
   holidayHours: number;
   tripHours: number;
+  /** Only in months closed from the daily roster; its items travel in `trips`. */
+  eventHours?: number;
+  /** The list did not fit in the reason; it stays in the daily roster. */
+  tripsOmitted?: true;
   trips: PeriodDetailItem[];
   taken: PeriodDetailItem[];
   takenHours: number;
@@ -283,8 +287,15 @@ const items = (list: PeriodDetailItem[]) =>
 export function describePeriodDetail(detail: PeriodDetail): string[] {
   const lines = [
     `Trabajadas ${formatDetailHours(detail.workedHours)} · Excedente ${formatDetailHours(detail.excessHours)} · ` +
-      `Feriado ${formatDetailHours(detail.holidayHours)} · Viajes ${formatDetailHours(detail.tripHours)}`,
-    `Viajes: ${detail.trips.length ? items(detail.trips) : "ninguno"}`,
+      `Feriado ${formatDetailHours(detail.holidayHours)} · Viajes ${formatDetailHours(detail.tripHours)}` +
+      (detail.eventHours ? ` · Eventos ${formatDetailHours(detail.eventHours)}` : ""),
+    `${detail.eventHours ? "Viajes y eventos" : "Viajes"}: ${
+      detail.trips.length
+        ? items(detail.trips)
+        : detail.tripsOmitted
+          ? "ver el detalle en el parte diario"
+          : "ninguno"
+    }`,
     `Compensatorios tomados: ${
       detail.taken.length
         ? `${items(detail.taken)} (total ${formatDetailHours(detail.takenHours)})`
@@ -297,7 +308,7 @@ export function describePeriodDetail(detail: PeriodDetail): string[] {
         ]
       : []),
     [
-      `Neto ${formatDetailHours(detail.netHours)}`,
+      `Neto ${detail.netHours < 0 ? signedDetailHours(detail.netHours) : formatDetailHours(detail.netHours)}`,
       detail.status === "closed" ? "Cierre" : "Provisorio",
       ...(detail.staffStatus ? [detail.staffStatus === "planta" ? "Planta" : "Reemplazante"] : []),
     ].join(" · "),
