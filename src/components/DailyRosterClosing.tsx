@@ -62,14 +62,16 @@ export function DailyRosterClosing({
     const current = ++request.current;
     try {
       const result = await api.getClosing({ data: target });
-      if (current !== request.current) return;
+      if (current !== request.current) return null;
       setView(result);
       setError("");
+      return result;
     } catch (cause) {
       // Old figures must not stay on screen as if they were current.
-      if (current !== request.current) return;
+      if (current !== request.current) return null;
       setView(null);
       setError(message(cause, "No se pudo cargar el cierre. Intentá de nuevo."));
+      return null;
     }
   }, [api, target]);
   useEffect(() => {
@@ -81,9 +83,10 @@ export function DailyRosterClosing({
     onBusyChange(true);
     setSaved("");
     await action();
-    await load();
+    const result = await load();
     setBusy(false);
     onBusyChange(false);
+    return result;
   };
   const operationId = (action: string, payload: Record<string, unknown>) => {
     // Retrying the same data reuses the key, so a lost answer never duplicates the record.
@@ -100,8 +103,8 @@ export function DailyRosterClosing({
 
   async function register(open: ClosingRow[]) {
     if (!window.confirm(closingConfirmation(open, monthLabel))) return;
-    await work(async () => {
-      const failed: Record<string, string> = {};
+    const failed: Record<string, string> = {};
+    const result = await work(async () => {
       for (const row of open) {
         const payload = {
           ...target,
@@ -109,22 +112,25 @@ export function DailyRosterClosing({
           externalTakenMinutes: row.externalTakenMinutes!,
           expectedGeneratedMinutes: row.ledger.generatedMinutes,
         };
-        const action = `close:${monthLabel}:${row.staffId}`;
         try {
-          await api.closeMonth({
-            data: { ...payload, clientOperationId: operationId(action, payload) },
-          });
-          operations.current.delete(action);
+          // Always a new key: after a lost answer the reload shows whether it was registered, and
+          // the server accepts a single active period per agent and month.
+          await api.closeMonth({ data: { ...payload, clientOperationId: crypto.randomUUID() } });
         } catch (cause) {
           failed[row.staffId] = message(cause, "No se pudo registrar. Intentá de nuevo.");
         }
       }
       setFailures(failed);
-      const done = open.length - Object.keys(failed).length;
-      setSaved(
-        `${done} de ${open.length} ${open.length === 1 ? "agente registrado" : "agentes registrados"} en ${monthLabel}.`,
-      );
     });
+    const registered = new Set(
+      result?.agents.flatMap((agent) => (agent.period ? [agent.staffId] : [])),
+    );
+    const done = open.filter((row) =>
+      result ? registered.has(row.staffId) : !failed[row.staffId],
+    );
+    setSaved(
+      `${done.length} de ${open.length} ${open.length === 1 ? "agente registrado" : "agentes registrados"} en ${monthLabel}.`,
+    );
   }
 
   async function revert(event: FormEvent) {
@@ -142,8 +148,6 @@ export function DailyRosterClosing({
         return;
       }
       operations.current.delete(action);
-      // Registering the same figures again is a new operation, not a retry of the reverted one.
-      operations.current.delete(`close:${monthLabel}:${row.staffId}`);
       setReverting(null);
       setSaved(
         `Cierre de ${row.name} revertido. Ya podés corregir el parte y registrarlo otra vez.`,

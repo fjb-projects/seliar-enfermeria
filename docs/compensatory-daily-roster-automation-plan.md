@@ -1,6 +1,6 @@
 # Parte diario y cálculo de compensatorios
 
-**Estado:** plan para aprobar. No hay nada implementado.
+**Estado:** fases 0, 1 y 2 implementadas en ramas locales, sin publicar. La fase 3 requiere autorización expresa.
 **Fecha:** 18/12/2026. Reemplaza la propuesta del 17/12/2026.
 **Objetivo:** cargar cada día la planificación del día siguiente, confirmar lo que realmente ocurrió y acumular por agente las guardias, los feriados, los viajes y los eventos, sin armar un JSON a mano cada mes.
 
@@ -219,4 +219,4 @@ No quedan decisiones abiertas. Tarea pendiente: medir las distancias de los dest
 
 ## 8. Próximo paso
 
-Resolver la fase 0 y comenzar la fase 1 en una rama nueva, con pruebas solo en la base local.
+Probar el parte diario con datos reales en la copia local de la base y medir las distancias de los destinos. El primer mes que se puede cerrar desde el parte es enero de 2027.
