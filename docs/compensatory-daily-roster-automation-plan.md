@@ -67,14 +67,14 @@ Son los criterios confirmados por Coordinación para 2026, con los cambios decid
 |---|---|
 | **Excedente** | Horas de guardia del mes por encima de **160 h**, umbral fijo para todos |
 | **Feriado** | 1 h por cada hora de guardia dentro de la fecha del feriado. Los días no laborables cuentan igual |
-| **Viaje** | Por distancia de ida, por ruta, desde la base de salida: hasta 100 km, 6 h; más de 100 y hasta 250 km, 12 h; más de 250 km, 18 h |
+| **Viaje** | Las horas que carga el administrador para ese viaje, junto con el lugar. Son definitivas |
 | **Evento** | Solo el tramo fuera de la guardia propia. Sin horario informado, 6 h |
 
 - **Feriado y excedente se acumulan.** Ejemplo validado: 168 h de guardia con 8 h en feriado generan 16 h (8 + 8). Las horas de feriado integran las 160 h una sola vez, como horas de guardia.
 - Los viajes y los eventos son conceptos separados y no suman a las 160 h.
-- Un viaje hecho por completo dentro de la guardia propia no suma. Si una parte cae fuera, se computan solo las horas reales de esa parte, sin superar las del destino. Si falta el horario de regreso, queda **pendiente de revisión**.
-- Los tramos por distancia rigen desde el 1/1/2027. Los viajes de 2026 conservan el criterio anterior: hasta 70 km 6 h, Buenos Aires y Córdoba 18 h, Rosario, Concordia y el resto 12 h. El parte diario usa siempre los tramos nuevos: en la prueba local de diciembre de 2026 los viajes pueden diferir de los reales.
-- La app guarda una lista de destinos con su distancia, de la que salen las horas. Un destino nuevo suma 0 h y queda **pendiente de revisión** hasta que un administrador lo agrega a la lista.
+- Las horas de un viaje se cargan a mano y suman tal cual, aunque el viaje coincida con la guardia propia: quien carga ya considera esa superposición. Salida y regreso son opcionales y quedan como referencia.
+- No hay tramos por distancia ni lista de destinos. Al escribir un lugar ya usado, la app sugiere las horas de su último viaje, que se pueden cambiar.
+- Un viaje sin horas (solo los guardados antes de este cambio sin destino de la lista) queda **pendiente de revisión** y suma 0 h hasta que se carguen.
 - Un viaje o evento en feriado suma solo como viaje o evento. No genera además horas de feriado. Las guardias en feriado siguen sumando.
 - Un viaje suspendido no suma.
 
@@ -122,8 +122,8 @@ El acumulado es **provisorio** hasta el cierre y no puede usarse como saldo: el 
 | `calendar_holiday` | Fecha, nombre y tipo (feriado o no laborable) |
 | `daily_roster` | Una fila por fecha: estado, autor y hora de la carga, autor y hora de la confirmación, `version` |
 | `daily_roster_entry` | Parte, etapa (prevista o trabajada), agente, móvil, entrada, salida, tipo (guardia, Flotantes, LAO, compensatorio), agente cubierto y nota |
-| `trip_destination` | Destino y distancia en km. Las horas se calculan a partir de la distancia |
-| `staff_extra_activity` | Viajes y eventos: agente, fecha, tipo, destino, salida, regreso, estado (vigente o anulado) y nota. Las horas y los pendientes se calculan, no se guardan |
+| `trip_destination` | Eliminada por la migración 0041 (21/12/2026). Las horas de viaje se cargan a mano |
+| `staff_extra_activity` | Viajes y eventos: agente, fecha, tipo, lugar o evento, horas del viaje, salida, regreso, estado (vigente o anulado) y nota. Los pendientes se calculan, no se guardan |
 | `daily_roster_audit` | Cambios del parte y de las actividades: autor, motivo, valores anteriores y posteriores |
 
 Se aplican los patrones del repositorio: `version` con `expectedVersion`, idempotencia por `operationId` y auditoría con usuario.
@@ -159,7 +159,7 @@ No se envían correos: hoy no hay una tarea programada que los dispare.
 - Mostrar el valor real: hoy el disponible se recorta a 0 (`src/lib/compensatory-lifecycle.server.ts:267`).
 
 ### 4.6 Privacidad
-- De un viaje se guardan agente, fecha, destino y horarios. Nunca datos del paciente.
+- De un viaje se guardan agente, fecha, lugar, horas y horarios. Nunca datos del paciente.
 - Los datos de prueba del repositorio son ficticios. Este documento no incluye nombres.
 
 ---
@@ -208,15 +208,15 @@ Diciembre se registra en la app real con el método actual, sin mezclar los dos 
 1. **Diciembre parcial. Resuelta (18/12/2026).** El JSON del feriado y los viajes del 1 al 15 está importado en producción. Queda como está hasta tener listo el mes completo; recién entonces se revierten esos períodos y se registra diciembre. Si eso ocurre en enero, la fase 0 debe estar publicada antes de revertir. No se esperan rechazos por saldo: el formulario público de solicitudes con base de datos no está publicado. Mientras tanto, no deben cargarse débitos ni solicitudes desde Coordinación para esos agentes.
 2. **Neto negativo. Resuelta (19/12/2026).** Se descuenta del saldo acumulado (sección 3.4). El banco ya lo admite; el que recorta a 0 es el importador (`src/lib/compensatory-period-import.ts:153`), por lo que el cierre de mes no debe heredar ese recorte.
 3. **Corrección de un mes cerrado con horas ya usadas. Resuelta (19/12/2026).** La reversión no se rechaza: el saldo puede quedar negativo. Lo puede hacer cualquier administrador, con motivo (secciones 3.5 y 4.5).
-4. **Horas de viaje por destino. Resuelta (19/12/2026).** Se aplican tres tramos por distancia desde el 1/1/2027 (sección 3.2). Falta medir las distancias antes de cargar la lista. Concordia y otros destinos que en 2026 sumaban 12 h pasarían a 18 h si superan los 250 km.
-5. **Viaje que empieza dentro de la guardia y termina fuera. Resuelta.** Coordinación ya lo definió el 25/11/2026: solo se computa la parte fuera de la guardia (sección 3.2).
+4. **Horas de viaje. Resuelta (19/12/2026), reemplazada el 21/12/2026.** Los tramos por distancia se abandonaron: cada viaje lleva el lugar y las horas que carga el administrador (sección 3.2).
+5. **Viaje que empieza dentro de la guardia y termina fuera. Reemplazada el 21/12/2026.** Las horas cargadas son definitivas, aunque el viaje coincida con la guardia: "habitualmente no coinciden los viajes con la guardia". Los eventos mantienen la regla de computar solo el tramo fuera de la guardia.
 6. **Viaje o evento en feriado. Resuelta (19/12/2026).** Suma solo como viaje o evento, sin duplicar con el feriado (sección 3.2).
 7. **Agentes sin DNI en los archivos. Resuelta (19/12/2026).** Los 6 ya tienen perfil en la app, según confirmó el usuario. El parte elige a los agentes directamente del padrón, así que no hay bloqueo.
 
-No quedan decisiones abiertas. Tarea pendiente: medir las distancias de los destinos antes de cargar la lista.
+No quedan decisiones abiertas.
 
 ---
 
 ## 8. Próximo paso
 
-Probar el parte diario con datos reales en la copia local de la base y medir las distancias de los destinos. El primer mes que se puede cerrar desde el parte es enero de 2027.
+Probar el parte diario con datos reales en la copia local de la base. El primer mes que se puede cerrar desde el parte es enero de 2027.
