@@ -132,6 +132,37 @@ describe("daily roster page", () => {
     expect(html.indexOf("Agregar agente")).toBeLessThan(html.indexOf("Confirmar parte"));
   });
 
+  it("offers the usual times in a list, keeps an unusual one and lets it be typed", () => {
+    const planned = [{ ...entry, startMinute: 19 * 60 + 30, endMinute: 22 * 60 }];
+    const html = render(
+      day({ roster: { planned, worked: [], status: "planned", version: 1 } as never }),
+    );
+    const select = (field: string) =>
+      html.match(new RegExp(`<select[^>]*id="[^"]*-${field}"[^>]*>(.*?)</select>`))?.[1] ?? "";
+    const options = (field: string) =>
+      [...select(field).matchAll(/>([^<]+)<\/option>/g)].map((m) => m[1]);
+    expect(options("start")).toEqual([
+      "—",
+      "06:00",
+      "07:00",
+      "08:00",
+      "14:00",
+      "19:30",
+      "Otro horario…",
+    ]);
+    expect(options("end")).toEqual([
+      "—",
+      "06:00",
+      "07:00",
+      "08:00",
+      "14:00",
+      "22:00",
+      "Otro horario…",
+    ]);
+    expect(select("start")).toMatch(/<option value="19:30" selected="">/);
+    expect(select("end")).toMatch(/<option value="22:00" selected="">/);
+  });
+
   it("keeps the confirmed total apart from the projected one", () => {
     const html = renderToStaticMarkup(
       <DailyRosterMonth view={month} name={() => "Agente A"} busy={false} onOpenMonth={() => {}} />,

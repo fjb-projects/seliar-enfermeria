@@ -30,6 +30,12 @@ const toDrafts = (entries: RosterEntry[]) =>
   byUnit(entries).map((item) => draftFromEntry(item, newKey()));
 
 const unitSuggestions = ["M2", "M3", "M9", "M11", "M15", "M26", "Monte Vera", "Flotantes"];
+/** The usual times, so most rows are picked from a list; any other one is typed. */
+const timePresets = {
+  start: ["06:00", "07:00", "08:00", "14:00"],
+  end: ["06:00", "07:00", "08:00", "14:00", "22:00"],
+};
+const OTHER_TIME = "other";
 const headings: Record<Mode, string> = {
   plan: "Planificación",
   confirm: "Confirmar lo trabajado",
@@ -380,6 +386,7 @@ function EntryRow({
   const absent = isAbsence(row.kind);
   const shift = absent ? null : shiftMinutes(row);
   const [noteOpen, setNoteOpen] = useState(row.note !== "");
+  const [typing, setTyping] = useState<"start" | "end" | null>(null);
   // 07:00 to 08:00 can be one hour or a whole guard plus one: only then the day has to be said.
   const ambiguous =
     shift !== null && (shift[1] - shift[0] <= 6 * 60 || row.endsNextDay) && shift[0] < 1440;
@@ -387,7 +394,7 @@ function EntryRow({
   return (
     <li
       className={cn(
-        "grid grid-cols-2 gap-x-2 gap-y-2 p-2 @min-[50rem]/roster:grid-cols-[minmax(9.5rem,1fr)_9rem_6rem_6rem_6rem_4rem_auto] @min-[50rem]/roster:items-end",
+        "grid grid-cols-2 gap-x-2 gap-y-2 p-2 @min-[50rem]/roster:grid-cols-[minmax(9rem,1fr)_9rem_6rem_6rem_6rem_5rem_auto] @min-[50rem]/roster:items-end",
         // On wide rows the first row's labels head the columns.
         index > 0 &&
           "@min-[50rem]/roster:[&_label]:sr-only @min-[50rem]/roster:[&_[data-column]]:sr-only",
@@ -438,21 +445,37 @@ function EntryRow({
           onChange={(event) => onChange({ unit: event.currentTarget.value })}
         />
       </div>
-      {(["start", "end"] as const).map((field) => (
-        <div key={field} className="space-y-1.5">
-          <label htmlFor={id(field)} className={columnLabel}>
-            {field === "start" ? "Entrada" : "Salida"}
-          </label>
-          <Input
-            id={id(field)}
-            type="time"
-            className="min-h-11 px-2 tabular-nums"
-            value={absent ? "" : row[field]}
-            disabled={disabled || absent}
-            onChange={(event) => onChange({ [field]: event.currentTarget.value })}
-          />
-        </div>
-      ))}
+      {(["start", "end"] as const).map((field) => {
+        const value = absent ? "" : row[field];
+        const times = [...new Set([...timePresets[field], ...(value ? [value] : [])])].sort();
+        return (
+          <div key={field} className="space-y-1.5">
+            <label htmlFor={id(field)} className={columnLabel}>
+              {field === "start" ? "Entrada" : "Salida"}
+            </label>
+            <select
+              id={id(field)}
+              className="min-h-11 w-full rounded-md border bg-background px-2 text-sm tabular-nums"
+              value={value}
+              disabled={disabled || absent}
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                if (next === OTHER_TIME) return setTyping(field);
+                setTyping(null);
+                onChange({ [field]: next });
+              }}
+            >
+              <option value="">—</option>
+              {times.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+              <option value={OTHER_TIME}>Otro horario…</option>
+            </select>
+          </div>
+        );
+      })}
       <div className="space-y-1.5">
         <span data-column="" className={columnLabel}>
           Horas
@@ -497,6 +520,34 @@ function EntryRow({
           <Trash2 aria-hidden="true" className="size-4" />
         </Button>
       </div>
+      {typing && !absent && (
+        <div className="col-span-full flex flex-wrap items-center gap-2">
+          <label htmlFor={id("typed-time")} className="!not-sr-only shrink-0 text-sm font-medium">
+            {typing === "start" ? "Otro horario de entrada" : "Otro horario de salida"}
+          </label>
+          <Input
+            id={id("typed-time")}
+            type="time"
+            autoFocus
+            className="min-h-11 w-32 px-2 tabular-nums"
+            value={row[typing]}
+            disabled={disabled}
+            onChange={(event) => onChange({ [typing]: event.currentTarget.value })}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            disabled={disabled}
+            onClick={() => {
+              setTyping(null);
+              document.getElementById(id(typing))?.focus();
+            }}
+          >
+            Listo
+          </Button>
+        </div>
+      )}
       {noteOpen && (
         <div className="col-span-full flex items-center gap-2">
           <label htmlFor={id("note")} className="!not-sr-only shrink-0 text-sm font-medium">
