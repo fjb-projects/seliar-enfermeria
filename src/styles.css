@@ -394,3 +394,8 @@
 .posta-plate-digits {
   translate: -0.06em 0;
 }
+
+/* A dense data page can opt out of the decorative logo behind the content. */
+main:has([data-hide-calm-backdrop]) [data-calm-backdrop] {
+  display: none;
+}

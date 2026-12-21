@@ -39,6 +39,7 @@ function CalmBackdrop() {
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0  hidden overflow-clip md:block dark:hidden"
+      data-calm-backdrop=""
     >
       <div className="sticky top-0 h-svh overflow-clip opacity-15 mix-blend-multiply">
         <img

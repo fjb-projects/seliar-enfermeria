@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import { DailyRosterActivities } from "@/components/DailyRosterActivities";
 import { DailyRosterClosing } from "@/components/DailyRosterClosing";
 import { DailyRosterDay } from "@/components/DailyRosterDay";
@@ -24,7 +24,9 @@ import {
   voidRosterActivity,
 } from "@/lib/daily-roster.functions";
 import type { RosterDayView, RosterMonthView } from "@/lib/daily-roster.server";
+import type { TripRequest } from "@/components/DailyRosterActivities";
 import { addOperationalDays } from "@/lib/efa-staffing-plan.date";
+import { cn } from "@/lib/utils";
 
 const defaultApi = {
   getDay: getRosterDay,
@@ -70,6 +72,9 @@ export function DailyRosterWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [pane, setPane] = useState<"roster" | "activities">("roster");
+  const [tripRequest, setTripRequest] = useState<TripRequest | null>(null);
   const operations = useRef(new Map<string, WorkflowOperation>());
   const requestedDate = useRef("");
   const requestedMonth = useRef({ year: initialMonth.year, month: initialMonth.month });
@@ -191,185 +196,271 @@ export function DailyRosterWorkspace({
     item.kind === "unconfirmed" ? [item.date] : [],
   )[0];
   const monthLabel = `${String(month.month).padStart(2, "0")}/${month.year}`;
+  const activeActivities = day?.activities.filter((item) => item.status === "active") ?? [];
+  const dayStaff = day?.roster
+    ? (day.roster.status === "confirmed" ? day.roster.worked : day.roster.planned).map(
+        (entry) => entry.staffId,
+      )
+    : [];
+
+  function openTrip(staffId: string) {
+    setPane("activities");
+    setTripRequest((current) => ({ staffId, seq: (current?.seq ?? 0) + 1 }));
+  }
+
+  // The live region stays mounted, so screen readers announce every result wherever it is shown.
+  const announcement = (
+    <p role="status" className="sr-only">
+      {saved}
+    </p>
+  );
+  const feedback = (
+    <>
+      {saved && (
+        <span aria-hidden="true" className="text-sm font-medium">
+          {saved}
+        </span>
+      )}
+      {error && (
+        <span role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </span>
+      )}
+    </>
+  );
+
+  const dateNav = (
+    <div className="flex flex-wrap items-center gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-11"
+        aria-label="Día anterior"
+        disabled={busy}
+        onClick={() => void openDate(addOperationalDays(date, -1))}
+      >
+        <ChevronLeft aria-hidden="true" className="size-4" />
+      </Button>
+      <label htmlFor="roster-date" className="sr-only">
+        Fecha de la guardia
+      </label>
+      <Input
+        id="roster-date"
+        type="date"
+        className="min-h-11 w-40 tabular-nums"
+        value={date}
+        disabled={busy}
+        onChange={(event) => void openDate(event.currentTarget.value)}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-11"
+        aria-label="Día siguiente"
+        disabled={busy}
+        onClick={() => void openDate(addOperationalDays(date, 1))}
+      >
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </Button>
+      {date !== tomorrow && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => void openDate(tomorrow)}
+        >
+          Ir a mañana
+        </Button>
+      )}
+      {unconfirmed && unconfirmed !== date && (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => void openDate(unconfirmed)}
+        >
+          Confirmar el {formatDay(unconfirmed)}
+        </Button>
+      )}
+    </div>
+  );
 
   return (
-    // On phones the area has a colored background, which makes the secondary text unreadable.
     <section
       aria-labelledby="daily-roster-heading"
-      className="space-y-5 max-md:rounded-xl max-md:bg-background max-md:p-3"
+      data-hide-calm-backdrop=""
+      className={cn(
+        "space-y-4 max-md:rounded-xl max-md:bg-background max-md:p-3",
+        // Secondary buttons stay quiet here, so each step has a single filled action.
+        "[&_button.bg-indigo-400]:bg-background [&_button.bg-indigo-400]:shadow-none [&_button.bg-indigo-400:hover]:bg-accent",
+      )}
     >
-      <header>
-        <h2 id="daily-roster-heading" className="text-xl font-semibold">
-          Parte diario
-        </h2>
-        <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
-          Cargá la planificación de mañana y confirmá lo trabajado cuando termina la guardia. Solo
-          lo confirmado suma al acumulado.
-        </p>
-      </header>
+      {announcement}
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h2 id="daily-roster-heading" className="text-xl font-semibold">
+            Parte diario
+          </h2>
+          {tab === "day" && dateNav}
+          {month.notices.length > 0 && (
+            <details
+              className="relative"
+              open={noticesOpen}
+              onToggle={(event) => setNoticesOpen(event.currentTarget.open)}
+            >
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium hover:bg-accent [&::-webkit-details-marker]:hidden">
+                <CircleAlert aria-hidden="true" className="size-4 text-amber-600" />
+                {month.notices.length} para revisar en {monthLabel}
+              </summary>
+              <ul className="absolute left-0 z-30 mt-1 w-[min(32rem,calc(100vw-2rem))] divide-y rounded-lg border bg-popover text-sm text-popover-foreground shadow-lg">
+                {month.notices.map((item, index) => (
+                  <li key={index} className="flex flex-wrap items-center gap-x-3 px-4 py-1.5">
+                    <span className="min-w-0 flex-1">{describeNotice(item, name)}</span>
+                    {"date" in item && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="min-h-11"
+                        disabled={busy}
+                        onClick={() => {
+                          setNoticesOpen(false);
+                          void openDate(item.date);
+                        }}
+                      >
+                        Abrir el {formatDay(item.date)}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <TabsList className="h-auto flex-wrap justify-start lg:ml-auto">
+            <TabsTrigger value="day" className="min-h-11">
+              Día
+            </TabsTrigger>
+            <TabsTrigger value="month" className="min-h-11">
+              Acumulado del mes
+            </TabsTrigger>
+            <TabsTrigger value="closing" className="min-h-11">
+              Cierre de mes
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="min-h-11">
+              Feriados
+            </TabsTrigger>
+          </TabsList>
+        </header>
 
-      {month.notices.length > 0 && (
-        <details className="rounded-lg border bg-card" open={month.notices.length <= 5}>
-          <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
-            Para revisar en {monthLabel}: {month.notices.length}
-          </summary>
-          <ul className="divide-y border-t text-sm">
-            {month.notices.map((item, index) => (
-              <li key={index} className="flex flex-wrap items-center gap-x-3 px-4 py-1.5">
-                <span className="min-w-0 flex-1">{describeNotice(item, name)}</span>
-                {"date" in item && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="min-h-11"
-                    disabled={busy}
-                    onClick={() => void openDate(item.date)}
-                  >
-                    Abrir el {formatDay(item.date)}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <p role="status" className={saved ? "text-sm font-medium" : "sr-only"}>
-        {saved}
-      </p>
-      {error && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      )}
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="day" className="min-h-11">
-            Día
-          </TabsTrigger>
-          <TabsTrigger value="month" className="min-h-11">
-            Acumulado del mes
-          </TabsTrigger>
-          <TabsTrigger value="closing" className="min-h-11">
-            Cierre de mes
-          </TabsTrigger>
-          <TabsTrigger value="settings" className="min-h-11">
-            Feriados
-          </TabsTrigger>
-        </TabsList>
+        {tab !== "day" && (saved || error) && <p className="flex flex-wrap gap-3">{feedback}</p>}
 
         {/* Kept mounted so that looking at the month does not drop unsaved rows. */}
-        <TabsContent value="day" forceMount className="space-y-8 pt-3 data-[state=inactive]:hidden">
-          <div className="flex flex-wrap items-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label="Día anterior"
-              disabled={busy}
-              onClick={() => void openDate(addOperationalDays(date, -1))}
-            >
-              <ChevronLeft aria-hidden="true" className="size-4" />
-            </Button>
-            <div className="space-y-1.5">
-              <label htmlFor="roster-date" className="text-sm font-medium">
-                Fecha de la guardia
-              </label>
-              <Input
-                id="roster-date"
-                type="date"
-                className="min-h-11 w-44"
-                value={date}
-                disabled={busy}
-                onChange={(event) => void openDate(event.currentTarget.value)}
-              />
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-11"
-              aria-label="Día siguiente"
-              disabled={busy}
-              onClick={() => void openDate(addOperationalDays(date, 1))}
-            >
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </Button>
-            {date !== tomorrow && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={busy}
-                onClick={() => void openDate(tomorrow)}
-              >
-                Ir a mañana
-              </Button>
-            )}
-            {unconfirmed && unconfirmed !== date && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={busy}
-                onClick={() => void openDate(unconfirmed)}
-              >
-                Confirmar el {formatDay(unconfirmed)}
-              </Button>
-            )}
-          </div>
-
+        <TabsContent value="day" forceMount className="mt-0 data-[state=inactive]:hidden">
           {day?.date === date ? (
-            <>
-              <DailyRosterDay
-                key={`${date}:${day.roster?.version ?? 0}`}
-                day={day}
-                today={month.today}
-                staff={month.staff}
-                name={name}
-                api={api}
-                busy={busy}
-                run={run}
-                onDirty={setRosterDirty}
-              />
-              <DailyRosterActivities
-                key={`activities:${date}`}
-                date={date}
-                activities={day.activities}
-                tripPlaces={month.tripPlaces}
-                staff={month.staff}
-                name={name}
-                api={api}
-                busy={busy}
-                run={run}
-                onDirty={setActivityDirty}
-              />
-            </>
+            <div className="space-y-4">
+              <div
+                role="group"
+                aria-label="Mostrar"
+                className="inline-flex rounded-lg bg-muted p-1 @min-[70rem]/main:hidden"
+              >
+                {(
+                  [
+                    ["roster", "Parte"],
+                    ["activities", `Viajes y eventos (${activeActivities.length})`],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={pane === value}
+                    className={cn(
+                      "min-h-11 rounded-md px-4 text-sm font-medium text-muted-foreground",
+                      pane === value && "bg-background text-foreground shadow-sm",
+                    )}
+                    onClick={() => setPane(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {/* Side by side when the area is wide. Narrower, the switch above shows one pane at a time,
+                  so the trips are never far below a long roster. */}
+              <div className="grid items-start gap-6 @min-[70rem]/main:grid-cols-[minmax(0,1fr)_18rem]">
+                <div
+                  className={cn(
+                    "@container/roster min-w-0",
+                    pane !== "roster" && "@max-[70rem]/main:hidden",
+                  )}
+                >
+                  <DailyRosterDay
+                    key={`${date}:${day.roster?.version ?? 0}`}
+                    day={day}
+                    today={month.today}
+                    staff={month.staff}
+                    name={name}
+                    api={api}
+                    busy={busy}
+                    run={run}
+                    feedback={feedback}
+                    onDirty={setRosterDirty}
+                    onTrip={openTrip}
+                  />
+                </div>
+                <aside
+                  aria-label="Viajes y eventos"
+                  className={cn(
+                    "@container/activities min-w-0 @min-[70rem]/main:sticky @min-[70rem]/main:top-4",
+                    pane !== "activities" && "@max-[70rem]/main:hidden",
+                  )}
+                >
+                  <DailyRosterActivities
+                    key={`activities:${date}`}
+                    date={date}
+                    activities={day.activities}
+                    tripPlaces={month.tripPlaces}
+                    staff={month.staff}
+                    dayStaff={dayStaff}
+                    request={tripRequest}
+                    name={name}
+                    api={api}
+                    busy={busy}
+                    run={run}
+                    onDirty={setActivityDirty}
+                  />
+                </aside>
+              </div>
+            </div>
           ) : (
             <div className="space-y-3 py-8">
-              <p role="status" className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {error ? "Este día no se cargó." : "Cargando el día…"}
               </p>
               {error && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => {
-                    setError("");
-                    openDay(date);
-                  }}
-                >
-                  Reintentar
-                </Button>
+                <>
+                  <p role="alert" className="text-sm font-medium text-destructive">
+                    {error}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => {
+                      setError("");
+                      openDay(date);
+                    }}
+                  >
+                    Reintentar
+                  </Button>
+                </>
               )}
             </div>
           )}
         </TabsContent>
 
-        <TabsContent value="month" className="pt-3">
+        <TabsContent value="month" className="mt-0">
           <DailyRosterMonth
             view={month}
             name={name}
@@ -379,7 +470,7 @@ export function DailyRosterWorkspace({
         </TabsContent>
 
         {/* Kept mounted so that opening a date does not drop the typed hours. */}
-        <TabsContent value="closing" forceMount className="pt-3 data-[state=inactive]:hidden">
+        <TabsContent value="closing" forceMount className="mt-0 data-[state=inactive]:hidden">
           <DailyRosterClosing
             today={month.today}
             active={tab === "closing"}
@@ -389,7 +480,7 @@ export function DailyRosterWorkspace({
           />
         </TabsContent>
 
-        <TabsContent value="settings" className="pt-3">
+        <TabsContent value="settings" className="mt-0">
           <DailyRosterSettings view={month} api={api} busy={busy} run={run} />
         </TabsContent>
       </Tabs>
