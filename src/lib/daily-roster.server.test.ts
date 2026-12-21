@@ -298,9 +298,10 @@ describe("trips, events and configuration", () => {
     await expect(
       service.saveActivity("admin", { ...op(), ...tripInput, minutes: null }),
     ).rejects.toThrow("Indicá las horas del viaje.");
-    await expect(
-      service.saveActivity("admin", { ...op(), ...tripInput, minutes: 72 * 60 + 1 }),
-    ).rejects.toThrow("entre 0 y 72");
+    for (const minutes of [72 * 60 + 1, -1, 1.5])
+      await expect(
+        service.saveActivity("admin", { ...op(), ...tripInput, minutes }),
+      ).rejects.toThrow("entre 0 y 72");
     expect(store.state.activities).toEqual([]);
 
     await plan("2027-03-02", [guard("a")]);
@@ -725,6 +726,23 @@ describe("month closing", () => {
     const tripChange = { id: tripId, expectedVersion: 1, date: "2027-02-25" };
     await refused(trip({ ...tripChange, minutes: 720 }));
     await refused(trip({ ...tripChange, description: "Otro lugar" }));
+    // The stored breakdown shows the place as typed, so even its case counts.
+    await refused(trip({ ...tripChange, description: "destino" }));
+    store.state.activities.push({
+      ...tripInput,
+      id: "old",
+      date: "2027-02-20",
+      minutes: null,
+      status: "active",
+      version: 1,
+      createdByUserId: "admin",
+    });
+    const withOld = structuredClone(store.state);
+    await expect(trip({ id: "old", expectedVersion: 1, date: "2027-02-20" })).rejects.toThrow(
+      "Agente A (02/2027)",
+    );
+    expect(store.state).toEqual(withOld);
+    store.state.activities.pop();
 
     // Times are only a reference for a trip: changing them adds nothing to the month.
     await trip({ ...tripChange, startMinute: 600, endMinute: 900 });
