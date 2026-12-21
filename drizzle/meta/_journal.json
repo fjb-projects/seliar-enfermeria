@@ -281,6 +281,20 @@
       "when": 1797703964845,
       "tag": "0039_roster_month_closing",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797866620271,
+      "tag": "0040_trip_typed_hours",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797866625794,
+      "tag": "0041_drop_trip_destinations",
+      "breakpoints": true
     }
   ]
 }

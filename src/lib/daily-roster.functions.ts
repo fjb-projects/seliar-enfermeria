@@ -50,8 +50,13 @@ export const dailyRosterSchemas = {
       staffId: id,
       date,
       kind: z.enum(["trip", "event"]),
-      destinationId: id.nullable(),
       description: z.string().trim().max(120).nullable(),
+      minutes: z
+        .number()
+        .int()
+        .min(0)
+        .max(72 * 60)
+        .nullable(),
       startMinute: minute,
       endMinute: minute,
     })
@@ -62,15 +67,6 @@ export const dailyRosterSchemas = {
       id,
       expectedVersion: version,
       reason: z.string().trim().min(1).max(500),
-    })
-    .strict(),
-  destination: z
-    .object({
-      ...operation,
-      id: id.nullable(),
-      expectedVersion: version.nullable(),
-      name: z.string().trim().min(1).max(80),
-      distanceKm: z.number().int().min(1).max(5000),
     })
     .strict(),
   holiday: z
@@ -133,10 +129,6 @@ export const saveRosterActivity = createServerFn({ method: "POST" })
 export const voidRosterActivity = createServerFn({ method: "POST" })
   .validator((data: unknown) => dailyRosterSchemas.voidActivity.parse(data))
   .handler(async ({ data }) => (await getService()).voidActivity(await adminId(), data));
-
-export const saveTripDestination = createServerFn({ method: "POST" })
-  .validator((data: unknown) => dailyRosterSchemas.destination.parse(data))
-  .handler(async ({ data }) => (await getService()).saveDestination(await adminId(), data));
 
 export const addCalendarHoliday = createServerFn({ method: "POST" })
   .validator((data: unknown) => dailyRosterSchemas.holiday.parse(data))

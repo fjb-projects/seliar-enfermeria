@@ -21,10 +21,9 @@ const input = (count: number) => ({
   },
   externalTakenMinutes: 0,
   activities: [
-    { id: "event", date: "2027-02-03", destinationId: null, description: "Evento deportivo" },
-    { id: "trip", date: "2027-02-10", destinationId: "d", description: null },
+    { id: "event", date: "2027-02-03", description: "Evento deportivo", minutes: null },
+    { id: "trip", date: "2027-02-10", description: "Destino", minutes: 360 },
   ] as never,
-  destinations: [{ id: "d", name: "Destino" }] as never,
 });
 
 it("stores a breakdown that the history can read, with trips and events", () => {

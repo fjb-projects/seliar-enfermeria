@@ -21,7 +21,6 @@ import {
   removeCalendarHoliday,
   saveRosterActivity,
   saveRosterPlan,
-  saveTripDestination,
   voidRosterActivity,
 } from "@/lib/daily-roster.functions";
 import type { RosterDayView, RosterMonthView } from "@/lib/daily-roster.server";
@@ -34,7 +33,6 @@ const defaultApi = {
   confirmDay: confirmRosterDay,
   saveActivity: saveRosterActivity,
   voidActivity: voidRosterActivity,
-  saveDestination: saveTripDestination,
   addHoliday: addCalendarHoliday,
   removeHoliday: removeCalendarHoliday,
   getClosing: getRosterClosing,
@@ -257,7 +255,7 @@ export function DailyRosterWorkspace({
             Cierre de mes
           </TabsTrigger>
           <TabsTrigger value="settings" className="min-h-11">
-            Feriados y destinos
+            Feriados
           </TabsTrigger>
         </TabsList>
 
@@ -340,7 +338,7 @@ export function DailyRosterWorkspace({
                 key={`activities:${date}`}
                 date={date}
                 activities={day.activities}
-                destinations={month.destinations}
+                tripPlaces={month.tripPlaces}
                 staff={month.staff}
                 name={name}
                 api={api}

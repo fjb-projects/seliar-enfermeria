@@ -1,5 +1,5 @@
 import type { RosterNotice } from "./daily-roster-notices";
-import type { RosterEntry, RosterStaff } from "./daily-roster.server";
+import type { RosterEntry, RosterStaff, TripPlace } from "./daily-roster.server";
 
 /** One editable row, with the values as the form controls hold them. */
 export type RosterDraft = {
@@ -135,9 +135,9 @@ export function describeNotice(notice: RosterNotice, name: (staffId: string) => 
     case "over_threshold":
       return `${name(notice.staffId)} superó las 160 h del mes por ${formatHours(notice.minutes)}.`;
     case "pending_activity":
-      return notice.reason === "destination"
-        ? `${formatDay(notice.date)}: el destino del viaje de ${name(notice.staffId)} no está en la lista. Suma 0 h.`
-        : `${formatDay(notice.date)}: falta el horario del viaje o evento de ${name(notice.staffId)}, que coincide con su guardia. Suma 0 h.`;
+      return notice.reason === "hours"
+        ? `${formatDay(notice.date)}: faltan las horas del viaje de ${name(notice.staffId)}. Suma 0 h.`
+        : `${formatDay(notice.date)}: falta el horario del evento de ${name(notice.staffId)}, que coincide con su guardia. Suma 0 h.`;
     case "compensatory_on_duty":
       return `${formatDay(notice.date)}: ${name(notice.staffId)} está de guardia y tiene un compensatorio aprobado.`;
     case "overlap":
@@ -145,4 +145,39 @@ export function describeNotice(notice: RosterNotice, name: (staffId: string) => 
     case "holiday_hours":
       return `${notice.agents} ${notice.agents === 1 ? "agente suma" : "agentes suman"} ${formatHours(notice.minutes)} por guardias en feriado.`;
   }
+}
+
+/** Hours as typed in Spanish: 6, 12,5. */
+export function hoursText(minutes: number) {
+  return String(Math.round((minutes / 60) * 100) / 100).replace(".", ",");
+}
+
+type PlaceDraft = {
+  kind: "trip" | "event";
+  description: string;
+  hours: string;
+  suggestedHours: boolean;
+};
+const placeKey = (place: string) => place.trim().toLocaleLowerCase("es-AR");
+
+/**
+ * Sets the place of a trip. A place already used brings the hours of its latest trip, and those
+ * suggested hours follow the place while it changes; hours typed by hand are never replaced.
+ */
+export function withPlace<T extends PlaceDraft>(
+  draft: T,
+  description: string,
+  places: TripPlace[],
+): T {
+  if (draft.kind !== "trip" || (draft.hours && !draft.suggestedHours))
+    return { ...draft, description };
+  const known = places.find((place) => placeKey(place.name) === placeKey(description));
+  return known
+    ? { ...draft, description, hours: hoursText(known.minutes), suggestedHours: true }
+    : {
+        ...draft,
+        description,
+        hours: draft.suggestedHours ? "" : draft.hours,
+        suggestedHours: false,
+      };
 }

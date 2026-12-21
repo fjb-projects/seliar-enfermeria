@@ -26,8 +26,8 @@ export type LedgerActivity = {
   staffId: string;
   date: string;
   kind: "trip" | "event";
-  /** One-way road distance; null when the destination is not in the list yet. */
-  distanceKm: number | null;
+  /** Hours typed for a trip, in minutes; null for an event or a trip still without hours. */
+  minutes: number | null;
   startMinute: number | null;
   endMinute: number | null;
 };
@@ -44,7 +44,7 @@ export type MonthlyLedgerInput = {
   holidays: string[];
 };
 
-export type PendingActivity = { activityId: string; reason: "destination" | "guard_overlap" };
+export type PendingActivity = { activityId: string; reason: "hours" | "guard_overlap" };
 
 export type AgentLedger = {
   staffId: string;
@@ -80,11 +80,6 @@ function clip(intervals: Interval[], [from, to]: Interval): Interval[] {
     .filter(([start, end]) => start < end);
 }
 
-export function tripMinutes(distanceKm: number): number {
-  if (distanceKm <= 100) return 6 * HOUR;
-  return distanceKm <= 250 ? 12 * HOUR : 18 * HOUR;
-}
-
 /** Time on duty of one agent, merged so that no stretch counts twice. */
 function dutyIntervals(entries: LedgerEntry[]): Interval[] {
   const datesInUnit = new Set(
@@ -101,31 +96,33 @@ function dutyIntervals(entries: LedgerEntry[]): Interval[] {
   );
 }
 
-const fixedMinutes = ({ kind, distanceKm }: LedgerActivity) =>
-  kind === "trip" ? tripMinutes(distanceKm!) : EVENT_DEFAULT_MINUTES;
+const fixedMinutes = ({ kind, minutes }: LedgerActivity) =>
+  kind === "trip" ? minutes! : EVENT_DEFAULT_MINUTES;
 
 /** Last minute, from the midnight of its date, in which a trip or event can overlap a guard. */
 export function activityEndMinute(activity: LedgerActivity): number {
   const { startMinute, endMinute } = activity;
   if (startMinute === null) return DAY;
   if (endMinute !== null) return endMinute;
-  const known = activity.kind === "event" || activity.distanceKm !== null;
+  const known = activity.kind === "event" || activity.minutes !== null;
   return startMinute + (known ? fixedMinutes(activity) : 0);
 }
 
-/** Minutes to credit, or null when the overlap with the own guard cannot be known. */
-function creditedMinutes(activity: LedgerActivity, fixed: number, duty: Interval[]) {
+/**
+ * Minutes to credit, or null when an event's overlap with the own guard cannot be known.
+ * A trip credits its typed hours as they are: the administrator already counted any overlap.
+ */
+function creditedMinutes(activity: LedgerActivity, duty: Interval[]) {
+  if (activity.kind === "trip") return activity.minutes!;
   const day = midnight(activity.date);
   const { startMinute: start, endMinute: end } = activity;
   if (start !== null && end !== null) {
     const window: Interval = [day + start, day + end];
-    const inside = total(clip(duty, window));
-    const outside = end - start - inside;
-    if (activity.kind === "event") return outside;
-    return inside === 0 ? fixed : Math.min(fixed, outside);
+    return end - start - total(clip(duty, window));
   }
-  const window: Interval = start === null ? [day, day + DAY] : [day + start, day + start + fixed];
-  return clip(duty, window).length ? null : fixed;
+  const window: Interval =
+    start === null ? [day, day + DAY] : [day + start, day + start + EVENT_DEFAULT_MINUTES];
+  return clip(duty, window).length ? null : EVENT_DEFAULT_MINUTES;
 }
 
 export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
@@ -163,11 +160,11 @@ export function computeMonthlyLedger(input: MonthlyLedgerInput): AgentLedger[] {
     const credited: AgentLedger["credited"] = [];
     const pending: PendingActivity[] = [];
     for (const activity of activities) {
-      if (activity.kind === "trip" && activity.distanceKm === null) {
-        pending.push({ activityId: activity.id, reason: "destination" });
+      if (activity.kind === "trip" && activity.minutes === null) {
+        pending.push({ activityId: activity.id, reason: "hours" });
         continue;
       }
-      const minutes = creditedMinutes(activity, fixedMinutes(activity), duty);
+      const minutes = creditedMinutes(activity, duty);
       if (minutes === null) pending.push({ activityId: activity.id, reason: "guard_overlap" });
       else {
         totals[activity.kind] += minutes;

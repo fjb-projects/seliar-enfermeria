@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   computeMonthlyLedger,
-  tripMinutes,
   type LedgerActivity,
   type LedgerEntry,
   type MonthlyLedgerInput,
@@ -27,7 +26,7 @@ const trip = (overrides: Partial<LedgerActivity> = {}): LedgerActivity => ({
   staffId: "a",
   date: "2027-03-10",
   kind: "trip",
-  distanceKm: 170,
+  minutes: 12 * 60,
   startMinute: null,
   endMinute: null,
   ...overrides,
@@ -101,50 +100,44 @@ describe("excess and holiday", () => {
 });
 
 describe("trips", () => {
-  it("uses the distance bands with inclusive upper limits", () => {
-    expect([40, 100, 101, 250, 251, 470].map(tripMinutes)).toEqual([6, 6, 12, 12, 18, 18].map(h));
-  });
-
-  it("credits the whole band outside the guard, without adding to the 160 h or the holiday", () => {
+  it("credits the typed hours, without adding to the 160 h or the holiday", () => {
     expect(agent({ activities: [trip()], holidays: ["2027-03-10"] })).toMatchObject({
       guardMinutes: 0,
       holidayMinutes: 0,
       tripMinutes: h(12),
       generatedMinutes: h(12),
+      credited: [{ activityId: "t1", minutes: h(12) }],
       pending: [],
     });
   });
 
-  it("gives nothing for a trip inside the own guard", () => {
-    const activities = [trip({ startMinute: h(10), endMinute: h(18) })];
-    expect(agent({ entries: [guard("2027-03-10", 7, 31)], activities })).toMatchObject({
-      tripMinutes: 0,
-      pending: [],
-    });
-  });
-
-  it("credits only the real time outside the guard, up to the band", () => {
-    const entries = [guard("2027-03-09", 8, 32)];
-    const at = (start: number, end: number) =>
-      agent({ entries, activities: [trip({ startMinute: h(start), endMinute: h(end) })] });
-    expect(at(4, 12)?.tripMinutes).toBe(h(4));
-    expect(at(4, 30)?.tripMinutes).toBe(h(12));
-  });
-
-  it("leaves the trip pending when the guard overlap cannot be known", () => {
+  it("credits the typed hours also when the trip overlaps the own guard", () => {
     const entries = [guard("2027-03-10", 8, 32)];
-    for (const activity of [trip(), trip({ startMinute: h(5) }), trip({ startMinute: h(20) })]) {
+    for (const activity of [
+      trip(),
+      trip({ startMinute: h(5) }),
+      trip({ startMinute: h(10), endMinute: h(18) }),
+      trip({ startMinute: h(4), endMinute: h(30) }),
+    ]) {
       expect(agent({ entries, activities: [activity] })).toMatchObject({
-        tripMinutes: 0,
-        pending: [{ activityId: "t1", reason: "guard_overlap" }],
+        tripMinutes: h(12),
+        pending: [],
       });
     }
   });
 
-  it("leaves an unknown destination pending", () => {
-    expect(agent({ activities: [trip({ distanceKm: null })] })).toMatchObject({
+  it("credits a trip typed with 0 hours as 0, without leaving it pending", () => {
+    expect(agent({ activities: [trip({ minutes: 0 })] })).toMatchObject({
       tripMinutes: 0,
-      pending: [{ activityId: "t1", reason: "destination" }],
+      credited: [{ activityId: "t1", minutes: 0 }],
+      pending: [],
+    });
+  });
+
+  it("leaves a trip without hours pending", () => {
+    expect(agent({ activities: [trip({ minutes: null })] })).toMatchObject({
+      tripMinutes: 0,
+      pending: [{ activityId: "t1", reason: "hours" }],
     });
   });
 
@@ -155,7 +148,7 @@ describe("trips", () => {
 
 describe("events", () => {
   const event = (overrides: Partial<LedgerActivity> = {}) =>
-    trip({ id: "e1", kind: "event", distanceKm: null, ...overrides });
+    trip({ id: "e1", kind: "event", minutes: null, ...overrides });
 
   it("credits 6 h without a schedule and the real time with one", () => {
     expect(agent({ activities: [event()] })?.eventMinutes).toBe(h(6));

@@ -4,7 +4,7 @@ import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { tripMinutes } from "@/lib/compensatory-daily-ledger";
+import { parseHoursText } from "@/lib/compensatory-period-import";
 import {
   activityMinutes,
   canEndNextDay,
@@ -12,11 +12,13 @@ import {
   formatHours,
   formatShift,
   formatTime,
+  hoursText,
   staffOptions,
+  withPlace,
 } from "@/lib/daily-roster-draft";
-import type { ActivityRecord, DestinationRecord, RosterStaff } from "@/lib/daily-roster.server";
+import type { ActivityRecord, RosterStaff, TripPlace } from "@/lib/daily-roster.server";
 
-const OTHER = "other";
+const MAX_TRIP_HOURS = 72;
 const selectClass = "min-h-11 w-full rounded-md border bg-background px-3 text-sm";
 
 type Draft = {
@@ -24,8 +26,10 @@ type Draft = {
   version: number | null;
   kind: ActivityRecord["kind"];
   staffId: string;
-  destinationId: string;
   description: string;
+  hours: string;
+  /** The hours came from a suggested place and follow it while the place changes. */
+  suggestedHours: boolean;
   start: string;
   end: string;
   endsNextDay: boolean;
@@ -36,8 +40,9 @@ const emptyDraft: Draft = {
   version: null,
   kind: "trip",
   staffId: "",
-  destinationId: "",
   description: "",
+  hours: "",
+  suggestedHours: false,
   start: "",
   end: "",
   endsNextDay: false,
@@ -47,8 +52,9 @@ const toDraft = (activity: ActivityRecord): Draft => ({
   version: activity.version,
   kind: activity.kind,
   staffId: activity.staffId,
-  destinationId: activity.destinationId ?? (activity.kind === "trip" ? OTHER : ""),
   description: activity.description ?? "",
+  hours: activity.minutes === null ? "" : hoursText(activity.minutes),
+  suggestedHours: false,
   start: activity.startMinute === null ? "" : formatTime(activity.startMinute),
   end: activity.endMinute === null ? "" : formatTime(activity.endMinute),
   endsNextDay: activity.endMinute !== null && activity.endMinute - activity.startMinute! > 1440,
@@ -57,7 +63,7 @@ const toDraft = (activity: ActivityRecord): Draft => ({
 export function DailyRosterActivities({
   date,
   activities,
-  destinations,
+  tripPlaces,
   staff,
   name,
   api,
@@ -67,7 +73,7 @@ export function DailyRosterActivities({
 }: {
   date: string;
   activities: ActivityRecord[];
-  destinations: DestinationRecord[];
+  tripPlaces: TripPlace[];
   staff: RosterStaff[];
   name: (staffId: string) => string;
   api: DailyRosterApi;
@@ -83,22 +89,26 @@ export function DailyRosterActivities({
   useEffect(() => onDirty(pending), [onDirty, pending]);
 
   const active = activities.filter((activity) => activity.status === "active");
-  const destinationOf = (activity: ActivityRecord) =>
-    destinations.find((item) => item.id === activity.destinationId);
 
   const change = (changes: Partial<Draft>) =>
     setDraft((current) => current && { ...current, ...changes });
+
+  const changePlace = (description: string) =>
+    setDraft((current) => current && withPlace(current, description, tripPlaces));
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!draft) return;
     const { kind, staffId } = draft;
-    const listed = kind === "trip" && draft.destinationId && draft.destinationId !== OTHER;
-    const description = listed ? null : draft.description.trim() || null;
+    const description = draft.description.trim() || null;
+    const minutes = kind === "trip" ? parseHoursText(draft.hours) : null;
     if (!staffId) return setIssue("Elegí el agente.");
-    if (kind === "trip" && !draft.destinationId) return setIssue("Elegí el destino.");
-    if (!listed && !description)
-      return setIssue(kind === "trip" ? "Escribí el destino." : "Escribí el evento.");
+    if (!description)
+      return setIssue(kind === "trip" ? "Escribí el lugar del viaje." : "Escribí el evento.");
+    if (kind === "trip" && (minutes === null || minutes > MAX_TRIP_HOURS * 60))
+      return setIssue(
+        `Indicá las horas del viaje, de 0 a ${MAX_TRIP_HOURS}. Por ejemplo, 12 o 6,5.`,
+      );
     if (!schedule) return setIssue("Indicá también la hora de salida.");
     setIssue("");
     const data = {
@@ -107,8 +117,8 @@ export function DailyRosterActivities({
       staffId,
       date,
       kind,
-      destinationId: listed ? draft.destinationId : null,
       description,
+      minutes,
       ...schedule,
     };
     const ok = await run(
@@ -170,16 +180,17 @@ export function DailyRosterActivities({
       {active.length > 0 && (
         <ul className="divide-y rounded-lg border bg-card text-sm">
           {active.map((activity) => {
-            const destination = destinationOf(activity);
-            const label = destination?.name ?? activity.description;
+            const label = activity.description;
             return (
               <li key={activity.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{name(activity.staffId)}</p>
                   <p className="text-muted-foreground">
                     {activity.kind === "trip" ? "Viaje a" : "Evento:"} {label}
-                    {destination && ` (${formatHours(tripMinutes(destination.distanceKm))})`}
-                    {activity.kind === "trip" && !destination && ". Falta agregarlo a la lista"}
+                    {activity.kind === "trip" &&
+                      (activity.minutes === null
+                        ? ". Faltan las horas"
+                        : ` (${formatHours(activity.minutes)})`)}
                     {activity.startMinute !== null &&
                       (activity.endMinute === null
                         ? `, salida ${formatTime(activity.startMinute)}${activity.startMinute >= 1440 ? " del día siguiente" : ""}`
@@ -269,7 +280,12 @@ export function DailyRosterActivities({
                 value={draft.kind}
                 disabled={busy}
                 onChange={(event) =>
-                  change({ kind: event.currentTarget.value as Draft["kind"], description: "" })
+                  change({
+                    kind: event.currentTarget.value as Draft["kind"],
+                    description: "",
+                    hours: "",
+                    suggestedHours: false,
+                  })
                 }
               >
                 <option value="trip">Viaje</option>
@@ -285,41 +301,52 @@ export function DailyRosterActivities({
               disabled={busy}
               onSelect={(staffId) => change({ staffId: staffId ?? "" })}
             />
-            {draft.kind === "trip" && (
-              <div className="space-y-1.5">
-                <label htmlFor="activity-destination" className="text-sm font-medium">
-                  Destino
-                </label>
-                <select
-                  id="activity-destination"
-                  className={selectClass}
-                  value={draft.destinationId}
-                  disabled={busy}
-                  onChange={(event) => change({ destinationId: event.currentTarget.value })}
-                >
-                  <option value="">Elegí el destino…</option>
-                  {destinations.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {formatHours(tripMinutes(item.distanceKm))}
+            <div className="space-y-1.5">
+              <label htmlFor="activity-description" className="text-sm font-medium">
+                {draft.kind === "event" ? "Evento" : "Lugar"}
+              </label>
+              <Input
+                id="activity-description"
+                className="min-h-11"
+                maxLength={120}
+                autoComplete="off"
+                list={draft.kind === "trip" && tripPlaces.length ? "activity-places" : undefined}
+                value={draft.description}
+                disabled={busy}
+                onChange={(event) => changePlace(event.currentTarget.value)}
+              />
+              {draft.kind === "trip" && tripPlaces.length > 0 && (
+                <datalist id="activity-places">
+                  {tripPlaces.map((place) => (
+                    <option key={place.name} value={place.name}>
+                      {formatHours(place.minutes)}
                     </option>
                   ))}
-                  <option value={OTHER}>Otro, no está en la lista</option>
-                </select>
-              </div>
-            )}
-            {(draft.kind === "event" || draft.destinationId === OTHER) && (
+                </datalist>
+              )}
+            </div>
+            {draft.kind === "trip" && (
               <div className="space-y-1.5">
-                <label htmlFor="activity-description" className="text-sm font-medium">
-                  {draft.kind === "event" ? "Evento" : "Nombre del destino"}
+                <label htmlFor="activity-hours" className="text-sm font-medium">
+                  Horas
                 </label>
                 <Input
-                  id="activity-description"
-                  className="min-h-11"
-                  maxLength={120}
-                  value={draft.description}
+                  id="activity-hours"
+                  inputMode="decimal"
+                  className="min-h-11 tabular-nums"
+                  maxLength={6}
+                  value={draft.hours}
                   disabled={busy}
-                  onChange={(event) => change({ description: event.currentTarget.value })}
+                  aria-describedby="activity-hours-help"
+                  onChange={(event) =>
+                    change({ hours: event.currentTarget.value, suggestedHours: false })
+                  }
                 />
+                <p id="activity-hours-help" className="text-xs text-muted-foreground">
+                  {draft.suggestedHours
+                    ? "Las del último viaje a este lugar."
+                    : "Por ejemplo, 12 o 6,5."}
+                </p>
               </div>
             )}
             {(["start", "end"] as const).map((field) => (
@@ -339,8 +366,10 @@ export function DailyRosterActivities({
             ))}
           </div>
           <p className="max-w-[70ch] text-xs text-muted-foreground">
-            Cargá el horario si coincide con una guardia del agente: solo suma la parte que queda
-            afuera. Una salida antes de las 06:00 es de la madrugada siguiente al {formatDay(date)}.
+            {draft.kind === "trip"
+              ? "El viaje suma las horas que cargás. El horario es opcional y queda como referencia."
+              : "Cargá el horario si coincide con una guardia del agente: solo suma la parte que queda afuera."}{" "}
+            Una salida antes de las 06:00 es de la madrugada siguiente al {formatDay(date)}.
           </p>
           {schedule && schedule.startMinute !== null && (
             <div className="flex flex-wrap items-center gap-x-4 text-sm">

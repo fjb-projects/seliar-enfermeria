@@ -4,7 +4,7 @@ import {
   type PeriodDetail,
   type PeriodDetailItem,
 } from "./compensatory-period-import";
-import type { ActivityRecord, DestinationRecord } from "./daily-roster.server";
+import type { ActivityRecord } from "./daily-roster.server";
 
 const MAX_REASON_LENGTH = 1000;
 const hours = (minutes: number) => Math.round((minutes / 60) * 10_000) / 10_000;
@@ -16,17 +16,15 @@ export function buildClosingReason(input: {
   ledger: AgentLedger;
   externalTakenMinutes: number;
   activities: ActivityRecord[];
-  destinations: DestinationRecord[];
 }): string {
   const { year, month, ledger, externalTakenMinutes } = input;
   const activities = new Map(input.activities.map((activity) => [activity.id, activity]));
-  const destinations = new Map(input.destinations.map((item) => [item.id, item.name]));
   const monthText = String(month).padStart(2, "0");
   const trips = ledger.credited
     .filter((item) => item.minutes > 0)
     .map(({ activityId, minutes }): PeriodDetailItem => {
       const activity = activities.get(activityId)!;
-      const place = destinations.get(activity.destinationId ?? "") ?? activity.description ?? "";
+      const place = activity.description ?? "";
       return [`${activity.date.slice(8)}/${activity.date.slice(5, 7)}`, place, hours(minutes)];
     });
   const detail: PeriodDetail = {

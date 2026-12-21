@@ -2865,25 +2865,6 @@ export const dailyRosterEntry = pgTable(
   ],
 );
 
-export const tripDestination = pgTable(
-  "trip_destination",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    name: text("name").notNull(),
-    normalizedName: text("normalized_name").notNull(),
-    distanceKm: integer("distance_km").notNull(),
-    version: integer("version").notNull().default(1),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-  (table) => [
-    unique("trip_destination_name_unique").on(table.normalizedName),
-    check("trip_destination_name_valid", sql`char_length(btrim(${table.name})) between 1 and 80`),
-    check("trip_destination_distance_valid", sql`${table.distanceKm} between 1 and 5000`),
-    check("trip_destination_version_positive", sql`${table.version} > 0`),
-  ],
-);
-
 export const staffExtraActivity = pgTable(
   "staff_extra_activity",
   {
@@ -2893,11 +2874,10 @@ export const staffExtraActivity = pgTable(
       .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
     date: text("date").notNull(),
     kind: text("kind").notNull(),
-    destinationId: uuid("destination_id").references(() => tripDestination.id, {
-      onDelete: "restrict",
-    }),
-    // Event name, or the destination as typed when it is not in the list yet. No patient data.
+    // Place of a trip or name of an event. No patient data.
     description: text("description"),
+    // Hours typed for a trip, in minutes and final; null for events and old trips without hours.
+    minutes: integer("minutes"),
     startMinute: integer("start_minute"),
     endMinute: integer("end_minute"),
     status: text("status").notNull().default("active"),
@@ -2915,7 +2895,11 @@ export const staffExtraActivity = pgTable(
     check("staff_extra_activity_status_allowed", sql`${table.status} in ('active', 'void')`),
     check(
       "staff_extra_activity_shape",
-      sql`(${table.kind} = 'trip' and (${table.destinationId} is not null or ${table.description} is not null)) or (${table.kind} = 'event' and ${table.destinationId} is null and ${table.description} is not null)`,
+      sql`${table.kind} in ('trip', 'event') and ${table.description} is not null`,
+    ),
+    check(
+      "staff_extra_activity_minutes_valid",
+      sql`${table.minutes} is null or (${table.kind} = 'trip' and ${table.minutes} between 0 and 4320)`,
     ),
     check(
       "staff_extra_activity_description_length",

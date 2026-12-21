@@ -11,7 +11,6 @@ vi.mock("@/lib/daily-roster.functions", () => ({
   removeCalendarHoliday: vi.fn(),
   saveRosterActivity: vi.fn(),
   saveRosterPlan: vi.fn(),
-  saveTripDestination: vi.fn(),
   voidRosterActivity: vi.fn(),
 }));
 vi.mock("@/lib/compensatory-period.functions", () => ({ reverseCompensatoryPeriod: vi.fn() }));
@@ -49,7 +48,7 @@ const month: RosterMonthView = {
   agents: [{ staffId: "a", confirmed: ledger, projected: { ...ledger, generatedMinutes: 2400 } }],
   notices: [{ kind: "unconfirmed", date: "2027-03-02" }],
   holidays: [],
-  destinations: [],
+  tripPlaces: [],
   staff: [
     { id: "a", dni: "11111111", name: "Agente A", isActive: true, balanceMinutes: 0 },
     { id: "b", dni: "22222222", name: "Agente B", isActive: true, balanceMinutes: 0 },
