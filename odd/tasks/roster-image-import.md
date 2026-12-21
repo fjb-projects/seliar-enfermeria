@@ -15,7 +15,7 @@ Branch: `feat/roster-image-import` (from `feat/roster-day-layout`), local only. 
 ## Tasks
 
 - T1 [S4, S5] Parse the JSON and turn it into editor rows with agent and unit matching. Route: inline. Status: done (RED: module missing; GREEN 6/6).
-- T2 [S2, S3, S6] Prompt text built from the unit catalog and the open date. Route: inline. Status: pending.
+- T2 [S2, S3, S6] Prompt text built from the unit catalog and the open date. Route: inline. Status: done (RED: module missing; GREEN 3/3, its example read by the T1 reader).
 - T3 [S1, S2, S4, S5] Modal with the three steps, wired into the editor. Route: inline. Status: pending.
 
 Route evidence: one feature, sequential units sharing the draft type; each under ~400 lines; no Writer trigger reason, so inline.
