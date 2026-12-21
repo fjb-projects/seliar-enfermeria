@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDatabase } from "../db/index.server";
 import {
   accountAccess,
@@ -12,7 +12,6 @@ import {
   dailyRosterAudit,
   dailyRosterEntry,
   staffExtraActivity,
-  tripDestination,
 } from "../db/schema";
 import { createCompensatoryBankService } from "./compensatory-bank.server";
 import {
@@ -24,7 +23,6 @@ import {
   type ActivityRecord,
   type DailyRosterStore,
   type DailyRosterTransaction,
-  type DestinationRecord,
   type HolidayRecord,
   type MonthPeriod,
   type RosterEntry,
@@ -36,8 +34,8 @@ const activityColumns = {
   staffId: staffExtraActivity.staffId,
   date: staffExtraActivity.date,
   kind: staffExtraActivity.kind,
-  destinationId: staffExtraActivity.destinationId,
   description: staffExtraActivity.description,
+  minutes: staffExtraActivity.minutes,
   startMinute: staffExtraActivity.startMinute,
   endMinute: staffExtraActivity.endMinute,
   status: staffExtraActivity.status,
@@ -228,30 +226,24 @@ export function createDailyRosterStore(
               .returning({ id: staffExtraActivity.id });
             if (!rows.length) throw new Error("El viaje o evento cambió; actualizá la página.");
           },
-          async listDestinations() {
-            return (await db
-              .select({
-                id: tripDestination.id,
-                name: tripDestination.name,
-                normalizedName: tripDestination.normalizedName,
-                distanceKm: tripDestination.distanceKm,
-                version: tripDestination.version,
-              })
-              .from(tripDestination)
-              .orderBy(asc(tripDestination.name))) as DestinationRecord[];
-          },
-          async insertDestination(destination) {
-            await db.insert(tripDestination).values(destination);
-          },
-          async updateDestination({ id, ...changes }) {
+          async listTripPlaces() {
+            const place = sql`lower(btrim(${staffExtraActivity.description}))`;
             const rows = await db
-              .update(tripDestination)
-              .set({ ...changes, updatedAt: sql`now()` })
+              .selectDistinctOn([place], {
+                name: sql<string>`btrim(${staffExtraActivity.description})`,
+                minutes: staffExtraActivity.minutes,
+              })
+              .from(staffExtraActivity)
               .where(
-                and(eq(tripDestination.id, id), eq(tripDestination.version, changes.version - 1)),
+                and(
+                  eq(staffExtraActivity.kind, "trip"),
+                  eq(staffExtraActivity.status, "active"),
+                  isNotNull(staffExtraActivity.description),
+                  isNotNull(staffExtraActivity.minutes),
+                ),
               )
-              .returning({ id: tripDestination.id });
-            if (!rows.length) throw new Error("El destino cambió; actualizá la página.");
+              .orderBy(place, desc(staffExtraActivity.updatedAt));
+            return rows.map(({ name, minutes }) => ({ name, minutes: minutes! }));
           },
           async listHolidays(from, to) {
             return (await db

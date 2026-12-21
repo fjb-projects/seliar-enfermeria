@@ -35,8 +35,10 @@ export type ActivityFields = {
   staffId: string;
   date: string;
   kind: "trip" | "event";
-  destinationId: string | null;
+  /** The place of a trip or the name of an event. */
   description: string | null;
+  /** Hours typed for a trip, in minutes; null for an event (and for old trips without hours). */
+  minutes: number | null;
   startMinute: number | null;
   endMinute: number | null;
 };
@@ -46,13 +48,8 @@ export type ActivityRecord = ActivityFields & {
   version: number;
   createdByUserId: string;
 };
-export type DestinationRecord = {
-  id: string;
-  name: string;
-  normalizedName: string;
-  distanceKm: number;
-  version: number;
-};
+/** A place already used in a trip, with the hours of its latest trip, to suggest when typing. */
+export type TripPlace = { name: string; minutes: number };
 export type HolidayRecord = {
   id: string;
   date: string;
@@ -77,6 +74,7 @@ export type MonthPeriod = {
 };
 export type RosterAuditRecord = {
   id: string;
+  /** "destination" only in audits written before trips had typed hours. */
   entity: "roster" | "activity" | "destination" | "holiday";
   entityId: string;
   action: "planned" | "confirmed" | "corrected" | "created" | "updated" | "voided" | "removed";
@@ -114,9 +112,8 @@ export interface DailyRosterTransaction {
   findActivity(id: string): Promise<ActivityRecord | null>;
   insertActivity(activity: ActivityRecord): Promise<void>;
   updateActivity(activity: ActivityRecord): Promise<void>;
-  listDestinations(): Promise<DestinationRecord[]>;
-  insertDestination(destination: DestinationRecord): Promise<void>;
-  updateDestination(destination: DestinationRecord): Promise<void>;
+  /** Places of active trips with hours, one per name (case and outer spaces ignored), by name. */
+  listTripPlaces(): Promise<TripPlace[]>;
   listHolidays(from: string, to: string): Promise<HolidayRecord[]>;
   findHoliday(id: string): Promise<HolidayRecord | null>;
   insertHoliday(holiday: HolidayRecord): Promise<void>;
@@ -171,7 +168,7 @@ export type RosterMonthView = {
   notices: RosterNotice[];
   /** The whole year, to manage the calendar from any month. */
   holidays: HolidayRecord[];
-  destinations: DestinationRecord[];
+  tripPlaces: TripPlace[];
   staff: RosterStaff[];
 };
 
@@ -198,6 +195,7 @@ type Operation = { clientOperationId: string };
 
 const DAY = 1440;
 const MAX_ENTRIES = 200;
+const MAX_TRIP_MINUTES = 72 * 60;
 /** Months are closed from the roster since January 2027; 2026 keeps its own records. */
 const FIRST_CLOSING_MONTH = "2027-01";
 /** One writer at a time among roster changes and closings. */
@@ -374,13 +372,8 @@ export function createDailyRosterService(
     const activities = (await tx.listActivities(from, last)).filter(
       (activity) => activity.status === "active",
     );
-    const destinations = await tx.listDestinations();
     const holidays = await tx.listHolidays(`${year}-01-01`, `${year}-12-31`);
-    const distances = new Map(destinations.map((item) => [item.id, item.distanceKm]));
-    const ledgerActivities = activities.map((activity): LedgerActivity => ({
-      ...activity,
-      distanceKm: activity.destinationId ? (distances.get(activity.destinationId) ?? null) : null,
-    }));
+    const ledgerActivities: LedgerActivity[] = activities;
     const confirmedDates = new Set(
       rosters.filter((roster) => roster.status === "confirmed").map((roster) => roster.date),
     );
@@ -414,7 +407,6 @@ export function createDailyRosterService(
       compensatories,
       activities,
       ledgerActivities,
-      destinations,
       holidays,
       confirmedDates,
       confirmed: () => ledger(confirmedDates),
@@ -432,8 +424,8 @@ export function createDailyRosterService(
       const trips = credited
         .filter((item) => item.minutes > 0)
         .map(({ activityId, minutes }) => {
-          const { date, kind, destinationId, description } = activities.get(activityId)!;
-          return JSON.stringify([date, kind, destinationId ?? description, minutes]);
+          const { date, kind, description } = activities.get(activityId)!;
+          return JSON.stringify([date, kind, description, minutes]);
         })
         .sort();
       if (totals.guardMinutes || trips.length || totals.pending.length)
@@ -535,12 +527,13 @@ export function createDailyRosterService(
       throw new Error("Revisá los horarios: el regreso debe ser posterior a la salida.");
     if (input.kind === "event") {
       if (!description) throw new Error("Indicá el evento.");
-      return { ...input, destinationId: null, description };
+      return { ...input, description, minutes: null };
     }
-    if (input.destinationId) {
-      const known = (await tx.listDestinations()).some((item) => item.id === input.destinationId);
-      if (!known) throw new Error("No se encontró el destino.");
-    } else if (!description) throw new Error("Indicá el destino.");
+    if (!description) throw new Error("Indicá el lugar del viaje.");
+    const { minutes } = input;
+    if (minutes === null) throw new Error("Indicá las horas del viaje.");
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > MAX_TRIP_MINUTES)
+      throw new Error("Las horas del viaje deben estar entre 0 y 72.");
     return { ...input, description };
   }
 
@@ -566,8 +559,11 @@ export function createDailyRosterService(
       return store.transaction(async (tx) => {
         await authorize(tx, userId);
         const now = await tx.databaseNow();
-        const { first, last, from, rosters, activities, destinations, holidays, ...ledgers } =
-          await loadMonth(tx, year, month);
+        const { first, last, from, rosters, activities, holidays, ...ledgers } = await loadMonth(
+          tx,
+          year,
+          month,
+        );
         const confirmed = new Map(ledgers.confirmed().map((item) => [item.staffId, item]));
         const agents = ledgers.projected().map((projected): AgentMonthView => ({
           staffId: projected.staffId,
@@ -600,7 +596,7 @@ export function createDailyRosterService(
             approvedCompensatories: await tx.listApprovedCompensatories(first, last),
           }),
           holidays,
-          destinations,
+          tripPlaces: await tx.listTripPlaces(),
           staff: await tx.listStaff(),
         };
       });
@@ -699,7 +695,6 @@ export function createDailyRosterService(
             ledger: ledger ?? { ...emptyLedger, staffId, credited: [], pending: [] },
             externalTakenMinutes,
             activities: data.activities,
-            destinations: data.destinations,
           }),
           origin: "daily_roster",
         });
@@ -798,13 +793,13 @@ export function createDailyRosterService(
       return write(userId, "roster_activity", input, async ({ tx, audit }) => {
         const before = input.id ? await lockedActivity(tx, input.id) : null;
         assertVersion(before, input.expectedVersion);
-        const { staffId, date, kind, destinationId, description, startMinute, endMinute } = input;
+        const { staffId, date, kind, description, minutes, startMinute, endMinute } = input;
         const fields = await normalizeActivity(tx, {
           staffId,
           date,
           kind,
-          destinationId,
           description,
+          minutes,
           startMinute,
           endMinute,
         });
@@ -854,56 +849,6 @@ export function createDailyRosterService(
       });
     },
 
-    async saveDestination(
-      userId: string,
-      input: Operation & {
-        id: string | null;
-        expectedVersion: number | null;
-        name: string;
-        distanceKm: number;
-      },
-    ) {
-      return write(userId, "roster_destination", input, async ({ tx, audit }) => {
-        await tx.lock("trip-destinations");
-        const destinations = await tx.listDestinations();
-        const before = input.id
-          ? (destinations.find((item) => item.id === input.id) ?? null)
-          : null;
-        if (input.id && !before) throw new Error("No se encontró el destino.");
-        assertVersion(before, input.expectedVersion);
-        const name = cleanText(input.name, 80, "El destino");
-        if (!name) throw new Error("Indicá el destino.");
-        if (!Number.isInteger(input.distanceKm) || input.distanceKm < 1 || input.distanceKm > 5000)
-          throw new Error("La distancia debe ser un número entero entre 1 y 5000 km.");
-        const normalizedName = normalizeName(name);
-        if (
-          destinations.some(
-            (item) => item.normalizedName === normalizedName && item.id !== before?.id,
-          )
-        )
-          throw new Error("Ese destino ya está en la lista.");
-        const after: DestinationRecord = {
-          id: before?.id ?? newId(),
-          name,
-          normalizedName,
-          distanceKm: input.distanceKm,
-          version: (before?.version ?? 0) + 1,
-        };
-        await keepClosedMonths(tx, before ? null : [], () =>
-          before ? tx.updateDestination(after) : tx.insertDestination(after),
-        );
-        await audit({
-          entity: "destination",
-          entityId: after.id,
-          action: before ? "updated" : "created",
-          reason: null,
-          beforeState: before,
-          afterState: after,
-        });
-        return after.id;
-      });
-    },
-
     async addHoliday(
       userId: string,
       input: Operation & { date: string; name: string; kind: HolidayRecord["kind"] },
@@ -946,13 +891,4 @@ export function createDailyRosterService(
       });
     },
   };
-}
-
-function normalizeName(name: string) {
-  return name
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("es-AR")
-    .replace(/\s+/g, " ")
-    .trim();
 }

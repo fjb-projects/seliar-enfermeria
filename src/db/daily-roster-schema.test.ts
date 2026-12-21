@@ -28,3 +28,23 @@ describe("daily roster migration", () => {
     );
   });
 });
+
+describe("trip hours migrations", () => {
+  const read = (name: string) =>
+    readFileSync(new URL(`../../drizzle/${name}.sql`, import.meta.url), "utf8");
+  const migration = read("0040_trip_typed_hours") + read("0041_drop_trip_destinations");
+
+  it("only changes trips and removes the destination list", () => {
+    const altered = [...migration.matchAll(/(?:ALTER TABLE|UPDATE) "(\w+)"/g)].map((m) => m[1]);
+    expect(new Set(altered)).toEqual(new Set(["staff_extra_activity"]));
+    const dropped = [...migration.matchAll(/DROP TABLE "(\w+)"/g)].map((match) => match[1]);
+    expect(dropped).toEqual(["trip_destination"]);
+    expect(migration).not.toMatch(/\b(TRUNCATE|DELETE FROM|INSERT INTO|CASCADE)\b/);
+  });
+
+  it("fills place and hours before the destination column is dropped", () => {
+    expect(migration.indexOf('UPDATE "staff_extra_activity"')).toBeLessThan(
+      migration.indexOf('DROP COLUMN "destination_id"'),
+    );
+  });
+});

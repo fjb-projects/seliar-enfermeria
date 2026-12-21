@@ -6,8 +6,10 @@ import {
   entriesFromDrafts,
   formatHours,
   formatShift,
+  hoursText,
   shiftMinutes,
   staffOptions,
+  withPlace,
   type RosterDraft,
 } from "./daily-roster-draft";
 
@@ -135,7 +137,14 @@ it("describes every notice with its agent and date", () => {
         staffId: "a",
         date,
         activityId: "x",
-        reason: "destination" as const,
+        reason: "hours" as const,
+      },
+      {
+        kind: "pending_activity" as const,
+        staffId: "a",
+        date,
+        activityId: "y",
+        reason: "guard_overlap" as const,
       },
       { kind: "compensatory_on_duty" as const, staffId: "a", date },
       { kind: "overlap" as const, staffId: "a", date },
@@ -145,9 +154,47 @@ it("describes every notice with its agent and date", () => {
     "02/03: falta cargar la planificación.",
     "02/03: falta confirmar lo trabajado.",
     "Agente A superó las 160 h del mes por 8 h.",
-    "02/03: el destino del viaje de Agente A no está en la lista. Suma 0 h.",
+    "02/03: faltan las horas del viaje de Agente A. Suma 0 h.",
+    "02/03: falta el horario del evento de Agente A, que coincide con su guardia. Suma 0 h.",
     "02/03: Agente A está de guardia y tiene un compensatorio aprobado.",
     "02/03: Agente A tiene dos guardias con horarios superpuestos.",
     "2 agentes suman 34 h por guardias en feriado.",
   ]);
+});
+
+describe("trip place and hours", () => {
+  const places = [
+    { name: "Rosario", minutes: 720 },
+    { name: "Esperanza", minutes: 390 },
+  ];
+  const draft = { kind: "trip" as const, description: "", hours: "", suggestedHours: false };
+
+  it("brings the hours of the latest trip to a place already used, ignoring case and spaces", () => {
+    expect(withPlace(draft, " rosario ", places)).toEqual({
+      kind: "trip",
+      description: " rosario ",
+      hours: "12",
+      suggestedHours: true,
+    });
+    expect(withPlace(draft, "Esperanza", places).hours).toBe("6,5");
+  });
+
+  it("lets suggested hours follow the place and clears them for a new place", () => {
+    const suggested = withPlace(draft, "Rosario", places);
+    expect(withPlace(suggested, "Esperanza", places).hours).toBe("6,5");
+    expect(withPlace(suggested, "Santa Fe", places)).toMatchObject({
+      hours: "",
+      suggestedHours: false,
+    });
+  });
+
+  it("never replaces hours typed by hand, nor gives hours to an event", () => {
+    const typed = { ...draft, hours: "8" };
+    expect(withPlace(typed, "Rosario", places).hours).toBe("8");
+    expect(withPlace({ ...draft, kind: "event" as const }, "Rosario", places).hours).toBe("");
+  });
+
+  it("writes hours the way they are typed", () => {
+    expect([360, 390, 725, 0].map(hoursText)).toEqual(["6", "6,5", "12,08", "0"]);
+  });
 });

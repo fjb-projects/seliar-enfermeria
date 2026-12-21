@@ -2,17 +2,8 @@ import { useState, type FormEvent } from "react";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { tripMinutes } from "@/lib/compensatory-daily-ledger";
-import { formatDay, formatHours } from "@/lib/daily-roster-draft";
-import type { DestinationRecord, HolidayRecord, RosterMonthView } from "@/lib/daily-roster.server";
-
-const emptyDestination = { id: null, version: null, name: "", distance: "" };
-type DestinationDraft = {
-  id: string | null;
-  version: number | null;
-  name: string;
-  distance: string;
-};
+import { formatDay } from "@/lib/daily-roster-draft";
+import type { HolidayRecord, RosterMonthView } from "@/lib/daily-roster.server";
 
 export function DailyRosterSettings(props: {
   view: RosterMonthView;
@@ -21,125 +12,13 @@ export function DailyRosterSettings(props: {
   run: RunWrite;
 }) {
   return (
-    <div className="grid gap-8 xl:grid-cols-2">
-      <Destinations {...props} />
+    <div className="max-w-3xl">
       <Holidays {...props} />
     </div>
   );
 }
 
 type SectionProps = Parameters<typeof DailyRosterSettings>[0];
-
-function Destinations({ view, api, busy, run }: SectionProps) {
-  const [draft, setDraft] = useState<DestinationDraft>(emptyDestination);
-  const distanceKm = /^\d{1,4}$/.test(draft.distance.trim()) ? Number(draft.distance) : 0;
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    const data = {
-      id: draft.id,
-      expectedVersion: draft.version,
-      name: draft.name.trim(),
-      distanceKm,
-    };
-    const ok = await run(
-      "destination",
-      data,
-      (clientOperationId) => api.saveDestination({ data: { ...data, clientOperationId } }),
-      `Destino ${data.name} guardado.`,
-    );
-    if (ok) setDraft(emptyDestination);
-  }
-
-  return (
-    <section aria-labelledby="roster-destinations-heading" className="space-y-3">
-      <div>
-        <h3 id="roster-destinations-heading" className="text-base font-semibold">
-          Destinos de viaje
-        </h3>
-        <p className="max-w-[70ch] text-sm text-muted-foreground">
-          Kilómetros de ida, por ruta. Hasta 100 km suma 6 h; hasta 250 km, 12 h; más de 250 km, 18
-          h. Cambiar una distancia recalcula los viajes ya cargados a ese destino.
-        </p>
-      </div>
-      {view.destinations.length > 0 && (
-        <ul className="divide-y rounded-lg border bg-card text-sm">
-          {view.destinations.map((item: DestinationRecord) => (
-            <li key={item.id} className="flex items-center gap-3 px-3 py-1.5">
-              <span className="min-w-0 flex-1 font-medium">{item.name}</span>
-              <span className="tabular-nums text-muted-foreground">
-                {item.distanceKm} km · {formatHours(tripMinutes(item.distanceKm))}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11"
-                disabled={busy}
-                aria-label={`Editar ${item.name}`}
-                onClick={() =>
-                  setDraft({
-                    id: item.id,
-                    version: item.version,
-                    name: item.name,
-                    distance: String(item.distanceKm),
-                  })
-                }
-              >
-                Editar
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form onSubmit={(event) => void save(event)} className="flex flex-wrap items-end gap-3">
-        <div className="min-w-48 flex-1 space-y-1.5">
-          <label htmlFor="destination-name" className="text-sm font-medium">
-            Destino
-          </label>
-          <Input
-            id="destination-name"
-            className="min-h-11"
-            maxLength={80}
-            required
-            value={draft.name}
-            disabled={busy}
-            onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })}
-          />
-        </div>
-        <div className="w-32 space-y-1.5">
-          <label htmlFor="destination-distance" className="text-sm font-medium">
-            Distancia (km)
-          </label>
-          <Input
-            id="destination-distance"
-            className="min-h-11 tabular-nums"
-            inputMode="numeric"
-            required
-            pattern="[0-9]{1,4}"
-            title="Un número entero de kilómetros"
-            value={draft.distance}
-            disabled={busy}
-            onChange={(event) => setDraft({ ...draft, distance: event.currentTarget.value })}
-          />
-        </div>
-        <Button type="submit" className="min-h-11" disabled={busy}>
-          {draft.id ? "Guardar cambios" : "Agregar destino"}
-        </Button>
-        {draft.id && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={busy}
-            onClick={() => setDraft(emptyDestination)}
-          >
-            Cancelar
-          </Button>
-        )}
-      </form>
-    </section>
-  );
-}
 
 function Holidays({ view, api, busy, run }: SectionProps) {
   const [date, setDate] = useState("");

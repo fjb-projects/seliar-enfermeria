@@ -5,7 +5,6 @@ import {
   type ApprovedCompensatory,
   type DailyRosterStore,
   type DailyRosterTransaction,
-  type DestinationRecord,
   type HolidayRecord,
   type MonthPeriod,
   type RosterAuditRecord,
@@ -17,7 +16,6 @@ function createStore() {
   const state = {
     rosters: [] as RosterRecord[],
     activities: [] as ActivityRecord[],
-    destinations: [] as DestinationRecord[],
     holidays: [] as HolidayRecord[],
     audits: [] as RosterAuditRecord[],
     operations: {} as Record<string, { payloadHash: string; resultId: string }>,
@@ -67,9 +65,16 @@ function createStore() {
     findActivity: async (id) => context.state.activities.find((item) => item.id === id) ?? null,
     insertActivity: async (item) => void context.state.activities.push(structuredClone(item)),
     updateActivity: async (item) => put(context.state.activities, item),
-    listDestinations: async () => structuredClone(context.state.destinations),
-    insertDestination: async (item) => void context.state.destinations.push(item),
-    updateDestination: async (item) => put(context.state.destinations, item),
+    listTripPlaces: async () => {
+      const places = new Map<string, { name: string; minutes: number }>();
+      for (const item of context.state.activities)
+        if (item.kind === "trip" && item.status === "active" && item.minutes !== null)
+          places.set(item.description!.trim().toLowerCase(), {
+            name: item.description!.trim(),
+            minutes: item.minutes,
+          });
+      return [...places].sort(([a], [b]) => a.localeCompare(b)).map(([, place]) => place);
+    },
     listHolidays: async (from, to) => between(context.state.holidays, from, to),
     findHoliday: async (id) => context.state.holidays.find((item) => item.id === id) ?? null,
     insertHoliday: async (item) => void context.state.holidays.push(item),
@@ -143,8 +148,8 @@ const tripInput = {
   staffId: "a",
   date: "2027-03-02",
   kind: "trip" as const,
-  destinationId: null,
   description: "Destino nuevo",
+  minutes: 720,
   startMinute: null,
   endMinute: null,
 };
@@ -286,36 +291,75 @@ it("is available only to active administrators", async () => {
 });
 
 describe("trips, events and configuration", () => {
-  it("keeps an unknown destination pending until it is added to the list", async () => {
-    await service.saveActivity("admin", { ...op(), ...tripInput });
-    expect((await month()).notices).toContainEqual(
-      expect.objectContaining({
-        kind: "pending_activity",
-        staffId: "a",
-        date: "2027-03-02",
-        reason: "destination",
-      }),
-    );
-    const { id: destinationId } = await service.saveDestination("admin", {
+  it("requires the place and the hours of a trip and counts the hours as typed", async () => {
+    await expect(
+      service.saveActivity("admin", { ...op(), ...tripInput, description: " " }),
+    ).rejects.toThrow("Indicá el lugar del viaje.");
+    await expect(
+      service.saveActivity("admin", { ...op(), ...tripInput, minutes: null }),
+    ).rejects.toThrow("Indicá las horas del viaje.");
+    await expect(
+      service.saveActivity("admin", { ...op(), ...tripInput, minutes: 72 * 60 + 1 }),
+    ).rejects.toThrow("entre 0 y 72");
+    expect(store.state.activities).toEqual([]);
+
+    await plan("2027-03-02", [guard("a")]);
+    const { id } = await service.saveActivity("admin", {
       ...op(),
-      id: null,
-      expectedVersion: null,
-      name: "Destino Nuevo",
-      distanceKm: 170,
+      ...tripInput,
+      startMinute: 600,
+      endMinute: 1080,
     });
-    const [activity] = store.state.activities;
+    expect((await month()).agents).toMatchObject([
+      { staffId: "a", projected: { guardMinutes: 1440, tripMinutes: 720, pending: [] } },
+    ]);
     await service.saveActivity("admin", {
       ...op(),
       ...tripInput,
-      id: activity!.id,
+      id,
       expectedVersion: 1,
-      destinationId,
+      description: "Otro lugar",
+      minutes: 390,
     });
-    const { agents, notices } = await month();
-    expect(agents).toMatchObject([
-      { staffId: "a", confirmed: null, projected: { tripMinutes: 720 } },
+    expect(store.state.activities[0]).toMatchObject({ description: "Otro lugar", minutes: 390 });
+    expect((await month()).agents[0]!.projected.tripMinutes).toBe(390);
+  });
+
+  it("suggests each place already used with the hours of its latest trip", async () => {
+    await service.saveActivity("admin", { ...op(), ...tripInput, description: "Rosario" });
+    await service.saveActivity("admin", {
+      ...op(),
+      ...tripInput,
+      date: "2027-03-05",
+      description: "Córdoba",
+      minutes: 1080,
+    });
+    await service.saveActivity("admin", {
+      ...op(),
+      ...tripInput,
+      kind: "event",
+      description: "Evento",
+      minutes: 999,
+    });
+    expect(store.state.activities[2]).toMatchObject({ kind: "event", minutes: null });
+    expect((await month()).tripPlaces).toEqual([
+      { name: "Córdoba", minutes: 1080 },
+      { name: "Rosario", minutes: 720 },
     ]);
-    expect(notices).toEqual([]);
+  });
+
+  it("keeps an old trip without hours pending", async () => {
+    store.state.activities.push({
+      ...tripInput,
+      id: "old",
+      minutes: null,
+      status: "active",
+      version: 1,
+      createdByUserId: "admin",
+    });
+    expect((await month()).notices).toContainEqual(
+      expect.objectContaining({ kind: "pending_activity", staffId: "a", reason: "hours" }),
+    );
   });
 
   it("stops counting a voided trip and requires the reason", async () => {
@@ -331,12 +375,7 @@ describe("trips, events and configuration", () => {
     ).rejects.toThrow("anulado");
   });
 
-  it("refuses a repeated destination or holiday", async () => {
-    const destination = { id: null, expectedVersion: null, distanceKm: 340 };
-    await service.saveDestination("admin", { ...op(), ...destination, name: "Córdoba" });
-    await expect(
-      service.saveDestination("admin", { ...op(), ...destination, name: " cordoba " }),
-    ).rejects.toThrow("ya está en la lista");
+  it("refuses a repeated holiday", async () => {
     const holiday = { date: "2027-03-24", name: "Feriado", kind: "holiday" as const };
     await service.addHoliday("admin", { ...op(), ...holiday });
     await expect(service.addHoliday("admin", { ...op(), ...holiday })).rejects.toThrow("ya está");
@@ -404,14 +443,7 @@ describe("cases found by the independent verification", () => {
       "date" in notice ? `${notice.kind} ${notice.date}` : notice.kind,
     );
 
-  it("keeps a trip pending in both totals while the next guard is only planned", async () => {
-    await service.saveDestination("admin", {
-      ...op(),
-      id: null,
-      expectedVersion: null,
-      name: "Destino",
-      distanceKm: 200,
-    });
+  it("keeps an event pending in both totals while the next guard is only planned", async () => {
     await plan("2027-03-01", [guard("b")]);
     await confirm("2027-03-01", [guard("b")]);
     await plan("2027-03-02", [guard("a")]);
@@ -419,18 +451,19 @@ describe("cases found by the independent verification", () => {
       ...op(),
       ...tripInput,
       date: "2027-03-01",
-      destinationId: store.state.destinations[0]!.id,
-      description: null,
-      startMinute: 1320,
+      kind: "event",
+      description: "Evento",
+      // 04:00 of 2/3 plus the 6 h of an event without return reaches the planned guard at 07:00.
+      startMinute: 1680,
     });
     const agent = (await month()).agents.find((item) => item.staffId === "a")!;
     expect(agent.projected).toMatchObject({
-      tripMinutes: 0,
+      eventMinutes: 0,
       pending: [{ reason: "guard_overlap" }],
     });
     expect(agent.confirmed).toMatchObject({
       guardMinutes: 0,
-      tripMinutes: 0,
+      eventMinutes: 0,
       pending: [{ reason: "guard_overlap" }],
     });
   });
@@ -447,19 +480,12 @@ describe("cases found by the independent verification", () => {
   });
 
   it("credits a trip to the month in which it leaves", async () => {
-    await service.saveDestination("admin", {
-      ...op(),
-      id: null,
-      expectedVersion: null,
-      name: "Destino",
-      distanceKm: 90,
-    });
     await plan("2027-03-31", [guard("b")]);
     await service.saveActivity("admin", {
       ...op(),
       ...tripInput,
       date: "2027-03-31",
-      destinationId: store.state.destinations[0]!.id,
+      minutes: 360,
       startMinute: 1680,
       endMinute: 1980,
     });
@@ -541,21 +567,14 @@ describe("month closing", () => {
       ...op(),
       ...tripInput,
       date: "2027-02-10",
-      destinationId: store.state.destinations[0]!.id,
-      description: null,
+      description: "Destino",
+      minutes: 360,
       ...overrides,
     });
 
   /** Every date from 31/1 to 28/2: agent A on duty in `guards`, agent B the rest of the days. */
   async function february(guards: string[] = []) {
     store.now = new Date("2027-03-05T15:00:00Z");
-    await service.saveDestination("admin", {
-      ...op(),
-      id: null,
-      expectedVersion: null,
-      name: "Destino",
-      distanceKm: 90,
-    });
     const dates = ["2027-01-31"];
     for (let day = 1; day <= 28; day++) dates.push(`2027-02-${String(day).padStart(2, "0")}`);
     for (const date of dates) {
@@ -579,7 +598,16 @@ describe("month closing", () => {
 
     await february();
     expect((await closing()).blockers).toEqual([]);
-    await trip({ destinationId: null, description: "Destino nuevo" });
+    // A trip saved before trips had typed hours.
+    store.state.activities.push({
+      ...tripInput,
+      id: "old",
+      date: "2027-02-10",
+      minutes: null,
+      status: "active",
+      version: 1,
+      createdByUserId: "admin",
+    });
     expect((await closing()).blockers).toEqual([
       { kind: "pending_activity", staffId: "a", date: "2027-02-10" },
     ]);
@@ -694,22 +722,12 @@ describe("month closing", () => {
         kind: "holiday",
       }),
     );
-    const destination = { id: store.state.destinations[0]!.id, expectedVersion: 1 };
-    await refused(
-      service.saveDestination("admin", {
-        ...op(),
-        ...destination,
-        name: "Destino",
-        distanceKm: 170,
-      }),
-    );
+    const tripChange = { id: tripId, expectedVersion: 1, date: "2027-02-25" };
+    await refused(trip({ ...tripChange, minutes: 720 }));
+    await refused(trip({ ...tripChange, description: "Otro lugar" }));
 
-    await service.saveDestination("admin", {
-      ...op(),
-      ...destination,
-      name: "Destino corregido",
-      distanceKm: 90,
-    });
+    // Times are only a reference for a trip: changing them adds nothing to the month.
+    await trip({ ...tripChange, startMinute: 600, endMinute: 900 });
     await confirm("2027-02-02", [guard("b")], 2, "Corrección");
     await trip({ staffId: "b", date: "2027-02-12" });
 
@@ -734,8 +752,8 @@ describe("month closing", () => {
     await expect(trip({ id, expectedVersion: 1, date: "2027-02-26" })).rejects.toThrow(
       "meses ya cerrados",
     );
-    // Inside the own guard: it is worth 0 h and the stored breakdown does not list it.
-    await trip({ date: "2027-02-10", startMinute: 600, endMinute: 900 });
+    // Typed with 0 h: the stored breakdown does not list it.
+    await trip({ date: "2027-02-10", minutes: 0 });
   });
 
   it("does not wait for the next month's dates when a trip leaves after midnight", async () => {
