@@ -49,6 +49,7 @@ const month: RosterMonthView = {
   notices: [{ kind: "unconfirmed", date: "2027-03-02" }],
   holidays: [],
   tripPlaces: [],
+  units: ["Móvil 2", "Móvil 15"],
   staff: [
     { id: "a", dni: "11111111", name: "Agente A", isActive: true, balanceMinutes: 0 },
     { id: "b", dni: "22222222", name: "Agente B", isActive: true, balanceMinutes: 0 },
@@ -161,6 +162,19 @@ describe("daily roster page", () => {
     ]);
     expect(select("start")).toMatch(/<option value="19:30" selected="">/);
     expect(select("end")).toMatch(/<option value="22:00" selected="">/);
+  });
+
+  it("offers the units of the catalog and keeps a unit typed before", () => {
+    const html = render(day({ roster: roster("planned") }));
+    const select = html.match(/<select[^>]*id="[^"]*-unit"[^>]*>(.*?)<\/select>/)?.[1] ?? "";
+    expect([...select.matchAll(/>([^<]+)<\/option>/g)].map((m) => m[1])).toEqual([
+      "—",
+      "Móvil 2",
+      "Móvil 15",
+      "Flotantes",
+      "M3",
+    ]);
+    expect(select).toMatch(/<option value="M3" selected="">/);
   });
 
   it("keeps the confirmed total apart from the projected one", () => {

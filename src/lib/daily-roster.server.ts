@@ -8,6 +8,7 @@ import {
   type RosterEntryKind,
 } from "./compensatory-daily-ledger";
 import { buildClosingReason } from "./daily-roster-closing";
+import { compareUnits } from "./daily-roster-draft";
 import { buildRosterNotices, type RosterNotice } from "./daily-roster-notices";
 import { addOperationalDays, getOperationalDate } from "./efa-staffing-plan.date";
 
@@ -114,6 +115,8 @@ export interface DailyRosterTransaction {
   updateActivity(activity: ActivityRecord): Promise<void>;
   /** Places of active trips with hours, one per name (case and outer spaces ignored), by name. */
   listTripPlaces(): Promise<TripPlace[]>;
+  /** Names of the active units of the EFA catalog, the same ones the rest of the app uses. */
+  listUnits(): Promise<string[]>;
   listHolidays(from: string, to: string): Promise<HolidayRecord[]>;
   findHoliday(id: string): Promise<HolidayRecord | null>;
   insertHoliday(holiday: HolidayRecord): Promise<void>;
@@ -169,6 +172,8 @@ export type RosterMonthView = {
   /** The whole year, to manage the calendar from any month. */
   holidays: HolidayRecord[];
   tripPlaces: TripPlace[];
+  /** Units to choose from, in number order. */
+  units: string[];
   staff: RosterStaff[];
 };
 
@@ -597,6 +602,7 @@ export function createDailyRosterService(
           }),
           holidays,
           tripPlaces: await tx.listTripPlaces(),
+          units: (await tx.listUnits()).sort(compareUnits),
           staff: await tx.listStaff(),
         };
       });

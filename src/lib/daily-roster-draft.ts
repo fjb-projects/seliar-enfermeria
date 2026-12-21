@@ -134,6 +134,9 @@ export function staffOptions(staff: RosterStaff[], keep: string[] = [], first: s
 
 const unitOrder = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 
+/** Móvil 2 before Móvil 15, with or without the accent. */
+export const compareUnits = (a: string, b: string) => unitOrder.compare(a.trim(), b.trim());
+
 /**
  * Groups the roster by unit as the paper plan does: M2 before M15, then the floating agents,
  * rows without a unit and absences last.
@@ -143,9 +146,7 @@ export function byUnit<T extends { unit: string | null; kind: RosterEntry["kind"
 ): T[] {
   const rank = (item: T) =>
     isAbsence(item.kind) ? 3 : !item.unit?.trim() ? 2 : item.kind === "floating" ? 1 : 0;
-  return [...items].sort(
-    (a, b) => rank(a) - rank(b) || unitOrder.compare(a.unit?.trim() ?? "", b.unit?.trim() ?? ""),
-  );
+  return [...items].sort((a, b) => rank(a) - rank(b) || compareUnits(a.unit ?? "", b.unit ?? ""));
 }
 
 /** Agents that work the day and their hours, to compare with the count on paper. */

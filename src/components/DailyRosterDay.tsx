@@ -29,7 +29,8 @@ const newKey = () => `row-${++nextKey}`;
 const toDrafts = (entries: RosterEntry[]) =>
   byUnit(entries).map((item) => draftFromEntry(item, newKey()));
 
-const unitSuggestions = ["M2", "M3", "M9", "M11", "M15", "M26", "Monte Vera", "Flotantes"];
+/** Floating agents have no unit of the catalog. */
+const FLOATING_UNIT = "Flotantes";
 /** The usual times, so most rows are picked from a list; any other one is typed. */
 const timePresets = {
   start: ["06:00", "07:00", "08:00", "14:00"],
@@ -47,6 +48,7 @@ export function DailyRosterDay({
   day,
   today,
   staff,
+  units,
   name,
   api,
   busy,
@@ -58,6 +60,8 @@ export function DailyRosterDay({
   day: RosterDayView;
   today: string;
   staff: RosterStaff[];
+  /** Units of the EFA catalog, the list every row chooses from. */
+  units: string[];
   name: (staffId: string) => string;
   api: DailyRosterApi;
   busy: boolean;
@@ -270,11 +274,6 @@ export function DailyRosterDay({
       </div>
 
       <form onSubmit={(event) => void save(event)} className="space-y-3">
-        <datalist id="roster-units">
-          {unitSuggestions.map((unit) => (
-            <option key={unit} value={unit} />
-          ))}
-        </datalist>
         {rows.length === 0 ? (
           <p className="rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
             Agregá a cada agente con su móvil y horario, o copiá la planificación de 4 días antes y
@@ -288,6 +287,7 @@ export function DailyRosterDay({
                 row={row}
                 index={index}
                 options={staffOptions(staff, [row.staffId])}
+                units={units}
                 approvedOff={
                   !isAbsence(row.kind) &&
                   day.approvedCompensatories.some((item) => item.staffId === row.staffId)
@@ -369,6 +369,7 @@ function EntryRow({
   row,
   index,
   options,
+  units,
   approvedOff,
   disabled,
   onChange,
@@ -377,6 +378,7 @@ function EntryRow({
   row: RosterDraft;
   index: number;
   options: { id: string; label: string }[];
+  units: string[];
   approvedOff: boolean;
   disabled: boolean;
   onChange: (changes: Partial<RosterDraft>) => void;
@@ -394,13 +396,13 @@ function EntryRow({
   return (
     <li
       className={cn(
-        "grid grid-cols-2 gap-x-2 gap-y-2 p-2 @min-[50rem]/roster:grid-cols-[minmax(9rem,1fr)_9rem_6rem_6rem_6rem_5rem_auto] @min-[50rem]/roster:items-end",
+        "grid grid-cols-2 gap-x-2 gap-y-2 p-2 @min-[51rem]/roster:grid-cols-[minmax(8.5rem,1fr)_9rem_7rem_6rem_6rem_5rem_auto] @min-[51rem]/roster:items-end",
         // On wide rows the first row's labels head the columns.
         index > 0 &&
-          "@min-[50rem]/roster:[&_label]:sr-only @min-[50rem]/roster:[&_[data-column]]:sr-only",
+          "@min-[51rem]/roster:[&_label]:sr-only @min-[51rem]/roster:[&_[data-column]]:sr-only",
       )}
     >
-      <div className="col-span-2 @min-[50rem]/roster:col-span-1">
+      <div className="col-span-2 @min-[51rem]/roster:col-span-1">
         <CompensatoryAgentInput
           id={id("staff")}
           label="Agente"
@@ -421,7 +423,10 @@ function EntryRow({
           disabled={disabled}
           onChange={(event) => {
             const kind = event.currentTarget.value as RosterDraft["kind"];
-            onChange({ kind, ...(kind === "floating" && !row.unit ? { unit: "Flotantes" } : {}) });
+            onChange({
+              kind,
+              ...(kind === "floating" && !row.unit ? { unit: FLOATING_UNIT } : {}),
+            });
           }}
         >
           {Object.entries(entryKindLabels).map(([value, label]) => (
@@ -435,15 +440,21 @@ function EntryRow({
         <label htmlFor={id("unit")} className={columnLabel}>
           Móvil
         </label>
-        <Input
+        <select
           id={id("unit")}
-          list="roster-units"
-          className="min-h-11 px-2"
-          maxLength={40}
+          className="min-h-11 w-full rounded-md border bg-background px-2 text-sm"
           value={row.unit}
           disabled={disabled}
           onChange={(event) => onChange({ unit: event.currentTarget.value })}
-        />
+        >
+          <option value="">—</option>
+          {/* A unit loaded before, or one taken out of the catalog since, stays selectable. */}
+          {[...new Set([...units, FLOATING_UNIT, ...(row.unit ? [row.unit] : [])])].map((unit) => (
+            <option key={unit} value={unit}>
+              {unit}
+            </option>
+          ))}
+        </select>
       </div>
       {(["start", "end"] as const).map((field) => {
         const value = absent ? "" : row[field];
@@ -493,7 +504,7 @@ function EntryRow({
           )}
         </p>
       </div>
-      <div className="col-span-2 flex justify-end gap-1 self-end @min-[50rem]/roster:col-span-1">
+      <div className="col-span-2 flex justify-end gap-1 self-end @min-[51rem]/roster:col-span-1">
         <Button
           type="button"
           variant="ghost"
