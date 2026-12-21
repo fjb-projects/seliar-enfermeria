@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   activityMinutes,
+  byUnit,
+  daySummary,
   describeNotice,
   draftFromEntry,
   entriesFromDrafts,
@@ -122,6 +124,54 @@ it("offers active agents and the ones in use, telling equal names apart by DNI",
   ];
   expect(staffOptions(staff).map((item) => item.label)).toEqual(["Ana Paz · 1", "Ana Paz · 2"]);
   expect(staffOptions(staff, ["c"]).at(-1)).toEqual({ id: "c", label: "Luis Sol" });
+});
+
+it("puts the agents of the day first in the picker, keeping the rest in order", () => {
+  const staff = [
+    { id: "a", dni: "1", name: "Ana Paz", isActive: true, balanceMinutes: 0 },
+    { id: "b", dni: "2", name: "Beto Gil", isActive: true, balanceMinutes: 0 },
+    { id: "c", dni: "3", name: "Ceci Ríos", isActive: true, balanceMinutes: 0 },
+  ];
+  expect(staffOptions(staff, [], ["c", "b"]).map((item) => item.id)).toEqual(["b", "c", "a"]);
+  expect(staffOptions(staff).map((item) => item.id)).toEqual(["a", "b", "c"]);
+});
+
+it("orders the roster by unit, numbers in order, floating agents and absences last", () => {
+  const row = (unit: string | null, kind: RosterDraft["kind"] = "guard") => ({ unit, kind });
+  const rows = [
+    row("M15"),
+    row("Flotantes", "floating"),
+    row(null, "leave"),
+    row("Monte Vera"),
+    row("M3"),
+    row("M15"),
+    row("", "floating"),
+    row("M2"),
+  ];
+  expect(byUnit(rows)).toEqual([
+    row("M2"),
+    row("M3"),
+    row("M15"),
+    row("M15"),
+    row("Monte Vera"),
+    row("Flotantes", "floating"),
+    row("", "floating"),
+    row(null, "leave"),
+  ]);
+  expect(byUnit(rows)[2]).toBe(rows[0]);
+});
+
+it("sums the agents that work and their hours", () => {
+  expect(
+    daySummary([
+      { kind: "guard", minutes: 1440 },
+      { kind: "floating", minutes: 720 },
+      { kind: "guard", minutes: null },
+      { kind: "leave", minutes: null },
+    ]),
+  ).toBe("3 agentes · 36 h");
+  expect(daySummary([{ kind: "guard", minutes: 750 }])).toBe("1 agente · 12 h 30 min");
+  expect(daySummary([{ kind: "compensatory", minutes: null }])).toBe("Nadie de guardia");
 });
 
 it("describes every notice with its agent and date", () => {

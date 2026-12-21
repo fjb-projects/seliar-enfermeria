@@ -115,15 +115,45 @@ export function entriesFromDrafts(
  * Options for the agent picker: active agents plus the ones already in use. The DNI only appears
  * to tell two equal names apart.
  */
-export function staffOptions(staff: RosterStaff[], keep: string[] = []) {
+export function staffOptions(staff: RosterStaff[], keep: string[] = [], first: string[] = []) {
   const counts = new Map<string, number>();
   for (const { name } of staff) counts.set(name, (counts.get(name) ?? 0) + 1);
-  return staff
+  const options = staff
     .filter((item) => item.isActive || keep.includes(item.id))
     .map(({ id, name, dni }) => ({
       id,
       label: counts.get(name) === 1 ? name : `${name} · ${dni}`,
     }));
+  // The agents of the day come first: they are the ones a trip or event is usually about.
+  const ahead = new Set(first);
+  return [
+    ...options.filter((item) => ahead.has(item.id)),
+    ...options.filter((item) => !ahead.has(item.id)),
+  ];
+}
+
+const unitOrder = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+
+/**
+ * Groups the roster by unit as the paper plan does: M2 before M15, then the floating agents,
+ * rows without a unit and absences last.
+ */
+export function byUnit<T extends { unit: string | null; kind: RosterEntry["kind"] }>(
+  items: T[],
+): T[] {
+  const rank = (item: T) =>
+    isAbsence(item.kind) ? 3 : !item.unit?.trim() ? 2 : item.kind === "floating" ? 1 : 0;
+  return [...items].sort(
+    (a, b) => rank(a) - rank(b) || unitOrder.compare(a.unit?.trim() ?? "", b.unit?.trim() ?? ""),
+  );
+}
+
+/** Agents that work the day and their hours, to compare with the count on paper. */
+export function daySummary(items: { kind: RosterEntry["kind"]; minutes: number | null }[]): string {
+  const working = items.filter((item) => !isAbsence(item.kind));
+  if (!working.length) return "Nadie de guardia";
+  const minutes = working.reduce((total, item) => total + (item.minutes ?? 0), 0);
+  return `${working.length} ${working.length === 1 ? "agente" : "agentes"} · ${formatHours(minutes)}`;
 }
 
 export function describeNotice(notice: RosterNotice, name: (staffId: string) => string): string {
