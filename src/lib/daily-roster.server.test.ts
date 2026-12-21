@@ -30,6 +30,8 @@ function createStore() {
     state,
     now: new Date("2027-03-03T15:00:00Z"),
     approved: [] as ApprovedCompensatory[],
+    /** Active units of the EFA catalog, as the database returns them. */
+    units: ["Móvil 15", "Movil 27", "Móvil 2"],
     /** Answers of the bank by key, also for periods that were reverted later. */
     recorded: new Map<string, string>(),
   };
@@ -65,6 +67,7 @@ function createStore() {
     findActivity: async (id) => context.state.activities.find((item) => item.id === id) ?? null,
     insertActivity: async (item) => void context.state.activities.push(structuredClone(item)),
     updateActivity: async (item) => put(context.state.activities, item),
+    listUnits: async () => [...context.units],
     listTripPlaces: async () => {
       const places = new Map<string, { name: string; minutes: number }>();
       for (const item of context.state.activities)
@@ -347,6 +350,10 @@ describe("trips, events and configuration", () => {
       { name: "Córdoba", minutes: 1080 },
       { name: "Rosario", minutes: 720 },
     ]);
+  });
+
+  it("offers the units of the EFA catalog in number order", async () => {
+    expect((await month()).units).toEqual(["Móvil 2", "Móvil 15", "Movil 27"]);
   });
 
   it("keeps an old trip without hours pending", async () => {

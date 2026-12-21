@@ -11,6 +11,7 @@ import {
   dailyRoster,
   dailyRosterAudit,
   dailyRosterEntry,
+  efaBase,
   staffExtraActivity,
 } from "../db/schema";
 import { createCompensatoryBankService } from "./compensatory-bank.server";
@@ -244,6 +245,13 @@ export function createDailyRosterStore(
               )
               .orderBy(place, desc(staffExtraActivity.updatedAt));
             return rows.map(({ name, minutes }) => ({ name, minutes: minutes! }));
+          },
+          async listUnits() {
+            const rows = await db
+              .select({ name: efaBase.name })
+              .from(efaBase)
+              .where(eq(efaBase.isActive, true));
+            return rows.map(({ name }) => name);
           },
           async listHolidays(from, to) {
             return (await db

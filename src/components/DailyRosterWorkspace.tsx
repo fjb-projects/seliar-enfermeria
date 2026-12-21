@@ -400,6 +400,7 @@ export function DailyRosterWorkspace({
                     day={day}
                     today={month.today}
                     staff={month.staff}
+                    units={month.units}
                     name={name}
                     api={api}
                     busy={busy}
