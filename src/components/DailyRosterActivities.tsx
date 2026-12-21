@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Ban, Pencil, Plus } from "lucide-react";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,9 @@ import type { ActivityRecord, RosterStaff, TripPlace } from "@/lib/daily-roster.
 
 const MAX_TRIP_HOURS = 72;
 const selectClass = "min-h-11 w-full rounded-md border bg-background px-3 text-sm";
+
+/** Asks the panel to open a new trip for an agent; a new `seq` opens it again. */
+export type TripRequest = { staffId: string; seq: number };
 
 type Draft = {
   id: string | null;
@@ -65,6 +68,8 @@ export function DailyRosterActivities({
   activities,
   tripPlaces,
   staff,
+  dayStaff,
+  request,
   name,
   api,
   busy,
@@ -75,6 +80,9 @@ export function DailyRosterActivities({
   activities: ActivityRecord[];
   tripPlaces: TripPlace[];
   staff: RosterStaff[];
+  /** Agents in the day's roster, offered first. */
+  dayStaff: string[];
+  request: TripRequest | null;
   name: (staffId: string) => string;
   api: DailyRosterApi;
   busy: boolean;
@@ -89,6 +97,50 @@ export function DailyRosterActivities({
   useEffect(() => onDirty(pending), [onDirty, pending]);
 
   const active = activities.filter((activity) => activity.status === "active");
+  const tripMinutes = active.reduce(
+    (total, activity) => total + (activity.kind === "trip" ? (activity.minutes ?? 0) : 0),
+    0,
+  );
+
+  const addButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const focusPending = useRef(false);
+  // A request made before this date was opened is not for this panel.
+  const handled = useRef(request?.seq ?? 0);
+
+  function open(next: Draft) {
+    returnFocus.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    focusPending.current = true;
+    setIssue("");
+    setVoiding(null);
+    setDraft(next);
+  }
+  function close() {
+    setDraft(null);
+    const target = returnFocus.current;
+    // The control that opened the form may be gone or hidden by now, as in the other pane.
+    requestAnimationFrame(() =>
+      (target?.isConnected && target.offsetParent ? target : addButton.current)?.focus(),
+    );
+  }
+
+  useEffect(() => {
+    if (!request || request.seq === handled.current) return;
+    handled.current = request.seq;
+    open({ ...emptyDraft, staffId: request.staffId });
+  }, [request]);
+
+  // The form opens with the cursor in its first empty field, in view.
+  useEffect(() => {
+    if (!draft || !focusPending.current) return;
+    focusPending.current = false;
+    const field = document.getElementById(
+      draft.staffId ? "activity-description" : "activity-staff",
+    );
+    field?.focus();
+    field?.scrollIntoView({ block: "nearest" });
+  }, [draft]);
 
   const change = (changes: Partial<Draft>) =>
     setDraft((current) => current && { ...current, ...changes });
@@ -127,7 +179,7 @@ export function DailyRosterActivities({
       (clientOperationId) => api.saveActivity({ data: { ...data, clientOperationId } }),
       kind === "trip" ? "Viaje guardado." : "Evento guardado.",
     );
-    if (ok) setDraft(null);
+    if (ok) close();
   }
 
   async function confirmVoid(event: FormEvent) {
@@ -148,42 +200,37 @@ export function DailyRosterActivities({
 
   return (
     <section aria-labelledby="roster-activities-heading" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div>
           <h3 id="roster-activities-heading" className="text-base font-semibold">
-            Viajes y eventos del {formatDay(date)}
+            Viajes y eventos<span className="sr-only"> del {formatDay(date)}</span>
           </h3>
-          <p className="text-sm text-muted-foreground">
-            No cargues datos de pacientes. Suman cuando el parte del día está confirmado.
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {active.length === 0
+              ? "Ninguno cargado."
+              : `${active.length} cargado${active.length === 1 ? "" : "s"}${tripMinutes ? ` · viajes ${formatHours(tripMinutes)}` : ""}`}
           </p>
         </div>
-        {!draft && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 gap-2"
-            disabled={busy}
-            onClick={() => {
-              setIssue("");
-              setVoiding(null);
-              setDraft(emptyDraft);
-            }}
-          >
-            <Plus aria-hidden="true" className="size-4" /> Agregar viaje o evento
-          </Button>
-        )}
+        <Button
+          ref={addButton}
+          type="button"
+          variant="outline"
+          className="min-h-11 gap-2"
+          aria-label="Agregar viaje o evento"
+          disabled={busy || draft !== null}
+          onClick={() => open(emptyDraft)}
+        >
+          <Plus aria-hidden="true" className="size-4" /> Agregar
+        </Button>
       </div>
 
-      {active.length === 0 && !draft && (
-        <p className="text-sm text-muted-foreground">No hay viajes ni eventos cargados.</p>
-      )}
       {active.length > 0 && (
         <ul className="divide-y rounded-lg border bg-card text-sm">
           {active.map((activity) => {
             const label = activity.description;
             return (
-              <li key={activity.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3">
-                <div className="min-w-0 flex-1">
+              <li key={activity.id} className="flex items-start gap-1 py-1.5 pl-3 pr-1">
+                <div className="min-w-0 flex-1 py-1">
                   <p className="font-medium">{name(activity.staffId)}</p>
                   <p className="text-muted-foreground">
                     {activity.kind === "trip" ? "Viaje a" : "Evento:"} {label}
@@ -200,22 +247,22 @@ export function DailyRosterActivities({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11"
+                  size="icon"
+                  className="size-11 shrink-0"
                   disabled={busy}
+                  title="Editar"
                   aria-label={`Editar ${label} de ${name(activity.staffId)}`}
-                  onClick={() => {
-                    setIssue("");
-                    setVoiding(null);
-                    setDraft(toDraft(activity));
-                  }}
+                  onClick={() => open(toDraft(activity))}
                 >
-                  Editar
+                  <Pencil aria-hidden="true" className="size-4" />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
-                  className="min-h-11"
+                  size="icon"
+                  className="size-11 shrink-0"
                   disabled={busy}
+                  title="Anular"
                   aria-label={`Anular ${label} de ${name(activity.staffId)}`}
                   onClick={() => {
                     setIssue("");
@@ -223,7 +270,7 @@ export function DailyRosterActivities({
                     setVoiding({ activity, reason: "" });
                   }}
                 >
-                  Anular
+                  <Ban aria-hidden="true" className="size-4" />
                 </Button>
               </li>
             );
@@ -267,41 +314,22 @@ export function DailyRosterActivities({
       {draft && (
         <form
           onSubmit={(event) => void save(event)}
-          className="space-y-4 rounded-lg border bg-card p-4"
+          aria-label={draft.id ? "Editar viaje o evento" : "Nuevo viaje o evento"}
+          className="space-y-3 rounded-lg border bg-card p-3"
         >
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="space-y-1.5">
-              <label htmlFor="activity-kind" className="text-sm font-medium">
-                Tipo
-              </label>
-              <select
-                id="activity-kind"
-                className={selectClass}
-                value={draft.kind}
+          <div className="grid grid-cols-2 gap-3 @4xl/activities:grid-cols-4">
+            <div className="col-span-2 @4xl/activities:col-span-1">
+              <CompensatoryAgentInput
+                key={draft.id ?? `new:${draft.staffId}`}
+                id="activity-staff"
+                label="Agente"
+                value={draft.staffId}
+                options={staffOptions(staff, [draft.staffId], dayStaff)}
                 disabled={busy}
-                onChange={(event) =>
-                  change({
-                    kind: event.currentTarget.value as Draft["kind"],
-                    description: "",
-                    hours: "",
-                    suggestedHours: false,
-                  })
-                }
-              >
-                <option value="trip">Viaje</option>
-                <option value="event">Evento</option>
-              </select>
+                onSelect={(staffId) => change({ staffId: staffId ?? "" })}
+              />
             </div>
-            <CompensatoryAgentInput
-              key={draft.id ?? "new"}
-              id="activity-staff"
-              label="Agente"
-              value={draft.staffId}
-              options={staffOptions(staff, [draft.staffId])}
-              disabled={busy}
-              onSelect={(staffId) => change({ staffId: staffId ?? "" })}
-            />
-            <div className="space-y-1.5">
+            <div className="col-span-2 space-y-1.5 @4xl/activities:col-span-1">
               <label htmlFor="activity-description" className="text-sm font-medium">
                 {draft.kind === "event" ? "Evento" : "Lugar"}
               </label>
@@ -349,6 +377,27 @@ export function DailyRosterActivities({
                 </p>
               </div>
             )}
+            <div className="space-y-1.5">
+              <label htmlFor="activity-kind" className="text-sm font-medium">
+                Tipo
+              </label>
+              <select
+                id="activity-kind"
+                className={selectClass}
+                value={draft.kind}
+                disabled={busy}
+                onChange={(event) =>
+                  change({
+                    kind: event.currentTarget.value as Draft["kind"],
+                    hours: "",
+                    suggestedHours: false,
+                  })
+                }
+              >
+                <option value="trip">Viaje</option>
+                <option value="event">Evento</option>
+              </select>
+            </div>
             {(["start", "end"] as const).map((field) => (
               <div key={field} className="space-y-1.5">
                 <label htmlFor={`activity-${field}`} className="text-sm font-medium">
@@ -366,6 +415,7 @@ export function DailyRosterActivities({
             ))}
           </div>
           <p className="max-w-[70ch] text-xs text-muted-foreground">
+            No cargues datos de pacientes. Suma cuando el parte del día está confirmado.{" "}
             {draft.kind === "trip"
               ? "El viaje suma las horas que cargás. El horario es opcional y queda como referencia."
               : "Cargá el horario si coincide con una guardia del agente: solo suma la parte que queda afuera."}{" "}
@@ -401,7 +451,7 @@ export function DailyRosterActivities({
               variant="outline"
               className="min-h-11"
               disabled={busy}
-              onClick={() => setDraft(null)}
+              onClick={close}
             >
               Cancelar
             </Button>

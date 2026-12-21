@@ -104,6 +104,34 @@ describe("daily roster page", () => {
     expect(html).not.toContain("Confirmar parte");
   });
 
+  it("offers a trip from each worked row and keeps the trips next to the roster", () => {
+    const html = render(day({ roster: roster("confirmed") }));
+    expect(html).toContain('aria-label="Cargar viaje o evento de Agente B"');
+    expect(html).toContain("1 agente · 24 h");
+    expect(html).toContain('aria-label="Agregar viaje o evento"');
+    expect(html).toContain("Ninguno cargado.");
+    expect(html).not.toContain(">Nota<");
+    expect(html).toContain("data-hide-calm-backdrop");
+    // The notices fold into one line until opened.
+    expect(html).toMatch(/<details class="relative">/);
+    expect(html).toContain("1 para revisar en 03/2027");
+  });
+
+  it("lists the plan by unit with the hours in a column and the note folded", () => {
+    const planned = [
+      { ...entry, unit: "M15", note: null },
+      { ...entry, staffId: "b", unit: "M2", note: "Entra más tarde" },
+    ];
+    const html = render(
+      day({ roster: { planned, worked: [], status: "planned", version: 1 } as never }),
+    );
+    expect(html.indexOf("Agente B")).toBeLessThan(html.indexOf("Agente A"));
+    expect(html).toContain('aria-label="Nota de la fila 1" aria-expanded="true"');
+    expect(html).toContain('aria-label="Nota de la fila 2" aria-expanded="false"');
+    expect(html).toContain("2 agentes · 48 h");
+    expect(html.indexOf("Agregar agente")).toBeLessThan(html.indexOf("Confirmar parte"));
+  });
+
   it("keeps the confirmed total apart from the projected one", () => {
     const html = renderToStaticMarkup(
       <DailyRosterMonth view={month} name={() => "Agente A"} busy={false} onOpenMonth={() => {}} />,
