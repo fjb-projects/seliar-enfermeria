@@ -19,6 +19,8 @@ describe("roster import prompt", () => {
       '(tipo "lao", sin horario)',
       '"Pérez20hs"',
       "No inventes nada",
+      '"Vidal (titular) Molina" o "Vidal (EFA) Molina": Molina cubre la guardia y Vidal solo figura',
+      "Figura como (titular); la guardia la cubre la persona que sigue. Quitá esta fila si no trabajó.",
     ])
       expect(prompt).toContain(rule);
   });
