@@ -131,6 +131,7 @@ export function SeliarNavigationProvider({ children }: { children: ReactNode }) 
           "/coordinacion-efa",
           "/coordinacion",
           "/coordinacion/compensatorios",
+          "/coordinacion/parte-diario",
         ].includes(privatePath)
       ) {
         const returnTo = safePrivateReturnPath(privatePath);

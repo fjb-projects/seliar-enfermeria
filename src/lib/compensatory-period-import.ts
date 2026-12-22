@@ -2,6 +2,7 @@
  * Monthly period import: one period per agent and month, recorded through the existing
  * `recordCompensatoryPeriod` operation. The breakdown travels as JSON in the period reason.
  */
+import { monthlyPeriodYears } from "./compensatory-period-years";
 
 export const PERIOD_IMPORT_FORMAT = "seliar.compensatory-monthly-import/v1";
 export const PERIOD_DETAIL_KIND = "seliar.monthly-detail/v1";
@@ -19,6 +20,10 @@ export type PeriodDetail = {
   excessHours: number;
   holidayHours: number;
   tripHours: number;
+  /** Only in months closed from the daily roster; its items travel in `trips`. */
+  eventHours?: number;
+  /** The list did not fit in the reason; it stays in the daily roster. */
+  tripsOmitted?: true;
   trips: PeriodDetailItem[];
   taken: PeriodDetailItem[];
   takenHours: number;
@@ -131,10 +136,10 @@ export function planPeriodImport(
     adjustments?: Record<number, PeriodAdjustment>;
   },
 ): { fileIssues: string[]; rows: PlannedPeriodRow[] } {
-  const fileIssues =
-    file.year === options.currentYear
-      ? []
-      : [`Solo se pueden registrar períodos mensuales del año en curso (${options.currentYear}).`];
+  const years = monthlyPeriodYears(options.currentYear);
+  const fileIssues = years.includes(file.year)
+    ? []
+    : [`Solo se pueden registrar períodos mensuales de ${years.join(" o ")}.`];
   const byDni = new Map(staff.map((person) => [digits(person.dni), person]));
   const byId = new Map(staff.map((person) => [person.id, person]));
 
@@ -262,6 +267,13 @@ export function parsePeriodDetail(reason: string): PeriodDetail | null {
   return data as PeriodDetail;
 }
 
+/** "40", "40,5" or "40.5" hours as whole minutes; null when it is not a number of hours. */
+export function parseHoursText(value: string): number | null {
+  const text = value.trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(text)) return null;
+  return Math.round(Number(text) * 60);
+}
+
 export function formatDetailHours(hours: number): string {
   const total = Math.round(hours * 60);
   const whole = Math.trunc(total / 60);
@@ -282,8 +294,15 @@ const items = (list: PeriodDetailItem[]) =>
 export function describePeriodDetail(detail: PeriodDetail): string[] {
   const lines = [
     `Trabajadas ${formatDetailHours(detail.workedHours)} · Excedente ${formatDetailHours(detail.excessHours)} · ` +
-      `Feriado ${formatDetailHours(detail.holidayHours)} · Viajes ${formatDetailHours(detail.tripHours)}`,
-    `Viajes: ${detail.trips.length ? items(detail.trips) : "ninguno"}`,
+      `Feriado ${formatDetailHours(detail.holidayHours)} · Viajes ${formatDetailHours(detail.tripHours)}` +
+      (detail.eventHours ? ` · Eventos ${formatDetailHours(detail.eventHours)}` : ""),
+    `${detail.eventHours ? "Viajes y eventos" : "Viajes"}: ${
+      detail.trips.length
+        ? items(detail.trips)
+        : detail.tripsOmitted
+          ? "ver el detalle en el parte diario"
+          : "ninguno"
+    }`,
     `Compensatorios tomados: ${
       detail.taken.length
         ? `${items(detail.taken)} (total ${formatDetailHours(detail.takenHours)})`
@@ -296,7 +315,7 @@ export function describePeriodDetail(detail: PeriodDetail): string[] {
         ]
       : []),
     [
-      `Neto ${formatDetailHours(detail.netHours)}`,
+      `Neto ${detail.netHours < 0 ? signedDetailHours(detail.netHours) : formatDetailHours(detail.netHours)}`,
       detail.status === "closed" ? "Cierre" : "Provisorio",
       ...(detail.staffStatus ? [detail.staffStatus === "planta" ? "Planta" : "Reemplazante"] : []),
     ].join(" · "),

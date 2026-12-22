@@ -29,6 +29,7 @@ import { Route as AdminUsuariosIndexRouteImport } from './routes/admin-usuarios.
 import { Route as AdminUsuariosAgentIdRouteImport } from './routes/admin-usuarios.$agentId'
 import { Route as CoordinacionIndexRouteImport } from './routes/coordinacion.index'
 import { Route as CoordinacionCompensatoriosRouteImport } from './routes/coordinacion.compensatorios'
+import { Route as CoordinacionParteDiarioRouteImport } from './routes/coordinacion.parte-diario'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -131,6 +132,11 @@ const CoordinacionCompensatoriosRoute =
     path: '/compensatorios',
     getParentRoute: () => CoordinacionRoute,
   } as any)
+const CoordinacionParteDiarioRoute = CoordinacionParteDiarioRouteImport.update({
+  id: '/parte-diario',
+  path: '/parte-diario',
+  getParentRoute: () => CoordinacionRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
+  '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
   '/coordinacion/': typeof CoordinacionIndexRoute
 }
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
+  '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/admin-usuarios': typeof AdminUsuariosIndexRoute
   '/coordinacion': typeof CoordinacionIndexRoute
 }
@@ -194,6 +202,7 @@ export interface FileRoutesById {
   '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
+  '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
   '/coordinacion/': typeof CoordinacionIndexRoute
 }
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/sipsal'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
+    | '/coordinacion/parte-diario'
     | '/admin-usuarios/'
     | '/coordinacion/'
   fileRoutesByTo: FileRoutesByTo
@@ -238,6 +248,7 @@ export interface FileRouteTypes {
     | '/sipsal'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
+    | '/coordinacion/parte-diario'
     | '/admin-usuarios'
     | '/coordinacion'
   id:
@@ -260,6 +271,7 @@ export interface FileRouteTypes {
     | '/sipsal'
     | '/admin-usuarios/$agentId'
     | '/coordinacion/compensatorios'
+    | '/coordinacion/parte-diario'
     | '/admin-usuarios/'
     | '/coordinacion/'
   fileRoutesById: FileRoutesById
@@ -425,6 +437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CoordinacionCompensatoriosRouteImport
       parentRoute: typeof CoordinacionRoute
     }
+    '/coordinacion/parte-diario': {
+      id: '/coordinacion/parte-diario'
+      path: '/parte-diario'
+      fullPath: '/coordinacion/parte-diario'
+      preLoaderRoute: typeof CoordinacionParteDiarioRouteImport
+      parentRoute: typeof CoordinacionRoute
+    }
   }
 }
 
@@ -444,11 +463,13 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 
 interface CoordinacionRouteChildren {
   CoordinacionCompensatoriosRoute: typeof CoordinacionCompensatoriosRoute
+  CoordinacionParteDiarioRoute: typeof CoordinacionParteDiarioRoute
   CoordinacionIndexRoute: typeof CoordinacionIndexRoute
 }
 
 const CoordinacionRouteChildren: CoordinacionRouteChildren = {
   CoordinacionCompensatoriosRoute: CoordinacionCompensatoriosRoute,
+  CoordinacionParteDiarioRoute: CoordinacionParteDiarioRoute,
   CoordinacionIndexRoute: CoordinacionIndexRoute,
 }
 

@@ -186,7 +186,7 @@ export function createCompensatoryLifecycleService(
     if (!locked || locked.phase !== "approved" || locked.version !== request.version) return locked;
     const before = staff.balanceMinutes;
     const after = before - request.requestedMinutes;
-    if (after < 0) throw new Error("El saldo no alcanza para efectivizar la solicitud aprobada.");
+    // The request was approved with balance: if a correction used it later, the agent owes it.
     const consumedAt = await tx.databaseNow();
     const ledgerId = newId();
     await tx.insertConsumptionLedger({
@@ -264,7 +264,7 @@ export function createCompensatoryLifecycleService(
               ...item,
               balanceMinutes: item.balanceMinutes,
               reservedMinutes,
-              availableMinutes: Math.max(0, item.balanceMinutes - reservedMinutes),
+              availableMinutes: item.balanceMinutes - reservedMinutes,
             };
           }),
           requests,

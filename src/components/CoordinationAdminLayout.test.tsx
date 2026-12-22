@@ -42,6 +42,15 @@ describe("coordination admin layout", () => {
     expect(html).toContain("Accounts");
   });
 
+  it("marks the daily roster as the current section", () => {
+    const html = renderToStaticMarkup(
+      <CoordinationAdminLayout active="parte-diario">
+        <p>Roster</p>
+      </CoordinationAdminLayout>,
+    );
+    expect(html).toMatch(/href="\/coordinacion\/parte-diario"[^>]*aria-current="page"/);
+  });
+
   it("marks the EFA entry as the current section", () => {
     const html = renderToStaticMarkup(
       <CoordinationAdminLayout active="efa">

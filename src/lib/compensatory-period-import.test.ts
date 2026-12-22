@@ -126,10 +126,16 @@ describe("planPeriodImport", () => {
     expect(assigned).toMatchObject({ status: "ready", staffId: "s-1", assigned: true });
   });
 
-  it("blocks the whole file when it is not for the current year", () => {
+  it("accepts a file for the previous year", () => {
     const result = plan([row()], {}, 2027);
+    expect(result.fileIssues).toEqual([]);
+    expect(result.rows[0]?.status).toBe("ready");
+  });
+
+  it("blocks the whole file when it is older than the previous year", () => {
+    const result = plan([row()], {}, 2028);
     expect(result.fileIssues).toEqual([
-      "Solo se pueden registrar períodos mensuales del año en curso (2027).",
+      "Solo se pueden registrar períodos mensuales de 2028 o 2027.",
     ]);
     expect(result.rows[0]?.status).toBe("blocked");
   });

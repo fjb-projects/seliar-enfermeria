@@ -8,7 +8,7 @@ import {
 } from "./schema";
 
 describe("compensatory bank schema", () => {
-  it("persists canonical unique DNI, nonnegative balances, and the monthly reference default", () => {
+  it("persists canonical unique DNI, balances that can go negative, and the monthly reference default", () => {
     const config = getTableConfig(compensatoryStaff);
     const columns = new Map(config.columns.map((column) => [column.name, column]));
     for (const name of [
@@ -29,9 +29,10 @@ describe("compensatory bank schema", () => {
     expect(config.uniqueConstraints.map((constraint) => constraint.name)).toContain(
       "compensatory_staff_dni_unique",
     );
-    expect(config.checks.map((entry) => entry.name)).toContain(
-      "compensatory_staff_balance_nonnegative",
-    );
+    for (const table of [compensatoryStaff, compensatoryLedger])
+      expect(getTableConfig(table).checks.map((entry) => entry.name).join()).not.toContain(
+        "balance_nonnegative",
+      );
     expect(config.checks.map((entry) => entry.name)).toContain("compensatory_staff_dni_canonical");
   });
 
