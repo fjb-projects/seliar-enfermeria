@@ -4,7 +4,7 @@ import type { ResolutionEmailOutcome } from "./compensatory-resend.server";
 export type CompensatoryNotificationStatus = "pending_review" | "pending_recipient" | "pending_configuration" | "sending" | "uncertain" | "failed" | "accepted" | "delivered";
 export type CompensatoryNotification = {
   id: string; requestId: string; decisionVersion: number; decision: "approved" | "rejected";
-  recipientKind: "requester" | "admin"; recipient: string | null; status: CompensatoryNotificationStatus;
+  recipientKind: "requester" | "counterpart" | "admin"; recipient: string | null; status: CompensatoryNotificationStatus;
   reason: string; subject: string; text: string; createdAt: Date; reviewedByUserId: string | null;
   reviewedAt: Date | null; idempotencyKey: string | null; providerId: string | null; lastAttemptAt: Date | null;
 };

@@ -2963,3 +2963,199 @@ export const dailyRosterAudit = pgTable(
     ),
   ],
 );
+
+export const shiftChangeRequest = pgTable(
+  "shift_change_request",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    clientPayloadHash: text("client_payload_hash").notNull(),
+    requesterStaffId: uuid("requester_staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    requesterName: text("requester_name").notNull(),
+    requesterMobile: text("requester_mobile").notNull(),
+    requesterEmail: text("requester_email").notNull(),
+    counterpartStaffId: uuid("counterpart_staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    counterpartName: text("counterpart_name").notNull(),
+    counterpartMobile: text("counterpart_mobile").notNull(),
+    coverage: text("coverage").notNull(),
+    guardDate: text("guard_date").notNull(),
+    returnDate: text("return_date").notNull(),
+    partialStart: text("partial_start"),
+    partialEnd: text("partial_end"),
+    note: text("note"),
+    phase: text("phase").notNull().default("pending"),
+    version: integer("version").notNull().default(1),
+    decisionAt: timestamp("decision_at"),
+    decisionByUserId: text("decision_by_user_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
+    decisionReason: text("decision_reason"),
+    cancelledAt: timestamp("cancelled_at"),
+    cancellationByUserId: text("cancellation_by_user_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
+    cancellationReason: text("cancellation_reason"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("shift_change_request_operation_unique").on(table.clientOperationId),
+    check(
+      "shift_change_request_hash_valid",
+      sql`${table.clientPayloadHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "shift_change_request_agents_differ",
+      sql`${table.requesterStaffId} <> ${table.counterpartStaffId}`,
+    ),
+    check(
+      "shift_change_request_dates_valid",
+      sql`${table.guardDate} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${table.returnDate} ~ '^\\d{4}-\\d{2}-\\d{2}$'`,
+    ),
+    check(
+      "shift_change_request_coverage_shape",
+      sql`(${table.coverage} = 'complete' and ${table.partialStart} is null and ${table.partialEnd} is null) or (${table.coverage} = 'partial' and ${table.partialStart} is not null and ${table.partialEnd} is not null and ${table.partialStart} ~ '^([01]\\d|2[0-3]):[0-5]\\d$' and ${table.partialEnd} ~ '^([01]\\d|2[0-3]):[0-5]\\d$' and ${table.partialStart} <> ${table.partialEnd})`,
+    ),
+    check(
+      "shift_change_request_note_valid",
+      sql`${table.note} is null or char_length(btrim(${table.note})) between 1 and 1000`,
+    ),
+    check(
+      "shift_change_request_phase_allowed",
+      sql`${table.phase} in ('pending','approved','rejected','cancelled')`,
+    ),
+    check("shift_change_request_version_positive", sql`${table.version} > 0`),
+    index("shift_change_request_phase_date_idx").on(table.phase, table.guardDate),
+  ],
+);
+
+export const shiftChangeRequestAudit = pgTable(
+  "shift_change_request_audit",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => shiftChangeRequest.id, { onDelete: "restrict" }),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    actorName: text("actor_name").notNull(),
+    action: text("action").notNull(),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+    reason: text("reason").notNull(),
+    versionBefore: integer("version_before").notNull(),
+    versionAfter: integer("version_after").notNull(),
+  },
+  (table) => [
+    check(
+      "shift_change_request_audit_action_allowed",
+      sql`${table.action} in ('approved','rejected','cancelled')`,
+    ),
+    check(
+      "shift_change_request_audit_transition",
+      sql`${table.versionAfter} = ${table.versionBefore} + 1`,
+    ),
+    check(
+      "shift_change_request_audit_reason_valid",
+      sql`char_length(btrim(${table.reason})) between 1 and 1000`,
+    ),
+    unique("shift_change_request_audit_version_unique").on(table.requestId, table.versionAfter),
+  ],
+);
+
+// Same columns as the compensatory pair, so one notification store serves both circuits.
+export const shiftChangeNotification = pgTable(
+  "shift_change_notification",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => shiftChangeRequest.id, { onDelete: "restrict" }),
+    decisionVersion: integer("decision_version").notNull(),
+    decision: text("decision").notNull(),
+    recipientKind: text("recipient_kind").notNull(),
+    recipient: text("recipient"),
+    status: text("status").notNull(),
+    reason: text("reason").notNull(),
+    subject: text("subject").notNull(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    reviewedByUserId: text("reviewed_by_user_id").references(() => user.id, {
+      onDelete: "restrict",
+    }),
+    reviewedAt: timestamp("reviewed_at"),
+    idempotencyKey: text("idempotency_key"),
+    providerId: text("provider_id"),
+    lastAttemptAt: timestamp("last_attempt_at"),
+  },
+  (table) => [
+    check("shift_change_notification_version_positive", sql`${table.decisionVersion} > 1`),
+    check(
+      "shift_change_notification_decision_allowed",
+      sql`${table.decision} in ('approved','rejected')`,
+    ),
+    check(
+      "shift_change_notification_recipient_kind_allowed",
+      sql`${table.recipientKind} in ('requester','counterpart','admin')`,
+    ),
+    check(
+      "shift_change_notification_status_allowed",
+      sql`${table.status} in ('pending_review','pending_recipient','pending_configuration','sending','uncertain','failed','accepted','delivered')`,
+    ),
+    check(
+      "shift_change_notification_recipient_state_consistent",
+      sql`(${table.recipient} is null and ${table.status} = 'pending_recipient') or (${table.recipient} is not null and ${table.status} <> 'pending_recipient')`,
+    ),
+    check(
+      "shift_change_notification_reason_valid",
+      sql`char_length(btrim(${table.reason})) between 1 and 1000`,
+    ),
+    unique("shift_change_notification_request_decision_recipient_unique").on(
+      table.requestId,
+      table.decisionVersion,
+      table.recipientKind,
+    ),
+    index("shift_change_notification_review_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const shiftChangeNotificationAttempt = pgTable(
+  "shift_change_notification_attempt",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    notificationId: uuid("notification_id")
+      .notNull()
+      .references(() => shiftChangeNotification.id, { onDelete: "restrict" }),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+    recipient: text("recipient").notNull(),
+    status: text("status").notNull(),
+    requestedAt: timestamp("requested_at").notNull().defaultNow(),
+    completedAt: timestamp("completed_at"),
+    providerId: text("provider_id"),
+  },
+  (table) => [
+    unique("shift_change_notification_attempt_actor_operation_unique").on(
+      table.actorUserId,
+      table.clientOperationId,
+    ),
+    check(
+      "shift_change_notification_attempt_hash_valid",
+      sql`${table.payloadHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "shift_change_notification_attempt_status_allowed",
+      sql`${table.status} in ('sending','pending_configuration','failed','uncertain','accepted','delivered')`,
+    ),
+    index("shift_change_notification_attempt_notification_idx").on(
+      table.notificationId,
+      table.requestedAt,
+    ),
+  ],
+);
