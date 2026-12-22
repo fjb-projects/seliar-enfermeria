@@ -33,5 +33,6 @@ describe("public email field", () => {
     expect(html).toContain('type="email"');
     expect(html).toContain("required");
     expect(html).toContain("Coordinación usará este correo");
+    expect(html).not.toContain("Todavía no se envía ningún correo");
   });
 });
