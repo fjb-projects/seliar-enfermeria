@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PublicEmailField, resolveUniquePublicAgentId, type PublicAgentOption } from "./CompensatoryPublicForm";
+import { resolveUniquePublicAgentId, type PublicAgentOption } from "@/lib/public-agents";
+import { PublicEmailField, ResolutionEmailNotice } from "./PublicRequestFields";
 
 describe("public agent selection", () => {
   const agents: PublicAgentOption[] = [
@@ -34,5 +35,14 @@ describe("public email field", () => {
     expect(html).toContain("required");
     expect(html).toContain("Coordinación usará este correo");
     expect(html).not.toContain("Todavía no se envía ningún correo");
+  });
+});
+
+describe("final screen notice", () => {
+  it("names the sender and warns about the spam folder", () => {
+    const html = renderToStaticMarkup(<ResolutionEmailNotice />);
+    expect(html.replace("<wbr/>", "")).toContain("notificaciones@enfermeriaseliar.com.ar");
+    expect(html).toContain("Coordinación de Enfermería · SeLIAR");
+    expect(html).toContain("spam");
   });
 });
