@@ -111,7 +111,7 @@ export function SipsalGuide() {
         <WorkflowHeader
           eyebrow="Gestiones de enfermería"
           title="SIPSAL"
-          description="Cómo pedir una licencia por salud en el sistema provincial."
+          description="Cómo gestionar una enfermedad o un accidente laboral en el sistema provincial."
           contentWidth="narrow"
         />
       }
