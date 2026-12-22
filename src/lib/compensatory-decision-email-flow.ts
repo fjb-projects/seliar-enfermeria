@@ -5,24 +5,25 @@ export type DecisionEmailResult =
   | { kind: "pending" }
   | { kind: "uncertain" };
 
-/** Decision persistence is authoritative; notification can never roll it back. */
-export async function decideAndNotify(
-  input: { requestId: string; expectedVersion: number; recipient: string; notificationOperationId: string },
-  api: {
-    decide: () => Promise<unknown>;
-    list: (requestId: string) => Promise<Notification[]>;
-    send: (data: SendInput) => Promise<{ status: string }>;
-  },
+type DecisionEmailApi = {
+  decide: () => Promise<unknown>;
+  list: (requestId: string) => Promise<Notification[]>;
+  send: (data: SendInput) => Promise<{ status: string }>;
+};
+export type DecisionRecipient = {
+  kind: "requester" | "counterpart";
+  recipient: string;
+  notificationOperationId: string;
+};
+
+async function sendNotice(
+  notices: Notification[],
+  decisionVersion: number,
+  target: DecisionRecipient,
+  send: DecisionEmailApi["send"],
 ): Promise<DecisionEmailResult> {
-  await api.decide();
-  let notices: Notification[];
-  try {
-    notices = await api.list(input.requestId);
-  } catch {
-    return { kind: "pending" };
-  }
   const matches = notices.filter((item) =>
-    item.recipientKind === "requester" && item.decisionVersion === input.expectedVersion + 1,
+    item.recipientKind === target.kind && item.decisionVersion === decisionVersion,
   );
   if (matches.length !== 1) return { kind: "pending" };
   const notice = matches[0]!;
@@ -31,14 +32,48 @@ export async function decideAndNotify(
   if (!["pending_review", "pending_recipient", "pending_configuration", "failed"].includes(notice.status))
     return { kind: "pending" };
   try {
-    const result = await api.send({
+    const result = await send({
       notificationId: notice.id,
-      recipient: input.recipient,
+      recipient: target.recipient,
       confirmed: true,
-      clientOperationId: input.notificationOperationId,
+      clientOperationId: target.notificationOperationId,
     });
     return { kind: "notification", status: result.status };
   } catch {
     return { kind: "uncertain" };
   }
+}
+
+/** Decision persistence is authoritative; notification can never roll it back. */
+export async function decideAndNotifyAll(
+  input: { requestId: string; expectedVersion: number; recipients: DecisionRecipient[] },
+  api: DecisionEmailApi,
+): Promise<Array<{ kind: DecisionRecipient["kind"]; result: DecisionEmailResult }>> {
+  await api.decide();
+  if (!input.recipients.length) return [];
+  let notices: Notification[];
+  try {
+    notices = await api.list(input.requestId);
+  } catch {
+    return input.recipients.map(({ kind }) => ({ kind, result: { kind: "pending" } }));
+  }
+  const results = [];
+  for (const target of input.recipients)
+    results.push({
+      kind: target.kind,
+      result: await sendNotice(notices, input.expectedVersion + 1, target, api.send),
+    });
+  return results;
+}
+
+export async function decideAndNotify(
+  input: { requestId: string; expectedVersion: number; recipient: string; notificationOperationId: string },
+  api: DecisionEmailApi,
+): Promise<DecisionEmailResult> {
+  const { requestId, expectedVersion, recipient, notificationOperationId } = input;
+  const [sent] = await decideAndNotifyAll(
+    { requestId, expectedVersion, recipients: [{ kind: "requester", recipient, notificationOperationId }] },
+    api,
+  );
+  return sent!.result;
 }

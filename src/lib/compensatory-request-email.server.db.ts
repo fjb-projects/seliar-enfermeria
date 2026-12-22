@@ -5,7 +5,10 @@ import { accountAccess, accountRoleGrant, compensatoryOperation, compensatoryReq
 import { createRequestEmailPromotionService, type RequestEmailPromotionRequest, type RequestEmailPromotionStore, type RequestEmailPromotionTransaction } from "./compensatory-request-email.server";
 import type { StaffAuditRecord, StaffRecord } from "./compensatory-bank.server";
 
-const store: RequestEmailPromotionStore = {
+type Database = Parameters<Parameters<ReturnType<typeof getDatabase>["transaction"]>[0]>[0];
+type FindRequest = (db: Database, requestId: string) => Promise<RequestEmailPromotionRequest | null>;
+
+export const createRequestEmailPromotionStore = (findRequest: FindRequest): RequestEmailPromotionStore => ({
   async transaction(work) {
     return getDatabase().transaction(async (db) => {
       const tx: RequestEmailPromotionTransaction = {
@@ -16,9 +19,7 @@ const store: RequestEmailPromotionStore = {
           return rows.length ? { isActive: rows[0]!.isActive, isAdmin: rows.some((row) => row.role === "admin"), name: rows[0]!.name } : null;
         },
         async findRequest(requestId) {
-          const rows = await db.select({ id: compensatoryRequest.id, staffId: compensatoryRequest.staffId, requesterEmail: compensatoryRequest.requesterEmail, submissionSource: compensatoryRequest.submissionSource })
-            .from(compensatoryRequest).where(eq(compensatoryRequest.id, requestId)).limit(1);
-          return (rows[0] as RequestEmailPromotionRequest | undefined) ?? null;
+          return findRequest(db, requestId);
         },
         async lockStaff(staffId) {
           const rows = await db.select().from(compensatoryStaff).where(eq(compensatoryStaff.id, staffId)).for("update").limit(1);
@@ -58,5 +59,12 @@ const store: RequestEmailPromotionStore = {
       return work(tx);
     });
   },
-};
-export const compensatoryRequestEmail = createRequestEmailPromotionService(store);
+});
+
+export const compensatoryRequestEmail = createRequestEmailPromotionService(
+  createRequestEmailPromotionStore(async (db, requestId) => {
+    const rows = await db.select({ id: compensatoryRequest.id, staffId: compensatoryRequest.staffId, requesterEmail: compensatoryRequest.requesterEmail, submissionSource: compensatoryRequest.submissionSource })
+      .from(compensatoryRequest).where(eq(compensatoryRequest.id, requestId)).limit(1);
+    return (rows[0] as RequestEmailPromotionRequest | undefined) ?? null;
+  }),
+);
