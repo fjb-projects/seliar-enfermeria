@@ -23,6 +23,7 @@ import {
   validateManualMovement,
   type WorkflowOperation,
 } from "@/lib/compensatory-hours-workflow";
+import { monthlyPeriodYears } from "@/lib/compensatory-period-years";
 
 export type CompensatoryHoursMode = "period" | "manual";
 export type CompensatoryHoursFormProps = {
@@ -187,9 +188,7 @@ export function CompensatoryHoursForm({
     let active = true;
     setLoading(true);
     setDataError("");
-    const years = [2024, 2025, currentYear].filter(
-      (value, index, all) => all.indexOf(value) === index,
-    );
+    const years = [2024, 2025, ...monthlyPeriodYears(currentYear)];
     void Promise.all([
       api.getHistory({ data: { staffId: staff.id } }),
       ...years.map((value) => api.listPeriods({ data: { staffId: staff.id, year: value } })),
@@ -458,7 +457,9 @@ export function CompensatoryHoursForm({
                     value={year}
                     onChange={(event) => setYear(event.currentTarget.value)}
                   >
-                    <option value={String(currentYear)}>Mensual · {currentYear}</option>
+                    {monthlyPeriodYears(currentYear).map((value) => (
+                      <option value={String(value)} key={value}>{`Mensual · ${value}`}</option>
+                    ))}
                     <option value="2024">Anual · 2024</option>
                     <option value="2025">Anual · 2025</option>
                   </select>

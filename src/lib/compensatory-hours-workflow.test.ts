@@ -16,7 +16,7 @@ describe("compensatory hours workflow rules", () => {
       "El débito supera el saldo disponible.",
       "El saldo inicial solo puede ser el primer movimiento.",
       "Reactiva al agente antes de registrar movimientos.",
-      "Solo se admiten períodos mensuales del año en curso.",
+      "Solo se admiten períodos mensuales de 2027 o 2026.",
     ]) {
       expect(isDefinitiveRejection(message), message).toBe(true);
     }

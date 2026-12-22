@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { monthlyPeriodYears } from "./compensatory-period-years";
 
 export const staffDirectoryKeys = [
   "registrationNumber",
@@ -92,6 +93,8 @@ export type CompensatoryPeriodRecord = {
   actorName: string;
   operationId: string;
   revision: number;
+  /** `daily_roster` when it comes from the month closing; manual otherwise. */
+  origin?: "manual" | "daily_roster";
   status: "active" | "reversed";
   reversedAt: Date | null;
   reversedByUserId: string | null;
@@ -437,6 +440,8 @@ export function createCompensatoryBankService(
         externalTakenMinutes: number | null;
         annualNetMinutes: number | null;
         reason: string;
+        /** Only the month closing sets it; the public schema does not accept it. */
+        origin?: "daily_roster";
       },
     ): Promise<{ id: string }> {
       assertYear(input.year);
@@ -453,7 +458,7 @@ export function createCompensatoryBankService(
         !Number.isSafeInteger(input.externalTakenMinutes) || input.externalTakenMinutes! < 0 || input.externalTakenMinutes! > maxInteger ||
         input.annualNetMinutes !== null
       ) {
-        throw new Error("El período mensual requiere el año en curso, mes 1–12 y cantidades enteras no negativas.");
+        throw new Error("El período mensual requiere mes 1–12 y cantidades enteras no negativas.");
       }
       const normalized = { ...input, reason };
       return store.transaction(async (tx) => {
@@ -463,8 +468,11 @@ export function createCompensatoryBankService(
           if (!staff.isActive)
             throw new Error("Reactiva al agente antes de registrar períodos.");
           const monthly = input.month !== null;
-          if (monthly && input.year !== Number((await tx.serviceDay()).slice(0, 4)))
-            throw new Error("Solo se admiten períodos mensuales del año en curso.");
+          if (monthly) {
+            const years = monthlyPeriodYears(Number((await tx.serviceDay()).slice(0, 4)));
+            if (!years.includes(input.year))
+              throw new Error(`Solo se admiten períodos mensuales de ${years.join(" o ")}.`);
+          }
           const effectiveDate = periodDate(input.year, input.month);
           const previousPeriods = await tx.listCompensatoryPeriods(staff.id, input.year);
           if (previousPeriods.some((period) => period.month === input.month && period.status === "active"))
@@ -487,6 +495,7 @@ export function createCompensatoryBankService(
             actorName: actor.name,
             operationId: input.operationId,
             revision,
+            origin: input.origin ?? "manual",
             status: "active",
             reversedAt: null,
             reversedByUserId: null,
@@ -499,10 +508,9 @@ export function createCompensatoryBankService(
             ? input.generatedMinutes! - input.externalTakenMinutes!
             : input.annualNetMinutes!;
           const after = staff.balanceMinutes + balanceDelta;
-          if (after < 0) throw new Error("El período supera el saldo disponible.");
-          if (balanceDelta < 0 && after < (await tx.reservedMinutes(staff.id)))
-            throw new Error("El período supera el saldo disponible después de las reservas.");
-          if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
+          // A net negative month is debited in full, even if the balance ends below zero: the
+          // hours were already taken and later months compensate them.
+          if (Math.abs(after) > maxInteger) throw new Error("El saldo supera el máximo registrable.");
           await tx.insertCompensatoryPeriod(period);
           if (balanceDelta !== 0) {
             await appendLedger(tx, {
@@ -551,10 +559,13 @@ export function createCompensatoryBankService(
             throw new Error("El efecto contable del período no coincide con su historial; requiere revisión.");
           const delta = originalEffect ? -originalEffect.minutes : 0;
           const after = staff.balanceMinutes + delta;
-          if (after < 0) throw new Error("La reversión del período supera el saldo disponible.");
-          if (delta < 0 && after < (await tx.reservedMinutes(staff.id)))
-            throw new Error("La reversión del período supera el saldo disponible después de las reservas.");
-          if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
+          // A wrong month has to be correctable even when its hours were already used.
+          if (!monthly && delta < 0) {
+            if (after < 0) throw new Error("La reversión del período supera el saldo disponible.");
+            if (after < (await tx.reservedMinutes(staff.id)))
+              throw new Error("La reversión del período supera el saldo disponible después de las reservas.");
+          }
+          if (Math.abs(after) > maxInteger) throw new Error("El saldo supera el máximo registrable.");
           const occurredAt = await tx.databaseNow();
           if (originalEffect) {
             await appendLedger(tx, {
@@ -777,7 +788,7 @@ export function createCompensatoryBankService(
             if (input.kind === "opening" && input.minutes === 0) return { id: newId() };
             const delta = input.kind === "debit" ? -input.minutes : input.minutes;
             const after = staff.balanceMinutes + delta;
-            if (after < 0) throw new Error("El débito supera el saldo disponible.");
+            if (delta < 0 && after < 0) throw new Error("El débito supera el saldo disponible.");
             if (input.kind === "debit" && after < (await tx.reservedMinutes(staff.id)))
               throw new Error("El débito supera el saldo disponible después de las reservas.");
             if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
@@ -845,7 +856,8 @@ export function createCompensatoryBankService(
             }
             const delta = -original.minutes;
             const after = staff.balanceMinutes + delta;
-            if (after < 0) throw new Error("La reversión supera el saldo disponible.");
+            if (delta < 0 && after < 0)
+              throw new Error("La reversión supera el saldo disponible.");
             if (delta < 0 && after < (await tx.reservedMinutes(staff.id)))
               throw new Error("La reversión supera el saldo disponible después de las reservas.");
             if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");

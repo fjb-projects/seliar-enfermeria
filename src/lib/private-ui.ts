@@ -13,7 +13,8 @@ export type PrivateReturnPath =
   | "/episodios-efa"
   | "/coordinacion-efa"
   | "/coordinacion"
-  | "/coordinacion/compensatorios";
+  | "/coordinacion/compensatorios"
+  | "/coordinacion/parte-diario";
 
 const privateDestinations = new Set<PrivateReturnPath>([
   "/panel",
@@ -23,6 +24,7 @@ const privateDestinations = new Set<PrivateReturnPath>([
   "/coordinacion-efa",
   "/coordinacion",
   "/coordinacion/compensatorios",
+  "/coordinacion/parte-diario",
 ]);
 
 export function safePrivateReturnPath(value: unknown): PrivateReturnPath {
