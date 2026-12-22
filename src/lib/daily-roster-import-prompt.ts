@@ -57,7 +57,8 @@ export function buildImportPrompt({ date, units }: { date: string; units: string
 - Varias personas separadas por "-", como suele pasar en "Móvil Flotante": una fila por persona, todas con el horario completo.
 - "Vidal (lao) Molina" o "Vidal(lao)/Molina": Vidal está de licencia (tipo "lao", sin horario) y Molina cubre la guardia con el horario del móvil.
 - "(comp)" o "compensatorio" junto a un nombre: tipo "compensatorio", sin horario. Si al lado hay otra persona, esa persona cubre la guardia.
-- "(titular)", "(EFA)" u otra aclaración entre paréntesis: sácala del nombre, deja a cada persona como guardia y copia la aclaración en "duda".
+- Una persona con una aclaración entre paréntesis seguida de otra persona, como "Vidal (titular) Molina" o "Vidal (EFA) Molina": Molina cubre la guardia y Vidal solo figura. Carga igual a las dos como guardia, con el horario del móvil, y saca la aclaración del nombre. En la "duda" de Vidal escribe exactamente: "Figura como (titular); la guardia la cubre la persona que sigue. Quitá esta fila si no trabajó.", con la aclaración que corresponda en lugar de (titular).
+- Una aclaración entre paréntesis sin nadie al lado: sácala del nombre, deja a la persona como guardia y copia la aclaración en "duda".
 - Lo que no es una persona, como "Comuna Monte Vera", no va como fila.
 - Una celda vacía significa que ese móvil no tiene a nadie ese día.
 
