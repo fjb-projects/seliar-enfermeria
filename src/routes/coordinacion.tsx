@@ -40,9 +40,11 @@ function CoordinationAdminPage() {
         active={
           pathname.startsWith("/coordinacion/compensatorios")
             ? "compensatorios"
-            : pathname.startsWith("/coordinacion/parte-diario")
-              ? "parte-diario"
-              : "home"
+            : pathname.startsWith("/coordinacion/cambios-guardia")
+              ? "cambios-guardia"
+              : pathname.startsWith("/coordinacion/parte-diario")
+                ? "parte-diario"
+                : "home"
         }
       >
         <Outlet />
