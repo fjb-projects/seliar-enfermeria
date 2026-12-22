@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Copy, Plane, Plus, StickyNote, Trash2 } from "lucide-react";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
+import { DailyRosterImport } from "@/components/DailyRosterImport";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,7 @@ import {
   staffOptions,
   type RosterDraft,
 } from "@/lib/daily-roster-draft";
+import { FLOATING_UNIT } from "@/lib/daily-roster-import";
 import type { RosterDayView, RosterEntry, RosterStaff } from "@/lib/daily-roster.server";
 import { addOperationalDays } from "@/lib/efa-staffing-plan.date";
 import { cn } from "@/lib/utils";
@@ -29,8 +31,6 @@ const newKey = () => `row-${++nextKey}`;
 const toDrafts = (entries: RosterEntry[]) =>
   byUnit(entries).map((item) => draftFromEntry(item, newKey()));
 
-/** Floating agents have no unit of the catalog. */
-const FLOATING_UNIT = "Flotantes";
 /** The usual times, so most rows are picked from a list; any other one is typed. */
 const timePresets = {
   start: ["06:00", "07:00", "08:00", "14:00"],
@@ -247,6 +247,17 @@ export function DailyRosterDay({
               <Copy aria-hidden="true" className="size-4" />
               {copying ? "Copiando…" : `Copiar del ${formatDay(sourceDate)}`}
             </Button>
+          )}
+          {(mode === "plan" || mode === "confirm") && (
+            <DailyRosterImport
+              date={date}
+              staff={staff}
+              units={units}
+              replacing={rows.length}
+              disabled={locked}
+              newKey={newKey}
+              onApply={change}
+            />
           )}
           {roster?.status === "planned" && date <= today && (
             <Button

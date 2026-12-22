@@ -84,6 +84,11 @@ describe("daily roster page", () => {
     expect(html).toContain("Confirmar el 02/03");
   });
 
+  it("offers loading the day from a photo of the roster next to the copy", () => {
+    const html = render(day({ date: "2027-03-05" }));
+    expect(html).toMatch(/Copiar del 01\/03<\/button><button[^>]*>.*Cargar desde imagen<\/button>/);
+  });
+
   it("asks to confirm a past plan and warns about an approved compensatory", () => {
     const html = render(
       day({
