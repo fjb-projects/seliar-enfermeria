@@ -8,7 +8,7 @@ export const Route = createFileRoute("/sipsal")({
       {
         name: "description",
         content:
-          "Cómo pedir una licencia por salud en SIPSAL: canales, paso a paso y casos especiales.",
+          "Enfermedad y accidente laboral en SIPSAL: canales, paso a paso y casos especiales.",
       },
     ],
   }),
