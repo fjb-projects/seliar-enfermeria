@@ -136,7 +136,7 @@ export function PublicEmailField({
       type="email"
       value={value}
       onChange={onChange}
-      help="Coordinación usará este correo para comunicarte la respuesta cuando resuelva la solicitud. Todavía no se envía ningún correo."
+      help="Coordinación usará este correo para enviarte la respuesta cuando resuelva la solicitud."
     />
   );
 }
