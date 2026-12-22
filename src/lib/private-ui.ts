@@ -14,6 +14,7 @@ export type PrivateReturnPath =
   | "/coordinacion-efa"
   | "/coordinacion"
   | "/coordinacion/compensatorios"
+  | "/coordinacion/cambios-guardia"
   | "/coordinacion/parte-diario";
 
 const privateDestinations = new Set<PrivateReturnPath>([
@@ -24,6 +25,7 @@ const privateDestinations = new Set<PrivateReturnPath>([
   "/coordinacion-efa",
   "/coordinacion",
   "/coordinacion/compensatorios",
+  "/coordinacion/cambios-guardia",
   "/coordinacion/parte-diario",
 ]);
 

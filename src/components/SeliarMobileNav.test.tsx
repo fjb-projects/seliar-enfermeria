@@ -143,6 +143,7 @@ describe("SeliarMobileNav coordination entry", () => {
   it.each([
     "/coordinacion",
     "/coordinacion/compensatorios",
+    "/coordinacion/cambios-guardia",
     "/coordinacion/parte-diario",
     "/admin-usuarios",
     "/coordinacion-efa",

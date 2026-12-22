@@ -43,11 +43,15 @@ export function CompensatoryWorkspaceTabs({
   onValueChange,
   disabled = false,
   idPrefix = DEFAULT_ID_PREFIX,
+  label = "Vistas de compensatorios",
+  scheduledLabel,
 }: {
   value: CompensatoryWorkspaceTab;
   onValueChange: (value: CompensatoryWorkspaceTab) => void;
   disabled?: boolean;
   idPrefix?: string;
+  label?: string;
+  scheduledLabel?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<CompensatoryWorkspaceTab, HTMLButtonElement | null>>>({});
@@ -146,7 +150,7 @@ export function CompensatoryWorkspaceTabs({
     <div
       ref={rootRef}
       role="tablist"
-      aria-label="Vistas de compensatorios"
+      aria-label={label}
       className="relative isolate inline-grid min-w-0 grid-cols-3 items-stretch border-b border-border max-[620px]:flex-1 max-[620px]:grid-cols-[1fr_1.1fr_0.9fr] min-[621px]:shrink-0"
     >
       <span
@@ -172,7 +176,7 @@ export function CompensatoryWorkspaceTabs({
           onClick={() => onValueChange(tab.value)}
           onKeyDown={handleKeyDown}
         >
-          {tab.label}
+          {tab.value === "scheduled" ? (scheduledLabel ?? tab.label) : tab.label}
         </button>
       ))}
     </div>
