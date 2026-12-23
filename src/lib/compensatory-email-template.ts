@@ -16,7 +16,7 @@ function escapeHtml(value: string): string {
 }
 
 /** Presentation only: the persisted, reviewed text remains the source of every detail. */
-export function renderResolutionEmailHtml(content: { subject: string; text: string }): string {
+export function renderResolutionEmailHtml(content: { subject: string; text: string; heading?: string }): string {
   const approved = /:\s*aprobada$/i.test(content.subject);
   const rejected = /:\s*rechazada$/i.test(content.subject);
   const title = approved ? "Solicitud aprobada" : rejected ? "Solicitud rechazada" : content.subject;
@@ -39,7 +39,7 @@ export function renderResolutionEmailHtml(content: { subject: string; text: stri
 <p style="margin:0 0 6px;font-size:22px;font-weight:bold;color:#1a1a1a;">SeLIAR</p>
 <p style="margin:0;font-size:14px;line-height:1.5;color:#1a1a1a;">Coordinación de Enfermería</p></td></tr>
 <tr><td bgcolor="#ffffff" style="padding:24px 24px 8px;">
-<p style="margin:0 0 8px;font-size:13px;letter-spacing:1px;color:#5d7070;">RESOLUCIÓN DE COMPENSATORIO</p>
+<p style="margin:0 0 8px;font-size:13px;letter-spacing:1px;color:#5d7070;">${escapeHtml(content.heading ?? "RESOLUCIÓN DE COMPENSATORIO")}</p>
 <h1 style="margin:0 0 24px;font-size:26px;line-height:1.3;color:${accent};overflow-wrap:anywhere;">${escapeHtml(title)}</h1>
 ${paragraphs}</td></tr>
 <tr><td bgcolor="#ffffff" style="padding:16px 24px;border-top:1px solid #dce5e1;font-size:13px;line-height:1.6;color:#5d7070;">Coordinación de Enfermería · SeLIAR<br>Ante cualquier inconveniente comunicate con la coordinación: <a href="https://wa.me/5493425235985" style="color:#245354;font-weight:bold;text-decoration:underline;">+54 9 342 523-5985</a></td></tr>

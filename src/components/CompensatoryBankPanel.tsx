@@ -28,6 +28,7 @@ import {
   type StaffAuditView,
   type StaffView,
 } from "@/lib/compensatory-bank.functions";
+import { dniCorrection } from "@/lib/dni";
 
 const staffDirectoryKeys = [
   "registrationNumber",
@@ -394,8 +395,23 @@ export function CompensatoryBankPanel({
       setError("Indica nombre, referencia mensual válida y motivo del cambio.");
       return;
     }
+    let dni: string | null;
+    try {
+      dni = dniCorrection(String(form.get("profileDni") ?? ""), selected, staff);
+    } catch (cause) {
+      setError(getErrorMessage(cause, "El DNI ingresado no es válido."));
+      return;
+    }
+    if (
+      dni &&
+      !window.confirm(
+        `¿Corregir el DNI de ${selected.name}?\n\nActual: ${selected.dni}\nNuevo: ${dni}\n\nSu saldo y su historial se conservan.`,
+      )
+    )
+      return;
     const payload = {
       staffId: selected.id,
+      ...(dni ? { dni } : {}),
       name,
       ...(email ? { email } : {}),
       isActive: nextActive,
@@ -902,6 +918,22 @@ export function CompensatoryBankPanel({
                       className="space-y-3"
                       onSubmit={(event) => void handleProfileSave(event)}
                     >
+                      <Field id="profile-dni" label="DNI">
+                        <Input
+                          id="profile-dni"
+                          name="profileDni"
+                          className={inputClass()}
+                          defaultValue={selected.dni}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          aria-describedby="profile-dni-help"
+                          required
+                        />
+                        <p id="profile-dni-help" className="mt-1 text-xs text-muted-foreground">
+                          Cámbialo solo para corregir un error de carga. El saldo y el historial se
+                          conservan.
+                        </p>
+                      </Field>
                       <Field id="profile-name" label="Nombre">
                         <Input
                           id="profile-name"
@@ -1271,15 +1303,14 @@ export function CompensatoryBankPanel({
                                   </td>
                                   <td className="p-2">{entry.actorName}</td>
                                   <td className="p-2">
-                                    {selected?.isActive &&
-                                      requiresPeriodHistoryReversal(entry) && (
-                                        <a
-                                          className="text-sm underline underline-offset-2"
-                                          href={`#compensatory-period-${entry.compensatoryPeriodId}`}
-                                        >
-                                          Gestionar reversión en historial de períodos
-                                        </a>
-                                      )}
+                                    {selected?.isActive && requiresPeriodHistoryReversal(entry) && (
+                                      <a
+                                        className="text-sm underline underline-offset-2"
+                                        href={`#compensatory-period-${entry.compensatoryPeriodId}`}
+                                      >
+                                        Gestionar reversión en historial de períodos
+                                      </a>
+                                    )}
                                     {selected?.isActive &&
                                       !entry.compensatoryPeriodId &&
                                       entry.kind !== "reversal" &&

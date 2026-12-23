@@ -1,8 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
-  CheckCircle2,
   ClipboardCheck,
   Clock3,
   Mail,
@@ -11,6 +10,14 @@ import {
   UserRound,
 } from "lucide-react";
 
+import {
+  PublicAgentPicker,
+  PublicEmailField,
+  PublicField,
+  PublicMobileSelect,
+  PublicRequestConfirmation,
+  PublicSummaryRow,
+} from "@/components/PublicRequestFields";
 import {
   Dialog,
   DialogContent,
@@ -31,8 +38,13 @@ import {
   localDateString,
   permanentSubmissionRejectionMessage,
 } from "@/lib/compensatory-public-client";
-
-export type PublicAgentOption = { id: string; name: string; hasProfileEmail: boolean };
+import {
+  isMobileChoice,
+  isValidDate,
+  isValidEmail,
+  uniqueAgent,
+  type PublicAgentOption,
+} from "@/lib/public-agents";
 
 type Stage = "details" | "review" | "confirmed";
 type RequestDraft = {
@@ -43,23 +55,6 @@ type RequestDraft = {
   hours: string;
 };
 
-const MOBILE_CHOICES = [
-  "Móvil 1",
-  "Móvil 2",
-  "Móvil 3",
-  "Móvil 4",
-  "Móvil 5",
-  "Móvil 6",
-  "Móvil 7",
-  "Móvil 9",
-  "Móvil 11",
-  "Móvil 12",
-  "Móvil 15",
-  "Móvil 26",
-  "Móvil Flotante",
-  "Otro Movil no Nomenclado",
-] as const;
-
 const EMPTY_REQUEST: RequestDraft = {
   staffId: "",
   requesterEmail: "",
@@ -68,126 +63,10 @@ const EMPTY_REQUEST: RequestDraft = {
   hours: "",
 };
 
-export function resolveUniquePublicAgentId(
-  agents: PublicAgentOption[],
-  officialName: string,
-): string | undefined {
-  const matches = agents.filter((agent) => agent.name === officialName);
-  return matches.length === 1 ? matches[0]?.id : undefined;
-}
-
-function normalize(value: string) {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase().trim();
-}
-
-function isValidEmail(value: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-}
-
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [yearPart, monthPart, dayPart] = value.split("-");
-  if (!yearPart || !monthPart || !dayPart) return false;
-  const date = new Date(0);
-  date.setUTCFullYear(Number(yearPart), Number(monthPart) - 1, Number(dayPart));
-  date.setUTCHours(0, 0, 0, 0);
-  return (
-    date.getUTCFullYear() === Number(yearPart) &&
-    date.getUTCMonth() === Number(monthPart) - 1 &&
-    date.getUTCDate() === Number(dayPart)
-  );
-}
-
 function isValidHours(value: string) {
   if (!/^\d+(?:[.,]\d+)?$/.test(value.trim())) return false;
   const hours = Number(value.trim().replace(",", "."));
   return Number.isFinite(hours) && hours > 0;
-}
-
-function uniqueAgent(agents: PublicAgentOption[], id: string) {
-  const agent = agents.find((option) => option.id === id);
-  return agent && resolveUniquePublicAgentId(agents, agent.name) === id ? agent : undefined;
-}
-
-export function PublicEmailField({
-  hasProfileEmail,
-  value,
-  onChange,
-}: {
-  hasProfileEmail: boolean;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  if (hasProfileEmail) {
-    return (
-      <div className="space-y-1.5">
-        <p className="text-xs font-bold uppercase tracking-[0.06em] text-foreground">
-          Correo electrónico
-        </p>
-        <p className="text-sm text-foreground">Ya hay un correo registrado para recibir la respuesta.</p>
-        <p className="text-sm text-muted-foreground">Si necesitás cambiarlo, contactá a Coordinación.</p>
-      </div>
-    );
-  }
-  return (
-    <Field
-      id="public-requester-email"
-      label="Correo electrónico"
-      type="email"
-      value={value}
-      onChange={onChange}
-      help="Coordinación usará este correo para enviarte la respuesta cuando resuelva la solicitud."
-    />
-  );
-}
-
-function Field({
-  id,
-  label,
-  value,
-  onChange,
-  type = "text",
-  inputMode,
-  min,
-  help,
-  required = true,
-  disabled = false,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: "date" | "email" | "text";
-  inputMode?: "decimal";
-  min?: string;
-  help?: string;
-  required?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label
-        htmlFor={id}
-        className="block text-xs font-bold uppercase tracking-[0.06em] text-foreground"
-      >
-        {label} {required && <span aria-hidden="true">*</span>}
-      </label>
-      <input
-        id={id}
-        type={type}
-        inputMode={inputMode}
-        min={min}
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        required={required}
-        disabled={disabled}
-        autoComplete={type === "email" ? "email" : undefined}
-        maxLength={type === "text" || type === "email" ? 255 : undefined}
-        className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-inner outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-ring/35 motion-reduce:transition-none"
-      />
-      {help && <p className="text-xs leading-5 text-muted-foreground">{help}</p>}
-    </div>
-  );
 }
 
 export function CompensatoryPublicForm() {
@@ -195,8 +74,6 @@ export function CompensatoryPublicForm() {
   const [stage, setStage] = useState<Stage>("details");
   const [request, setRequest] = useState<RequestDraft>(EMPTY_REQUEST);
   const [agents, setAgents] = useState<PublicAgentOption[] | null>(null);
-  const [agentSearch, setAgentSearch] = useState("");
-  const [agentListOpen, setAgentListOpen] = useState(false);
   const [loadingAgents, setLoadingAgents] = useState(false);
   const [agentsError, setAgentsError] = useState<string | null>(null);
   const [attemptedReview, setAttemptedReview] = useState(false);
@@ -235,9 +112,6 @@ export function CompensatoryPublicForm() {
   };
 
   const selectedAgent = agents ? uniqueAgent(agents, request.staffId) : undefined;
-  const matchingAgents = (agents ?? [])
-    .filter((agent) => normalize(agent.name).includes(normalize(agentSearch)))
-    .slice(0, 60);
   const emailValid = Boolean(selectedAgent?.hasProfileEmail) || isValidEmail(request.requesterEmail);
   const emailError = attemptedReview && !emailValid;
   const dateError =
@@ -248,7 +122,7 @@ export function CompensatoryPublicForm() {
   const isValid = Boolean(
     selectedAgent &&
     emailValid &&
-    MOBILE_CHOICES.includes(request.requesterMobile as (typeof MOBILE_CHOICES)[number]) &&
+    isMobileChoice(request.requesterMobile) &&
     isValidDate(request.compensatoryDate) &&
     !isPastCompensatoryDate(request.compensatoryDate) &&
     isValidHours(request.hours) &&
@@ -308,7 +182,6 @@ export function CompensatoryPublicForm() {
     setStage("details");
     setAttemptedReview(false);
     setSubmissionError(null);
-    setAgentSearch("");
     clientOperationId.current = null;
   };
 
@@ -338,23 +211,7 @@ export function CompensatoryPublicForm() {
         }}
       >
         {stage === "confirmed" ? (
-          <section className="py-2 text-center" aria-labelledby="public-confirmation-heading">
-            <CheckCircle2 className="mx-auto size-10 text-primary" aria-hidden="true" />
-            <DialogHeader className="mt-3">
-              <DialogTitle id="public-confirmation-heading">Solicitud registrada</DialogTitle>
-              <DialogDescription>
-                Coordinación revisará el pedido y verificará el destinatario antes de comunicar una
-                confirmación o negación. Esta pantalla no confirma que se haya enviado un correo.
-              </DialogDescription>
-            </DialogHeader>
-            <button
-              type="button"
-              onClick={startAnother}
-              className="mt-5 min-h-11 rounded-lg border border-input bg-background px-4 text-sm font-bold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Iniciar otra solicitud
-            </button>
-          </section>
+          <PublicRequestConfirmation onStartAnother={startAnother} />
         ) : (
           <>
             <DialogHeader className="pr-8 text-left">
@@ -394,104 +251,23 @@ export function CompensatoryPublicForm() {
               >
                 <fieldset disabled={isSubmitting} className="space-y-4">
                   <legend className="sr-only">Datos de la solicitud</legend>
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="public-agent-search"
-                      className="block text-xs font-bold uppercase tracking-[0.06em] text-foreground"
-                    >
-                      Agente <span aria-hidden="true">*</span>
-                    </label>
-                    <input
-                      id="public-agent-search"
-                      role="combobox"
-                      aria-autocomplete="list"
-                      aria-expanded={agentListOpen}
-                      aria-controls="public-agent-options"
-                      autoComplete="off"
-                      placeholder="Buscá por nombre y apellido"
-                      value={selectedAgent && !agentSearch ? selectedAgent.name : agentSearch}
-                      onFocus={() => setAgentListOpen(true)}
-                      onChange={(event) => {
-                        setAgentSearch(event.currentTarget.value);
-                        setAgentListOpen(true);
-                        updateField("staffId", "");
-                      }}
-                      className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-ring/35"
-                    />
-                    {loadingAgents && (
-                      <p className="text-xs text-muted-foreground" role="status">
-                        Cargando agentes…
-                      </p>
-                    )}
-                    {agentsError && (
-                      <div
-                        className="flex items-center justify-between gap-3 text-xs text-destructive"
-                        role="alert"
-                      >
-                        <span>{agentsError}</span>
-                        <button
-                          type="button"
-                          className="font-bold underline"
-                          onClick={() => setAgentsError(null)}
-                        >
-                          Reintentar
-                        </button>
-                      </div>
-                    )}
-                    {agents && agentListOpen && (
-                      <ul
-                        id="public-agent-options"
-                        role="listbox"
-                        aria-label="Agentes"
-                        className="max-h-40 overflow-y-auto rounded-md border border-border bg-background p-1"
-                      >
-                        {matchingAgents.length === 0 ? (
-                          <li className="px-3 py-2 text-sm text-muted-foreground" role="status">
-                            No se encontraron agentes.
-                          </li>
-                        ) : (
-                          matchingAgents.map((agent) => {
-                            const isUnique =
-                              resolveUniquePublicAgentId(agents, agent.name) === agent.id;
-                            return (
-                              <li key={agent.id}>
-                                <button
-                                  type="button"
-                                  role="option"
-                                  aria-selected={request.staffId === agent.id}
-                                  disabled={!isUnique}
-                                  onClick={() => {
-                                    if (!isUnique) return;
-                                    updateField("staffId", agent.id);
-                                    updateField("requesterEmail", "");
-                                    setAgentSearch("");
-                                    setAgentListOpen(false);
-                                  }}
-                                  className="flex min-h-10 w-full items-center justify-between gap-2 rounded px-3 py-2 text-left text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
-                                >
-                                  <span>{agent.name}</span>
-                                  {!isUnique && (
-                                    <span className="text-xs text-muted-foreground">
-                                      Nombre repetido
-                                    </span>
-                                  )}
-                                </button>
-                              </li>
-                            );
-                          })
-                        )}
-                      </ul>
-                    )}
-                    {attemptedReview && !selectedAgent && (
-                      <p className="text-xs font-semibold text-destructive">
-                        Elegí un agente con nombre único.
-                      </p>
-                    )}
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      Se muestra el nombre oficial completo. Si hay nombres repetidos, Coordinación
-                      deberá ayudar a identificar el registro correcto.
-                    </p>
-                  </div>
+                  <PublicAgentPicker
+                    id="public-agent"
+                    label="Agente"
+                    agents={agents}
+                    loading={loadingAgents}
+                    loadError={agentsError}
+                    onRetry={() => setAgentsError(null)}
+                    selectedId={request.staffId}
+                    onSelect={(id) => {
+                      updateField("staffId", id);
+                      if (id) updateField("requesterEmail", "");
+                    }}
+                    {...(attemptedReview && !selectedAgent
+                      ? { error: "Elegí un agente con nombre único." }
+                      : {})}
+                    help="Se muestra el nombre oficial completo. Si hay nombres repetidos, Coordinación deberá ayudar a identificar el registro correcto."
+                  />
 
                   <PublicEmailField
                     hasProfileEmail={Boolean(selectedAgent?.hasProfileEmail)}
@@ -504,36 +280,16 @@ export function CompensatoryPublicForm() {
                     </p>
                   )}
 
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="public-requester-mobile"
-                      className="block text-xs font-bold uppercase tracking-[0.06em] text-foreground"
-                    >
-                      Móvil <span aria-hidden="true">*</span>
-                    </label>
-                    <select
-                      id="public-requester-mobile"
-                      required
-                      value={request.requesterMobile}
-                      onChange={(event) =>
-                        updateField("requesterMobile", event.currentTarget.value)
-                      }
-                      className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      <option value="">Seleccioná un móvil</option>
-                      {MOBILE_CHOICES.map((mobile) => (
-                        <option key={mobile} value={mobile}>
-                          {mobile}
-                        </option>
-                      ))}
-                    </select>
-                    {attemptedReview && !request.requesterMobile && (
-                      <p className="text-xs font-semibold text-destructive">Seleccioná un móvil.</p>
-                    )}
-                  </div>
+                  <PublicMobileSelect
+                    id="public-requester-mobile"
+                    label="Móvil"
+                    value={request.requesterMobile}
+                    onChange={(value) => updateField("requesterMobile", value)}
+                    showError={attemptedReview}
+                  />
 
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field
+                    <PublicField
                       id="public-compensatory-date"
                       label="Fecha del compensatorio"
                       type="date"
@@ -548,7 +304,7 @@ export function CompensatoryPublicForm() {
                           : "Elegí hoy o una fecha posterior."}
                       </p>
                     )}
-                    <Field
+                    <PublicField
                       id="public-compensatory-hours"
                       label="Cantidad de horas"
                       inputMode="decimal"
@@ -599,27 +355,27 @@ export function CompensatoryPublicForm() {
                   Revisión de la solicitud
                 </h3>
                 <dl className="divide-y divide-border rounded-lg border border-border bg-muted/35 px-3">
-                  <SummaryRow
+                  <PublicSummaryRow
                     label="Agente"
                     value={selectedAgent?.name ?? ""}
                     icon={<UserRound aria-hidden="true" />}
                   />
-                  <SummaryRow
+                  <PublicSummaryRow
                     label="Correo"
                     value={selectedAgent?.hasProfileEmail ? "Correo registrado en el perfil (oculto)" : request.requesterEmail}
                     icon={<Mail aria-hidden="true" />}
                   />
-                  <SummaryRow
+                  <PublicSummaryRow
                     label="Móvil"
                     value={request.requesterMobile}
                     icon={<Phone aria-hidden="true" />}
                   />
-                  <SummaryRow
+                  <PublicSummaryRow
                     label="Fecha"
                     value={request.compensatoryDate}
                     icon={<CalendarDays aria-hidden="true" />}
                   />
-                  <SummaryRow
+                  <PublicSummaryRow
                     label="Horas"
                     value={request.hours}
                     icon={<Clock3 aria-hidden="true" />}
@@ -665,15 +421,5 @@ export function CompensatoryPublicForm() {
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function SummaryRow({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[1.5rem_6rem_1fr] items-center gap-2 py-2.5">
-      <span className="size-4 text-muted-foreground">{icon}</span>
-      <dt className="text-xs font-bold uppercase text-muted-foreground">{label}</dt>
-      <dd className="break-words text-sm font-semibold text-foreground">{value}</dd>
-    </div>
   );
 }

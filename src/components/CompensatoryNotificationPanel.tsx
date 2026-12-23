@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 
 export type DecisionNotification = {
   id: string;
-  recipientKind: "requester" | "admin";
+  recipientKind: "requester" | "counterpart" | "admin";
   recipient: string | null;
   status: string;
   subject: string;
@@ -112,7 +112,10 @@ function errorMessage(error: unknown) {
     : "No se pudo completar la solicitud.";
 }
 
+const recipientOrder = ["requester", "counterpart", "admin"];
+
 function recipientLabel(kind: DecisionNotification["recipientKind"]) {
+  if (kind === "counterpart") return "Contraparte";
   return kind === "requester" ? "Agente solicitante" : "Copia de la resolución";
 }
 
@@ -190,7 +193,7 @@ export function NotificationRow({
   }
 
   const presentation = notificationStatusPresentation(status);
-  const optionalCopy = notification.recipientKind === "admin" && status === "pending_recipient" && !notification.recipient;
+  const optionalCopy = notification.recipientKind !== "requester" && status === "pending_recipient" && !notification.recipient;
 
   return (
     <li className="space-y-3 border-b py-4 last:border-b-0">
@@ -199,7 +202,9 @@ export function NotificationRow({
           <p className="font-medium">{recipientLabel(notification.recipientKind)}</p>
           <p className="text-sm text-muted-foreground">
             {optionalCopy
-              ? "Opcional. Podés enviar un correo adicional a otra dirección."
+              ? notification.recipientKind === "counterpart"
+                ? "Opcional. No tiene un correo registrado; podés agregarlo para avisarle."
+                : "Opcional. Podés enviar un correo adicional a otra dirección."
               : `${notification.recipient ?? "Falta revisar el destinatario"} · decisión versión ${notification.decisionVersion}`}
           </p>
         </div>
@@ -212,7 +217,7 @@ export function NotificationRow({
         <Button type="button" variant="outline" className="min-h-11" onClick={beginReview}>
           {status === "failed" || status === "pending_configuration"
             ? "Revisar correo e intentar de nuevo"
-            : notification.recipientKind === "admin" ? "Enviar una copia" : "Revisar correo"}
+            : notification.recipientKind === "admin" ? "Enviar una copia" : optionalCopy ? "Agregar correo" : "Revisar correo"}
         </Button>
       )}
 
@@ -353,7 +358,14 @@ export function CompensatoryNotificationPanel({
     void api
       .listCompensatoryNotifications({ data: { requestId } })
       .then((loaded) => {
-        if (active) setNotifications(loaded);
+        if (active)
+          setNotifications(
+            [...loaded].sort(
+              (a, b) =>
+                a.decisionVersion - b.decisionVersion ||
+                recipientOrder.indexOf(a.recipientKind) - recipientOrder.indexOf(b.recipientKind),
+            ),
+          );
       })
       .catch((cause: unknown) => {
         if (active) setError(errorMessage(cause));

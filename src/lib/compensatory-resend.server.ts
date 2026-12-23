@@ -1,7 +1,7 @@
 /** Server-only Resend transport. It never reads environment variables or retries. */
 import { renderResolutionEmailHtml } from "./compensatory-email-template";
 
-export type ResolutionEmailContent = { subject: string; text: string };
+export type ResolutionEmailContent = { subject: string; text: string; heading?: string };
 export type ResolutionEmailOutcome =
   | { kind: "accepted"; providerId: string }
   | { kind: "definite_failure"; reason: "invalid_input" | "rate_limited" | "provider_rejected"; status?: number; retryAfterSeconds?: number }

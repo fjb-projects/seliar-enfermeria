@@ -28,6 +28,7 @@ import { Route as SipsalRouteImport } from './routes/sipsal'
 import { Route as AdminUsuariosIndexRouteImport } from './routes/admin-usuarios.index'
 import { Route as AdminUsuariosAgentIdRouteImport } from './routes/admin-usuarios.$agentId'
 import { Route as CoordinacionIndexRouteImport } from './routes/coordinacion.index'
+import { Route as CoordinacionCambiosGuardiaRouteImport } from './routes/coordinacion.cambios-guardia'
 import { Route as CoordinacionCompensatoriosRouteImport } from './routes/coordinacion.compensatorios'
 import { Route as CoordinacionParteDiarioRouteImport } from './routes/coordinacion.parte-diario'
 
@@ -126,6 +127,12 @@ const CoordinacionIndexRoute = CoordinacionIndexRouteImport.update({
   path: '/',
   getParentRoute: () => CoordinacionRoute,
 } as any)
+const CoordinacionCambiosGuardiaRoute =
+  CoordinacionCambiosGuardiaRouteImport.update({
+    id: '/cambios-guardia',
+    path: '/cambios-guardia',
+    getParentRoute: () => CoordinacionRoute,
+  } as any)
 const CoordinacionCompensatoriosRoute =
   CoordinacionCompensatoriosRouteImport.update({
     id: '/compensatorios',
@@ -156,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/postas': typeof PostasRoute
   '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
+  '/coordinacion/cambios-guardia': typeof CoordinacionCambiosGuardiaRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -177,6 +185,7 @@ export interface FileRoutesByTo {
   '/postas': typeof PostasRoute
   '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
+  '/coordinacion/cambios-guardia': typeof CoordinacionCambiosGuardiaRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/admin-usuarios': typeof AdminUsuariosIndexRoute
@@ -201,6 +210,7 @@ export interface FileRoutesById {
   '/postas': typeof PostasRoute
   '/sipsal': typeof SipsalRoute
   '/admin-usuarios/$agentId': typeof AdminUsuariosAgentIdRoute
+  '/coordinacion/cambios-guardia': typeof CoordinacionCambiosGuardiaRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/postas'
     | '/sipsal'
     | '/admin-usuarios/$agentId'
+    | '/coordinacion/cambios-guardia'
     | '/coordinacion/compensatorios'
     | '/coordinacion/parte-diario'
     | '/admin-usuarios/'
@@ -247,6 +258,7 @@ export interface FileRouteTypes {
     | '/postas'
     | '/sipsal'
     | '/admin-usuarios/$agentId'
+    | '/coordinacion/cambios-guardia'
     | '/coordinacion/compensatorios'
     | '/coordinacion/parte-diario'
     | '/admin-usuarios'
@@ -270,6 +282,7 @@ export interface FileRouteTypes {
     | '/postas'
     | '/sipsal'
     | '/admin-usuarios/$agentId'
+    | '/coordinacion/cambios-guardia'
     | '/coordinacion/compensatorios'
     | '/coordinacion/parte-diario'
     | '/admin-usuarios/'
@@ -430,6 +443,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CoordinacionIndexRouteImport
       parentRoute: typeof CoordinacionRoute
     }
+    '/coordinacion/cambios-guardia': {
+      id: '/coordinacion/cambios-guardia'
+      path: '/cambios-guardia'
+      fullPath: '/coordinacion/cambios-guardia'
+      preLoaderRoute: typeof CoordinacionCambiosGuardiaRouteImport
+      parentRoute: typeof CoordinacionRoute
+    }
     '/coordinacion/compensatorios': {
       id: '/coordinacion/compensatorios'
       path: '/compensatorios'
@@ -462,12 +482,14 @@ const AdminUsuariosRouteWithChildren = AdminUsuariosRoute._addFileChildren(
 )
 
 interface CoordinacionRouteChildren {
+  CoordinacionCambiosGuardiaRoute: typeof CoordinacionCambiosGuardiaRoute
   CoordinacionCompensatoriosRoute: typeof CoordinacionCompensatoriosRoute
   CoordinacionParteDiarioRoute: typeof CoordinacionParteDiarioRoute
   CoordinacionIndexRoute: typeof CoordinacionIndexRoute
 }
 
 const CoordinacionRouteChildren: CoordinacionRouteChildren = {
+  CoordinacionCambiosGuardiaRoute: CoordinacionCambiosGuardiaRoute,
   CoordinacionCompensatoriosRoute: CoordinacionCompensatoriosRoute,
   CoordinacionParteDiarioRoute: CoordinacionParteDiarioRoute,
   CoordinacionIndexRoute: CoordinacionIndexRoute,
