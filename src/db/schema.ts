@@ -2964,6 +2964,49 @@ export const dailyRosterAudit = pgTable(
   ],
 );
 
+// Hours a reemplazante can cover, apart from the compensatory balance. Worked hours are never
+// stored here: they are read from the confirmed rosters.
+export const replacementHoursEntry = pgTable(
+  "replacement_hours_entry",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    date: text("date").notNull(),
+    detail: text("detail").notNull(),
+    minutes: integer("minutes").notNull(),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    voidedAt: timestamp("voided_at"),
+    voidedByUserId: text("voided_by_user_id").references(() => user.id, { onDelete: "restrict" }),
+    voidedByName: text("voided_by_name"),
+    voidReason: text("void_reason"),
+  },
+  (table) => [
+    unique("replacement_hours_entry_operation_unique").on(table.clientOperationId),
+    index("replacement_hours_entry_staff_idx").on(table.staffId),
+    check("replacement_hours_entry_date_valid", sql`${table.date} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+    check(
+      "replacement_hours_entry_detail_valid",
+      sql`char_length(btrim(${table.detail})) between 1 and 500`,
+    ),
+    check(
+      "replacement_hours_entry_minutes_valid",
+      sql`(${table.kind} = 'causal' and ${table.minutes} between 1 and 600000) or (${table.kind} = 'adjustment' and ${table.minutes} <> 0 and ${table.minutes} between -600000 and 600000)`,
+    ),
+    check(
+      "replacement_hours_entry_void_shape",
+      sql`(${table.voidedAt} is null and ${table.voidedByUserId} is null and ${table.voidedByName} is null and ${table.voidReason} is null) or (${table.voidedAt} is not null and ${table.voidedByUserId} is not null and ${table.voidedByName} is not null and ${table.voidReason} is not null and char_length(btrim(${table.voidReason})) between 1 and 500)`,
+    ),
+  ],
+);
+
 export const shiftChangeRequest = pgTable(
   "shift_change_request",
   {
