@@ -3,6 +3,7 @@ import {
   getAdministrativeRequestOperation,
   formatAdministrativeRequestHours,
   isDefinitiveRequestRejection,
+  selectAdministrativeAgent,
   validateAdministrativeRequestDraft,
   type AdministrativeRequestDraft,
 } from "./compensatory-admin-request-form";
@@ -18,6 +19,29 @@ const validDraft: AdministrativeRequestDraft = {
 };
 
 describe("administrative compensatory request form", () => {
+  it("loads the profile email when the agent changes and never keeps the previous one", () => {
+    const loaded = selectAdministrativeAgent(validDraft, {
+      id: "staff-2",
+      email: " ana@example.com ",
+    });
+    expect(loaded).toEqual({
+      ...validDraft,
+      staffId: "staff-2",
+      requesterEmail: "ana@example.com",
+    });
+    expect(selectAdministrativeAgent(loaded, { id: "staff-3", email: null }).requesterEmail).toBe(
+      "",
+    );
+    expect(selectAdministrativeAgent(loaded, undefined)).toMatchObject({
+      staffId: "",
+      requesterEmail: "",
+    });
+  });
+  it("keeps a corrected email when the same agent is selected again", () => {
+    expect(
+      selectAdministrativeAgent(validDraft, { id: "staff-1", email: "profile@example.com" }),
+    ).toEqual(validDraft);
+  });
   it("tells a rejected request apart from one that may have been recorded", () => {
     for (const message of [
       "El agente seleccionado no está activo.",
