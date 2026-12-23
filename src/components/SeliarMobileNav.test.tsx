@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { QuickGuardEndController } from "./EfaQuickGuardEnd";
-import { SeliarMobileNav } from "./SeliarMobileNav";
+import { publicNavigationGroups, SeliarMobileNav } from "./SeliarMobileNav";
 
 const navigationState = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 const locationState = vi.hoisted(() => ({ pathname: "/panel" }));
@@ -154,6 +154,52 @@ describe("SeliarMobileNav coordination entry", () => {
     try {
       const html = renderToStaticMarkup(<SeliarMobileNav />);
       expect(html.match(/href="\/coordinacion" aria-current="page"/g)).toHaveLength(2);
+    } finally {
+      locationState.pathname = "/panel";
+    }
+  });
+});
+
+describe("SeliarMobileNav public menus on desktop", () => {
+  const triggers = (html: string) =>
+    [...html.matchAll(/<button[^>]*data-public-menu="([a-z]+)"[^>]*>/g)].map((match) => match[1]);
+
+  it.each(["anonymous", "authenticated"])("offers the same menus when %s", (sessionStatus) => {
+    renderNav(false);
+    navigationState.current["sessionStatus"] = sessionStatus;
+    if (sessionStatus === "anonymous") navigationState.current["session"] = null;
+    const html = renderToStaticMarkup(<SeliarMobileNav />);
+
+    expect(triggers(html)).toEqual(["guardia", "gestiones", "guias"]);
+    expect(html).not.toContain('href="/cambio-guardia"');
+  });
+
+  it.each(["loading", "unavailable"])("keeps the menus out while the session is %s", (status) => {
+    renderNav(false);
+    navigationState.current["sessionStatus"] = status;
+    expect(triggers(renderToStaticMarkup(<SeliarMobileNav />))).toEqual([]);
+  });
+
+  it("covers every public destination once", () => {
+    expect(publicNavigationGroups.flatMap(({ items }) => items.map(({ to }) => to))).toEqual([
+      "/ingreso",
+      "/control-guardia",
+      "/horarios",
+      "/cambio-guardia",
+      "/compensatorio",
+      "/lao",
+      "/sipsal",
+      "/postas",
+    ]);
+  });
+
+  it("marks the menu that holds the current page", () => {
+    renderNav(false);
+    locationState.pathname = "/lao";
+    try {
+      const html = renderToStaticMarkup(<SeliarMobileNav />);
+      expect(html).toContain('aria-label="Gestiones, página actual: Solicitud de LAO"');
+      expect(html).toContain('aria-label="Área privada, página actual: Solicitud de LAO"');
     } finally {
       locationState.pathname = "/panel";
     }

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Route as HomeRoute } from "../routes/index";
 import { Route as SipsalRoute } from "../routes/sipsal";
-import { SeliarMobileNav } from "./SeliarMobileNav";
+import { publicNavigationGroups, SeliarMobileNav } from "./SeliarMobileNav";
 import { SipsalGuide } from "./SipsalGuide";
 import { SipsalQuickAccess } from "./SipsalQuickAccess";
 
@@ -57,10 +57,10 @@ describe("SIPSAL quick access", () => {
   });
 
   it("links the desktop public navigation to the guide", () => {
-    const html = renderToStaticMarkup(<SeliarMobileNav />);
+    const guides = publicNavigationGroups.find(({ id }) => id === "guias");
 
-    expect(html).toContain('href="/sipsal"');
-    expect(html.indexOf('href="/sipsal"')).toBeLessThan(html.indexOf('href="/horarios"'));
+    expect(guides?.items.map(({ to }) => to)).toContain("/sipsal");
+    expect(renderToStaticMarkup(<SeliarMobileNav />)).toContain('data-public-menu="guias"');
   });
 });
 
