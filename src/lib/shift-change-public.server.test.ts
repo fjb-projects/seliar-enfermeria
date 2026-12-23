@@ -13,7 +13,7 @@ const agent = (id: string, name: string, email: string | null, extra = {}) => ({
   email,
   isActive: true,
   operationalRole: "Movil",
-  operationalStatus: null,
+  operationalStatus: "SI",
   ...extra,
 });
 const input: PublicShiftChangeInput = {
@@ -116,7 +116,8 @@ describe("public shift change intake", () => {
 
   it.each([
     ["inactive", { isActive: false }],
-    ["not operational", { operationalRole: "Administrativo" }],
+    ["not operational", { operationalStatus: "NO" }],
+    ["not on a mobile unit", { operationalRole: "Administrativo" }],
   ])("rejects a counterpart who is %s", async (_name, extra) => {
     const { service } = setup([
       agent(ana, "Ana Pérez", null),

@@ -122,7 +122,8 @@ export function isPublicRequestEligible(agent: PublicStaff) {
       .toLowerCase();
   return (
     agent.isActive &&
-    (key(agent.operationalRole) === "movil" || key(agent.operationalStatus) === "si")
+    key(agent.operationalRole) === "movil" &&
+    key(agent.operationalStatus) === "si"
   );
 }
 
