@@ -10,6 +10,15 @@ export type AdministrativeRequestDraft = {
   reason: string;
 };
 
+/** Selects an agent with their profile email, so one agent's address never stays on another's request. */
+export function selectAdministrativeAgent(
+  draft: AdministrativeRequestDraft,
+  agent: { id: string; email: string | null } | undefined,
+): AdministrativeRequestDraft {
+  if (agent && agent.id === draft.staffId) return draft;
+  return { ...draft, staffId: agent?.id ?? "", requesterEmail: agent?.email?.trim() ?? "" };
+}
+
 export type AdministrativeRequestOperation = { fingerprint: string; id: string };
 
 export const ADMINISTRATIVE_MOBILE_CHOICES = [

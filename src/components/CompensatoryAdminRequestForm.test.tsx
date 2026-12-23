@@ -41,6 +41,21 @@ describe("CompensatoryAdminRequestForm", () => {
     expect(html).not.toContain('role="dialog"');
   });
 
+  it.each([
+    ["ana@example.com", 'value="ana@example.com"', "Tomado de la ficha del agente"],
+    [null, 'id="admin-request-email"', "La ficha del agente no tiene correo"],
+  ])("starts with the profile email %s", (email, field, hint) => {
+    const html = renderToStaticMarkup(
+      <CompensatoryAdminRequestForm
+        staff={[{ ...activeStaff, email }]}
+        initialStaffId={activeStaff.id}
+        onSaved={vi.fn()}
+      />,
+    );
+    expect(html).toContain(field);
+    expect(html).toContain(hint);
+  });
+
   it("does not expose inactive agents as selectable options", () => {
     const html = renderToStaticMarkup(
       <CompensatoryAdminRequestForm
