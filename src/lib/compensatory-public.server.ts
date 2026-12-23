@@ -25,7 +25,7 @@ export type PublicCompensatoryRequest = PublicCompensatoryInput & {
   classifiedByUserId: null;
   createdAt: Date;
 };
-type PublicStaff = {
+export type PublicStaff = {
   id: string;
   name: string;
   email: string | null;
@@ -48,7 +48,7 @@ export interface PublicCompensatoryStore {
   transaction<T>(work: (tx: PublicCompensatoryTransaction) => Promise<T>): Promise<T>;
 }
 
-function isIsoCalendarDate(value: string) {
+export function isIsoCalendarDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
@@ -109,11 +109,11 @@ function validate(input: PublicCompensatoryInput): PublicCompensatoryInput {
   return normalized;
 }
 
-function officialNameKey(name: string) {
+export function officialNameKey(name: string) {
   return name.trim().normalize("NFC").replace(/\s+/g, " ").toLocaleLowerCase("es");
 }
 
-function isPublicRequestEligible(agent: PublicStaff) {
+export function isPublicRequestEligible(agent: PublicStaff) {
   const key = (value: string | null) =>
     (value ?? "")
       .trim()

@@ -10,7 +10,7 @@ El saldo y **Registrar horas** quedan visibles. **Nuevo agente**, **Editar ficha
 solicitudes, auditoría y ayuda se despliegan solo cuando se necesitan.
 
 1. Desde el panel privado de una cuenta administradora, abre **Coordinación** y selecciona **Compensatorios**.
-2. Registra el agente con DNI y nombre; el correo es opcional. La referencia mensual comienza en 24 horas y puede editarse luego. El DNI no se modifica desde esta pantalla.
+2. Registra el agente con DNI y nombre; el correo es opcional. La referencia mensual comienza en 24 horas y puede editarse luego. Si el DNI se cargó mal, corrígelo en **Editar ficha** con un motivo: el saldo y el historial se conservan y la auditoría guarda ambos valores.
 3. Selecciona al agente y usa **Registrar horas** para cargar el saldo inicial, un crédito o un débito. Informa horas y minutos, fecha efectiva y motivo o respaldo.
 4. Revisa el saldo y el historial. Si hace falta corregir un movimiento, crea una reversión indicando su motivo y fecha; el registro original permanece visible.
 
@@ -18,7 +18,7 @@ solicitudes, auditoría y ayuda se despliegan solo cuando se necesitan.
 
 | Elemento           | Comportamiento                                                                                                                                       |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identidad          | El DNI identifica al agente; el correo no vincula una cuenta ni habilita acceso.                                                                     |
+| Identidad          | El DNI identifica al agente y no puede repetirse; solo se cambia para corregir un error de carga. Corrígelo también en el CSV del padrón antes de volver a importarlo. El correo no vincula una cuenta ni habilita acceso.                                                                     |
 | Referencia mensual | El valor inicial es 24 horas. Es una referencia editable, no un tope del saldo ni una regla automática de solicitud.                                 |
 | Saldo inicial      | Solo puede ser el primer movimiento del agente. Registra horas ya existentes; no anticipa horas futuras.                                             |
 | Crédito o débito   | Cada asiento requiere cantidad positiva, fecha efectiva y motivo o respaldo. No se admite dejar el saldo por debajo de cero.                         |

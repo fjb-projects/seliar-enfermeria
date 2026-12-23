@@ -48,6 +48,7 @@ export const compensatoryBankSchemas = {
   update: z
     .object({
       staffId: id,
+      dni: z.string().min(1).max(40).optional(),
       name,
       email,
       isActive: z.boolean(),

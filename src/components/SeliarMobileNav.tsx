@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  BookOpen,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -10,6 +11,7 @@ import {
   Home,
   LogIn,
   LogOut,
+  MapPin,
   Palmtree,
   Stethoscope,
 } from "lucide-react";
@@ -55,6 +57,7 @@ type NavigationPath =
   | "/compensatorio"
   | "/lao"
   | "/sipsal"
+  | "/postas"
   | "/guardia-efa"
   | "/episodios-efa"
   | "/coordinacion-efa"
@@ -91,6 +94,27 @@ const navigationGroups: {
   },
 ];
 
+const guideItems: NavigationItem[] = [
+  { to: "/sipsal", label: "SIPSAL", icon: Stethoscope },
+  { to: "/postas", label: "Postas sanitarias", icon: MapPin },
+];
+
+/**
+ * Public destinations, offered with and without a session. "Ingreso y control" is not called
+ * "Tu guardia" here because signed-in users also see "Mi guardia", which is the EFA guard.
+ */
+export const publicNavigationGroups: {
+  id: "guardia" | "gestiones" | "guias";
+  label: string;
+  icon: LucideIcon;
+  items: NavigationItem[];
+}[] = [
+  ...navigationGroups.map((group) =>
+    group.id === "guardia" ? { ...group, label: "Ingreso y control" } : group,
+  ),
+  { id: "guias", label: "Guías", icon: BookOpen, items: guideItems },
+];
+
 type NavigationGroupId = "guardia" | "gestiones" | "private";
 
 function NavigationLink({
@@ -117,6 +141,51 @@ function NavigationLink({
       <span className="min-w-0 flex-1">{item.label}</span>
       {active ? <span className="sr-only">Página actual</span> : null}
     </Link>
+  );
+}
+
+function PublicNavigationMenu({
+  group: { id, label, icon: Icon, items },
+  pathname,
+}: {
+  group: (typeof publicNavigationGroups)[number];
+  pathname: string;
+}) {
+  const activeItem = items.find(({ to }) => pathname === to);
+
+  return (
+    // Not modal, so one click moves from an open menu to another and the page can still scroll.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          data-public-menu={id}
+          aria-label={activeItem ? `${label}, página actual: ${activeItem.label}` : undefined}
+          className={`group/menu flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeItem ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"}`}
+        >
+          <Icon className="size-4" aria-hidden="true" />
+          {label}
+          <ChevronDown
+            className="size-3.5 transition-transform group-data-[state=open]/menu:rotate-180 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-56">
+        {items.map((item) => (
+          <DropdownMenuItem key={item.to} asChild className="min-h-11 cursor-pointer gap-3">
+            <Link
+              to={item.to}
+              aria-current={pathname === item.to ? "page" : undefined}
+              className={pathname === item.to ? "bg-secondary text-secondary-foreground" : ""}
+            >
+              <item.icon className="size-4" aria-hidden="true" />
+              {item.label}
+            </Link>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -209,6 +278,8 @@ export function SeliarMobileNav() {
         return;
       }
       if (focusInNav(document.activeElement)) return;
+      // An open menu renders outside the bar, so its trigger must stay in place under it.
+      if (desktopNavRef.current?.querySelector('[aria-haspopup="menu"][data-state="open"]')) return;
       if (scrollDelta <= -NAV_REVEAL_SCROLL_PX) reveal();
       else if (scrollDelta >= NAV_HIDE_SCROLL_PX && currentScrollY > NAV_HIDE_AFTER_SCROLL_PX)
         setVisibility(false);
@@ -309,7 +380,10 @@ export function SeliarMobileNav() {
         aria-label="Navegación principal"
         className={`sticky top-0 z-40 hidden border-b bg-card/95 shadow-sm backdrop-blur transition-transform duration-200 motion-reduce:transition-none md:block ${isVisible ? "translate-y-0" : "-translate-y-full"}`}
       >
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-1.5 xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+        {/* Signed-in users have more entries, so their bar needs a second row below xl. */}
+        <div
+          className={`mx-auto grid max-w-7xl items-center gap-x-3 gap-y-1 px-4 py-1.5 xl:grid-cols-[auto_minmax(0,1fr)_auto] ${isAuthenticated ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-[auto_minmax(0,1fr)_auto]"}`}
+        >
           <Link
             to={homeTo}
             aria-current={activeHome ? "page" : undefined}
@@ -322,7 +396,9 @@ export function SeliarMobileNav() {
             />
             <span className="whitespace-nowrap">Enfermería SeLIAR</span>
           </Link>
-          <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 xl:col-span-1 xl:col-start-2 xl:row-start-auto">
+          <div
+            className={`flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 ${isAuthenticated ? "col-span-2 row-start-2 xl:col-span-1 xl:col-start-2 xl:row-start-auto" : ""}`}
+          >
             <Link
               to={homeTo}
               aria-current={activeHome ? "page" : undefined}
@@ -330,30 +406,6 @@ export function SeliarMobileNav() {
             >
               Inicio
             </Link>
-            {navigation.sessionStatus === "anonymous" && (
-              <Link
-                to="/sipsal"
-                aria-current={pathname === "/sipsal" ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname === "/sipsal" ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-              >
-                <Stethoscope className="size-4" aria-hidden="true" />
-                SIPSAL
-              </Link>
-            )}
-            {navigation.sessionStatus === "anonymous" &&
-              navigationGroups
-                .flatMap(({ items }) => items)
-                .map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={pathname === item.to ? "page" : undefined}
-                    className={`flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname === item.to ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-                  >
-                    <item.icon className="size-4" aria-hidden="true" />
-                    {item.label}
-                  </Link>
-                ))}
             {isAuthenticated &&
               privateItems.map((item) => (
                 <Link
@@ -365,6 +417,10 @@ export function SeliarMobileNav() {
                   <item.icon className="size-4" aria-hidden="true" />
                   {item.label}
                 </Link>
+              ))}
+            {(isAuthenticated || navigation.sessionStatus === "anonymous") &&
+              publicNavigationGroups.map((group) => (
+                <PublicNavigationMenu key={group.id} group={group} pathname={pathname} />
               ))}
             {isAuthenticated && navigation.summaryError && (
               <div
@@ -402,7 +458,7 @@ export function SeliarMobileNav() {
               to="/login"
               search={LOGIN_SEARCH}
               aria-current={pathname === "/login" ? "page" : undefined}
-              className="col-start-2 row-start-1 flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:col-start-3 xl:row-start-auto"
+              className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <LogIn className="size-4" aria-hidden="true" />
               Login
@@ -461,7 +517,7 @@ export function SeliarMobileNav() {
         {openGroup ? (
           <div
             id={`${openGroup}-menu`}
-            className="absolute inset-x-3 bottom-full mx-auto mb-2 max-w-lg rounded-2xl border border-border bg-card p-2 shadow-[0_-8px_24px_oklch(0.27_0.035_202/0.18)]"
+            className="absolute inset-x-3 bottom-full mx-auto mb-2 max-h-[calc(100dvh-8rem)] max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-2 shadow-[0_-8px_24px_oklch(0.27_0.035_202/0.18)]"
             role="group"
             aria-label={`${groups.find(({ id }) => id === openGroup)?.label ?? "Área privada"} destinos`}
           >
@@ -482,6 +538,29 @@ export function SeliarMobileNav() {
                   />
                 ))}
             </div>
+            {openGroup === "private" &&
+              publicNavigationGroups.map((group) => (
+                <div
+                  key={group.id}
+                  role="group"
+                  aria-label={group.label}
+                  className="mt-2 border-t border-border pt-2"
+                >
+                  <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">
+                    {group.label}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {group.items.map((item) => (
+                      <NavigationLink
+                        key={item.to}
+                        item={item}
+                        active={pathname === item.to}
+                        onNavigate={() => setOpenGroup(null)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
           </div>
         ) : null}
         {navigation.sessionStatus === "loading" || navigation.sessionStatus === "unavailable" ? (
@@ -525,6 +604,11 @@ export function SeliarMobileNav() {
               {groups.map(({ id, label, icon: Icon, items }) => {
                 const activeRoute =
                   items.find(({ to }) => pathname === to) ??
+                  (id === "private"
+                    ? publicNavigationGroups
+                        .flatMap((group) => group.items)
+                        .find(({ to }) => pathname === to)
+                    : undefined) ??
                   (id === "gestiones" && pathname === "/sipsal" ? { label: "SIPSAL" } : undefined);
                 const isOpen = openGroup === id;
                 return (

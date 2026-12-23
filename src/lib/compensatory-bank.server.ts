@@ -1,3 +1,4 @@
+import { canonicalizeDni } from "./dni";
 import { createHash } from "node:crypto";
 import { monthlyPeriodYears } from "./compensatory-period-years";
 
@@ -149,10 +150,27 @@ export interface CompensatoryBankTransaction {
   updateBalance(id: string, balanceMinutes: number): Promise<void>;
   listLedger(staffId: string): Promise<LedgerRecord[]>;
   listCompensatoryPeriods(staffId: string, year: number): Promise<CompensatoryPeriodRecord[]>;
-  findCompensatoryPeriod(staffId: string, year: number, month: number | null): Promise<CompensatoryPeriodRecord | null>;
-  findCompensatoryPeriodById(staffId: string, periodId: string): Promise<CompensatoryPeriodRecord | null>;
+  findCompensatoryPeriod(
+    staffId: string,
+    year: number,
+    month: number | null,
+  ): Promise<CompensatoryPeriodRecord | null>;
+  findCompensatoryPeriodById(
+    staffId: string,
+    periodId: string,
+  ): Promise<CompensatoryPeriodRecord | null>;
   insertCompensatoryPeriod(period: CompensatoryPeriodRecord): Promise<void>;
-  reverseCompensatoryPeriod(periodId: string, reversal: Pick<CompensatoryPeriodRecord, "reversedAt" | "reversedByUserId" | "reversedByName" | "reversalOperationId" | "reversalReason">): Promise<void>;
+  reverseCompensatoryPeriod(
+    periodId: string,
+    reversal: Pick<
+      CompensatoryPeriodRecord,
+      | "reversedAt"
+      | "reversedByUserId"
+      | "reversedByName"
+      | "reversalOperationId"
+      | "reversalReason"
+    >,
+  ): Promise<void>;
   listAudits(staffId: string): Promise<StaffAuditRecord[]>;
   findLedger(id: string): Promise<LedgerRecord | null>;
   insertLedger(entry: LedgerRecord): Promise<void>;
@@ -181,15 +199,6 @@ export interface CompensatoryBankStore {
 }
 
 const maxInteger = 2_147_483_647;
-
-export function canonicalizeDni(value: string): string {
-  if (typeof value !== "string" || !/^[\d.\s]+$/.test(value)) {
-    throw new Error("El DNI debe contener solo números, puntos o espacios.");
-  }
-  const dni = value.replace(/[.\s]/g, "");
-  if (!/^\d{7,8}$/.test(dni)) throw new Error("El DNI ingresado no es válido.");
-  return dni;
-}
 
 function normalizedName(value: string) {
   const name = value.trim();
@@ -246,12 +255,14 @@ function registeredTakenByMonth(entries: LedgerRecord[], year: number) {
   );
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   for (const entry of entries) {
-    const consumed = entry.kind === "request_consumption"
-      ? entry
-      : entry.kind === "reversal" && entry.reversesEntryId
-        ? byId.get(entry.reversesEntryId)
-        : undefined;
-    if (consumed?.kind !== "request_consumption" || !consumed.effectiveDate.startsWith(`${year}-`)) continue;
+    const consumed =
+      entry.kind === "request_consumption"
+        ? entry
+        : entry.kind === "reversal" && entry.reversesEntryId
+          ? byId.get(entry.reversesEntryId)
+          : undefined;
+    if (consumed?.kind !== "request_consumption" || !consumed.effectiveDate.startsWith(`${year}-`))
+      continue;
     const month = String(Number(consumed.effectiveDate.slice(5, 7)));
     if (Object.hasOwn(totals, month)) {
       totals[month] = (totals[month] ?? 0) - entry.minutes;
@@ -402,7 +413,7 @@ export function createCompensatoryBankService(
         return {
           periods: periods.map((period) => {
             const monthly = period.month !== null;
-            const registeredMinutes = monthly ? registered[String(period.month)] ?? 0 : null;
+            const registeredMinutes = monthly ? (registered[String(period.month)] ?? 0) : null;
             return {
               id: period.id,
               year: period.year,
@@ -411,7 +422,9 @@ export function createCompensatoryBankService(
               externalTakenMinutes: period.externalTakenMinutes,
               registeredTakenMinutes: registeredMinutes,
               netMinutes: monthly
-                ? (period.generatedMinutes ?? 0) - (period.externalTakenMinutes ?? 0) - (registeredMinutes ?? 0)
+                ? (period.generatedMinutes ?? 0) -
+                  (period.externalTakenMinutes ?? 0) -
+                  (registeredMinutes ?? 0)
                 : (period.annualNetMinutes ?? 0),
               effectiveDate: period.effectiveDate,
               reason: period.reason,
@@ -448,14 +461,28 @@ export function createCompensatoryBankService(
       const reason = normalizedReason(input.reason);
       const annual = input.month === null;
       if (annual) {
-        if (![2024, 2025].includes(input.year) || input.generatedMinutes !== null || input.externalTakenMinutes !== null ||
-          !Number.isSafeInteger(input.annualNetMinutes) || input.annualNetMinutes! < 0 || input.annualNetMinutes! > maxInteger) {
-          throw new Error("El período anual requiere un neto no negativo de 2024 o 2025 y no admite desglose mensual.");
+        if (
+          ![2024, 2025].includes(input.year) ||
+          input.generatedMinutes !== null ||
+          input.externalTakenMinutes !== null ||
+          !Number.isSafeInteger(input.annualNetMinutes) ||
+          input.annualNetMinutes! < 0 ||
+          input.annualNetMinutes! > maxInteger
+        ) {
+          throw new Error(
+            "El período anual requiere un neto no negativo de 2024 o 2025 y no admite desglose mensual.",
+          );
         }
       } else if (
-        !Number.isSafeInteger(input.month) || input.month! < 1 || input.month! > 12 ||
-        !Number.isSafeInteger(input.generatedMinutes) || input.generatedMinutes! < 0 || input.generatedMinutes! > maxInteger ||
-        !Number.isSafeInteger(input.externalTakenMinutes) || input.externalTakenMinutes! < 0 || input.externalTakenMinutes! > maxInteger ||
+        !Number.isSafeInteger(input.month) ||
+        input.month! < 1 ||
+        input.month! > 12 ||
+        !Number.isSafeInteger(input.generatedMinutes) ||
+        input.generatedMinutes! < 0 ||
+        input.generatedMinutes! > maxInteger ||
+        !Number.isSafeInteger(input.externalTakenMinutes) ||
+        input.externalTakenMinutes! < 0 ||
+        input.externalTakenMinutes! > maxInteger ||
         input.annualNetMinutes !== null
       ) {
         throw new Error("El período mensual requiere mes 1–12 y cantidades enteras no negativas.");
@@ -465,8 +492,7 @@ export function createCompensatoryBankService(
         const actor = await authorize(tx, userId);
         return operation(tx, userId, input.operationId, "record_period", normalized, async () => {
           const staff = await lockedStaff(tx, input.staffId);
-          if (!staff.isActive)
-            throw new Error("Reactiva al agente antes de registrar períodos.");
+          if (!staff.isActive) throw new Error("Reactiva al agente antes de registrar períodos.");
           const monthly = input.month !== null;
           if (monthly) {
             const years = monthlyPeriodYears(Number((await tx.serviceDay()).slice(0, 4)));
@@ -475,11 +501,16 @@ export function createCompensatoryBankService(
           }
           const effectiveDate = periodDate(input.year, input.month);
           const previousPeriods = await tx.listCompensatoryPeriods(staff.id, input.year);
-          if (previousPeriods.some((period) => period.month === input.month && period.status === "active"))
+          if (
+            previousPeriods.some(
+              (period) => period.month === input.month && period.status === "active",
+            )
+          )
             throw new Error("Ya existe un período para ese agente y fecha.");
-          const revision = previousPeriods
-            .filter((period) => period.month === input.month)
-            .reduce((maximum, period) => Math.max(maximum, period.revision), 0) + 1;
+          const revision =
+            previousPeriods
+              .filter((period) => period.month === input.month)
+              .reduce((maximum, period) => Math.max(maximum, period.revision), 0) + 1;
           const id = newId();
           const period: CompensatoryPeriodRecord = {
             id,
@@ -510,7 +541,8 @@ export function createCompensatoryBankService(
           const after = staff.balanceMinutes + balanceDelta;
           // A net negative month is debited in full, even if the balance ends below zero: the
           // hours were already taken and later months compensate them.
-          if (Math.abs(after) > maxInteger) throw new Error("El saldo supera el máximo registrable.");
+          if (Math.abs(after) > maxInteger)
+            throw new Error("El saldo supera el máximo registrable.");
           await tx.insertCompensatoryPeriod(period);
           if (balanceDelta !== 0) {
             await appendLedger(tx, {
@@ -550,22 +582,31 @@ export function createCompensatoryBankService(
           const monthly = period.month !== null;
           const expectedDelta = monthly
             ? (period.generatedMinutes ?? 0) - (period.externalTakenMinutes ?? 0)
-            : period.annualNetMinutes ?? 0;
+            : (period.annualNetMinutes ?? 0);
           const entries = await tx.listLedger(staff.id);
           const originalEffect = entries.find(
             (entry) => entry.compensatoryPeriodId === period.id && entry.periodEffect === "record",
           );
-          if (expectedDelta === 0 ? Boolean(originalEffect) : !originalEffect || originalEffect.minutes !== expectedDelta)
-            throw new Error("El efecto contable del período no coincide con su historial; requiere revisión.");
+          if (
+            expectedDelta === 0
+              ? Boolean(originalEffect)
+              : !originalEffect || originalEffect.minutes !== expectedDelta
+          )
+            throw new Error(
+              "El efecto contable del período no coincide con su historial; requiere revisión.",
+            );
           const delta = originalEffect ? -originalEffect.minutes : 0;
           const after = staff.balanceMinutes + delta;
           // A wrong month has to be correctable even when its hours were already used.
           if (!monthly && delta < 0) {
             if (after < 0) throw new Error("La reversión del período supera el saldo disponible.");
             if (after < (await tx.reservedMinutes(staff.id)))
-              throw new Error("La reversión del período supera el saldo disponible después de las reservas.");
+              throw new Error(
+                "La reversión del período supera el saldo disponible después de las reservas.",
+              );
           }
-          if (Math.abs(after) > maxInteger) throw new Error("El saldo supera el máximo registrable.");
+          if (Math.abs(after) > maxInteger)
+            throw new Error("El saldo supera el máximo registrable.");
           const occurredAt = await tx.databaseNow();
           if (originalEffect) {
             await appendLedger(tx, {
@@ -665,6 +706,8 @@ export function createCompensatoryBankService(
       userId: string,
       input: {
         staffId: string;
+        /** Only to correct a wrong DNI; omit it to keep the current one. */
+        dni?: string | undefined;
         name: string;
         email?: string | undefined;
         isActive: boolean;
@@ -674,6 +717,7 @@ export function createCompensatoryBankService(
         clientOperationId: string;
       } & StaffDirectoryInput,
     ): Promise<{ id: string }> {
+      const dni = input.dni === undefined ? undefined : canonicalizeDni(input.dni);
       const name = normalizedName(input.name);
       const email = normalizedEmail(input.email);
       assertMinutes(input.monthlyLimitMinutes);
@@ -683,6 +727,7 @@ export function createCompensatoryBankService(
         throw new Error("La versión de la ficha no es válida.");
       const payload = {
         staffId: input.staffId,
+        ...(dni === undefined ? {} : { dni }),
         name,
         email,
         isActive: input.isActive,
@@ -697,6 +742,11 @@ export function createCompensatoryBankService(
           const before = await lockedStaff(tx, input.staffId);
           if (before.version !== input.expectedVersion)
             throw new Error("La ficha cambió; actualiza la lista.");
+          const dniChanged = dni !== undefined && dni !== before.dni;
+          if (dniChanged) {
+            await tx.lockDni(dni);
+            if (await tx.findStaffByDni(dni)) throw new Error("Ya existe un agente con ese DNI.");
+          }
           const after = {
             ...before,
             name,
@@ -707,6 +757,7 @@ export function createCompensatoryBankService(
             ...directoryFields,
           };
           const beforeAuditState = {
+            ...(dniChanged ? { dni: before.dni } : {}),
             name: before.name,
             email: before.email,
             isActive: before.isActive,
@@ -715,6 +766,7 @@ export function createCompensatoryBankService(
             version: before.version,
           };
           const afterAuditState = {
+            ...(dniChanged ? { dni } : {}),
             name: after.name,
             email: after.email,
             isActive: after.isActive,
@@ -723,6 +775,7 @@ export function createCompensatoryBankService(
             version: after.version,
           };
           await tx.updateStaff(before.id, before.version, {
+            ...(dniChanged ? { dni } : {}),
             name,
             email,
             isActive: input.isActive,
@@ -847,7 +900,9 @@ export function createCompensatoryBankService(
             if (!original || original.staffId !== staff.id)
               throw new Error("No se encontró el movimiento.");
             if (original.compensatoryPeriodId)
-              throw new Error("Los movimientos de período deben revertirse desde el período correspondiente.");
+              throw new Error(
+                "Los movimientos de período deben revertirse desde el período correspondiente.",
+              );
             if (
               original.kind === "reversal" ||
               entries.some((entry) => entry.reversesEntryId === original.id)
@@ -856,8 +911,7 @@ export function createCompensatoryBankService(
             }
             const delta = -original.minutes;
             const after = staff.balanceMinutes + delta;
-            if (delta < 0 && after < 0)
-              throw new Error("La reversión supera el saldo disponible.");
+            if (delta < 0 && after < 0) throw new Error("La reversión supera el saldo disponible.");
             if (delta < 0 && after < (await tx.reservedMinutes(staff.id)))
               throw new Error("La reversión supera el saldo disponible después de las reservas.");
             if (after > maxInteger) throw new Error("El saldo supera el máximo registrable.");
