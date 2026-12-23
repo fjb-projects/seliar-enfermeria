@@ -12,6 +12,7 @@ import {
   getAdministrativeRequestOperation,
   isDefinitiveRequestRejection,
   isSchemaRejection,
+  selectAdministrativeAgent,
   validateAdministrativeRequestDraft,
   type AdministrativeRequestDraft,
   type AdministrativeRequestOperation,
@@ -51,9 +52,9 @@ function createOperationId() {
   return globalThis.crypto.randomUUID();
 }
 
-function initialDraft(staffId: string): AdministrativeRequestDraft {
-  return {
-    staffId,
+function initialDraft(agent?: StaffView): AdministrativeRequestDraft {
+  const empty: AdministrativeRequestDraft = {
+    staffId: "",
     requesterEmail: "",
     requesterMobile: "",
     compensatoryDate: getArgentinaToday(),
@@ -61,6 +62,7 @@ function initialDraft(staffId: string): AdministrativeRequestDraft {
     minutes: "0",
     reason: "",
   };
+  return agent ? selectAdministrativeAgent(empty, agent) : empty;
 }
 
 export function CompensatoryAdminRequestForm({
@@ -72,10 +74,9 @@ export function CompensatoryAdminRequestForm({
 }: CompensatoryAdminRequestFormProps) {
   const api = useMemo(() => ({ ...defaultApi, ...apiOverrides }), [apiOverrides]);
   const activeStaff = useMemo(() => staff.filter((person) => person.isActive), [staff]);
-  const initialSelection = activeStaff.some((person) => person.id === initialStaffId)
-    ? initialStaffId!
-    : "";
-  const [draft, setDraft] = useState(() => initialDraft(initialSelection));
+  const [draft, setDraft] = useState(() =>
+    initialDraft(activeStaff.find((person) => person.id === initialStaffId)),
+  );
   const [step, setStep] = useState<Step>("data");
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -95,6 +96,13 @@ export function CompensatoryAdminRequestForm({
     value: AdministrativeRequestDraft[K],
   ) {
     setDraft((current) => ({ ...current, [key]: value }));
+    if (duplicateMatches) setDuplicateMatches(null);
+    if (error) setError("");
+  }
+
+  function selectAgent(id: string | null) {
+    const agent = activeStaff.find((person) => person.id === id);
+    setDraft((current) => selectAdministrativeAgent(current, agent));
     if (duplicateMatches) setDuplicateMatches(null);
     if (error) setError("");
   }
@@ -195,7 +203,7 @@ export function CompensatoryAdminRequestForm({
   }
 
   function startAnother() {
-    setDraft(initialDraft(""));
+    setDraft(initialDraft());
     setStep("data");
     setError("");
     setNotice("");
@@ -243,7 +251,7 @@ export function CompensatoryAdminRequestForm({
                 id: person.id,
                 label: `${person.name} · DNI ${person.dni}`,
               }))}
-              onSelect={(id) => updateDraft("staffId", id ?? "")}
+              onSelect={selectAgent}
             />
             {selectedStaff && (
               <p className="text-xs text-muted-foreground">
@@ -258,12 +266,20 @@ export function CompensatoryAdminRequestForm({
                 <Input
                   id="admin-request-email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="off"
                   required
+                  aria-describedby={selectedStaff ? "admin-request-email-help" : undefined}
                   className="min-h-11"
                   value={draft.requesterEmail}
                   onChange={(event) => updateDraft("requesterEmail", event.currentTarget.value)}
                 />
+                {selectedStaff && (
+                  <p id="admin-request-email-help" className="text-xs text-muted-foreground">
+                    {selectedStaff.email?.trim()
+                      ? "Tomado de la ficha del agente. Si lo cambias, vale solo para esta solicitud."
+                      : "La ficha del agente no tiene correo. Escríbelo para esta solicitud."}
+                  </p>
+                )}
               </div>
               <div className="min-w-0 space-y-1.5">
                 <label htmlFor="admin-request-mobile" className="text-sm font-medium">
