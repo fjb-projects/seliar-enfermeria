@@ -56,6 +56,16 @@ describe("AgentProfile", () => {
       expect(html).toContain(value);
     }
   });
+  it("adds the shift changes tab only when the page provides it", () => {
+    const html = renderToStaticMarkup(
+      <AgentProfile staff={staff} requests={[]} shiftChanges={<p>Changes of a1</p>} />,
+    );
+    expect(html).toContain(">Cambios de guardia<");
+    expect(html).toContain("Changes of a1");
+    expect(renderToStaticMarkup(<AgentProfile staff={staff} requests={[]} />)).not.toContain(
+      ">Cambios de guardia<",
+    );
+  });
   it("badges the operational condition instead of the roster state", () => {
     const html = renderToStaticMarkup(<AgentProfile staff={staff} requests={[]} />);
     expect(html).toContain(">Operativo<");

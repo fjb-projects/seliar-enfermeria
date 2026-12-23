@@ -23,7 +23,13 @@ import {
   listShiftChangeNotifications,
   reviewAndSendShiftChangeNotification,
 } from "@/lib/shift-change-coordination.functions";
-import { displayShiftDate, shiftCoverageLabel } from "@/lib/shift-change-form";
+import {
+  displayShiftDate,
+  displayShiftTime,
+  shiftChangePhases,
+  shiftChangeStatus,
+  shiftCoverageLabel,
+} from "@/lib/shift-change-form";
 import { CompensatoryNotificationPanel } from "./CompensatoryNotificationPanel";
 import {
   COMPENSATORY_WORKSPACE_DOCK_RESERVE_CLASS,
@@ -39,12 +45,6 @@ type NoticeDraft = { send: boolean; email: string };
 type Notices = Record<DecisionRecipient["kind"], NoticeDraft>;
 
 const ID_PREFIX = "shift-change-workspace";
-const phases: Record<RequestRow["phase"], string> = {
-  pending: "Pendiente de decisión",
-  approved: "Aprobado",
-  rejected: "Rechazado",
-  cancelled: "Cancelado",
-};
 const agentLabels = { requester: "Quien solicita", counterpart: "Contraparte" } as const;
 const noNotices: Notices = {
   requester: { send: false, email: "" },
@@ -60,11 +60,6 @@ const errorText = (cause: unknown) =>
   cause instanceof Error
     ? cause.message
     : "No se pudo completar la operación. Inténtalo nuevamente.";
-const displayTime = (value: Date | string) =>
-  new Date(value).toLocaleString("es-AR", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    hour12: false,
-  });
 
 function emailResultText(kind: DecisionRecipient["kind"], result: DecisionEmailResult) {
   const status = result.kind === "notification" ? result.status : result.kind;
@@ -163,8 +158,7 @@ export function ShiftChangeWorkspace({
                   {displayShiftDate(request.returnDate)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {expired(request) ? "Sin resolución · Fecha vencida" : phases[request.phase]} ·{" "}
-                  {shiftCoverageLabel(request)}
+                  {shiftChangeStatus(request, serviceDay)} · {shiftCoverageLabel(request)}
                 </p>
               </div>
               <Button
@@ -267,8 +261,7 @@ export function ShiftChangeWorkspace({
           <DialogHeader>
             <DialogTitle>Cambio de guardia</DialogTitle>
             <DialogDescription>
-              {current &&
-                (expired(current) ? "Sin resolución · Fecha vencida" : phases[current.phase])}
+              {current && shiftChangeStatus(current, serviceDay)}
             </DialogDescription>
           </DialogHeader>
           {current && data && (
@@ -444,7 +437,7 @@ export function ShiftChangeRequestDetail({
         </div>
         <div>
           <dt className="text-muted-foreground">Presentada</dt>
-          <dd>{displayTime(request.createdAt)}</dd>
+          <dd>{displayShiftTime(request.createdAt)}</dd>
         </div>
         {request.note && (
           <div className="col-span-2">
@@ -493,6 +486,10 @@ export function ShiftChangeRequestDetail({
             </dd>
           )}
         </div>
+        <div className="col-span-2">
+          <dt className="text-muted-foreground">Correo de la contraparte</dt>
+          <dd className="break-all">{counterpart?.email?.trim() || "Sin correo registrado"}</dd>
+        </div>
       </dl>
 
       {request.phase === "pending" && !canDecide && (
@@ -503,8 +500,8 @@ export function ShiftChangeRequestDetail({
       )}
       {audits.map((audit) => (
         <p key={audit.id} className="text-xs text-muted-foreground">
-          {phases[audit.action]} · {displayTime(audit.occurredAt)} · {audit.actorName} ·{" "}
-          {audit.reason}
+          {shiftChangePhases[audit.action]} · {displayShiftTime(audit.occurredAt)} ·{" "}
+          {audit.actorName} · {audit.reason}
         </p>
       ))}
       {decided && (

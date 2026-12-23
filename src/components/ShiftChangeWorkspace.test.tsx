@@ -70,6 +70,12 @@ describe("shift change workspace", () => {
     expect(html).toContain("Sin resolución · Fecha vencida");
     expect(detail(expired)).not.toContain("<form");
   });
+  it("shows the counterpart's profile email, or that there is none", () => {
+    const shown = (html: string) =>
+      html.match(/Correo de la contraparte<\/dt><dd[^>]*>([^<]*)</)?.[1];
+    expect(shown(detail(row(), "luis@example.org"))).toBe("luis@example.org");
+    expect(shown(detail(row()))).toBe("Sin correo registrado");
+  });
   it("treats the counterpart's email as optional when the profile has none", () => {
     const html = detail(row());
     expect(html).toContain("(opcional, sin correo registrado)");
