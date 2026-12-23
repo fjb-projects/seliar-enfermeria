@@ -493,6 +493,10 @@ export function ShiftChangeRequestDetail({
             </dd>
           )}
         </div>
+        <div className="col-span-2">
+          <dt className="text-muted-foreground">Correo de la contraparte</dt>
+          <dd className="break-all">{counterpart?.email?.trim() || "Sin correo registrado"}</dd>
+        </div>
       </dl>
 
       {request.phase === "pending" && !canDecide && (
