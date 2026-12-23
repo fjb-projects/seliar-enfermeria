@@ -38,6 +38,11 @@ export function revistaKey(status: string | null | undefined): string {
   return `otra:${value}`;
 }
 
+/** Any reemplazante, on the escalafón (with E.) or not. */
+export function isReplacement(status: string | null | undefined) {
+  return ["reemplazante", "reemplazante-cargo"].includes(revistaKey(status));
+}
+
 export function isAlwaysExported(status: string | null | undefined) {
   return ALWAYS.has(revistaKey(status));
 }
