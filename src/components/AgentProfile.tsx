@@ -34,6 +34,7 @@ export function AgentProfile({
   back,
   actions,
   shiftChanges,
+  replacement,
   access,
 }: {
   staff: StaffView;
@@ -42,6 +43,7 @@ export function AgentProfile({
   back?: React.ReactNode;
   actions?: React.ReactNode;
   shiftChanges?: React.ReactNode;
+  replacement?: React.ReactNode;
   access?: React.ReactNode;
 }) {
   return (
@@ -76,10 +78,15 @@ export function AgentProfile({
       </section>
 
       <Tabs defaultValue="compensatory">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap">
           <TabsTrigger value="compensatory" className="min-h-9">
             Compensatorios
           </TabsTrigger>
+          {replacement && (
+            <TabsTrigger value="replacement" className="min-h-9">
+              Reemplazos
+            </TabsTrigger>
+          )}
           {shiftChanges && (
             <TabsTrigger value="shift-changes" className="min-h-9">
               Cambios de guardia
@@ -106,6 +113,11 @@ export function AgentProfile({
             {...(onSaved ? { onSaved } : {})}
           />
         </TabsContent>
+        {replacement && (
+          <TabsContent value="replacement" forceMount className={panelClass}>
+            {replacement}
+          </TabsContent>
+        )}
         {shiftChanges && (
           <TabsContent value="shift-changes" forceMount className={panelClass}>
             {shiftChanges}
