@@ -33,6 +33,7 @@ export function AgentProfile({
   onSaved,
   back,
   actions,
+  shiftChanges,
   access,
 }: {
   staff: StaffView;
@@ -40,6 +41,7 @@ export function AgentProfile({
   onSaved?: () => void | Promise<void>;
   back?: React.ReactNode;
   actions?: React.ReactNode;
+  shiftChanges?: React.ReactNode;
   access?: React.ReactNode;
 }) {
   return (
@@ -78,6 +80,11 @@ export function AgentProfile({
           <TabsTrigger value="compensatory" className="min-h-9">
             Compensatorios
           </TabsTrigger>
+          {shiftChanges && (
+            <TabsTrigger value="shift-changes" className="min-h-9">
+              Cambios de guardia
+            </TabsTrigger>
+          )}
           {access && (
             <TabsTrigger value="access" className="min-h-9">
               Acceso
@@ -99,6 +106,11 @@ export function AgentProfile({
             {...(onSaved ? { onSaved } : {})}
           />
         </TabsContent>
+        {shiftChanges && (
+          <TabsContent value="shift-changes" forceMount className={panelClass}>
+            {shiftChanges}
+          </TabsContent>
+        )}
         {access && (
           <TabsContent value="access" forceMount className={panelClass}>
             {access}

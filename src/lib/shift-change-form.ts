@@ -82,3 +82,26 @@ export function shiftCoverageLabel(request: {
     ? `Parcial, de ${request.partialStart} a ${request.partialEnd}`
     : "Completa, toda la guardia";
 }
+
+export const shiftChangePhases = {
+  pending: "Pendiente de decisión",
+  approved: "Aprobado",
+  rejected: "Rechazado",
+  cancelled: "Cancelado",
+} as const;
+
+/** A pending request whose guard already passed can no longer be decided. */
+export function shiftChangeStatus(
+  request: { phase: keyof typeof shiftChangePhases; guardDate: string },
+  serviceDay: string,
+) {
+  return request.phase === "pending" && request.guardDate < serviceDay
+    ? "Sin resolución · Fecha vencida"
+    : shiftChangePhases[request.phase];
+}
+
+export const displayShiftTime = (value: Date | string) =>
+  new Date(value).toLocaleString("es-AR", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour12: false,
+  });
