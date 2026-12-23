@@ -70,7 +70,15 @@ function createStore(): CompensatoryBankStore & {
       return periods.filter((item) => item.staffId === id && item.year === year).slice();
     },
     async findCompensatoryPeriod(id, year, month) {
-      return periods.find((item) => item.staffId === id && item.year === year && item.month === month && item.status === "active") ?? null;
+      return (
+        periods.find(
+          (item) =>
+            item.staffId === id &&
+            item.year === year &&
+            item.month === month &&
+            item.status === "active",
+        ) ?? null
+      );
     },
     async findCompensatoryPeriodById(staffId, periodId) {
       return periods.find((item) => item.staffId === staffId && item.id === periodId) ?? null;
@@ -124,7 +132,13 @@ function createStore(): CompensatoryBankStore & {
         release = resolve;
       });
       await previous;
-      const snapshot = structuredClone({ staff, ledger, audits, periods, operations: [...operations] });
+      const snapshot = structuredClone({
+        staff,
+        ledger,
+        audits,
+        periods,
+        operations: [...operations],
+      });
       try {
         return await work(transaction);
       } catch (error) {
@@ -154,7 +168,9 @@ function createStore(): CompensatoryBankStore & {
         serviceDay = day;
       },
     },
-    hash: { value: () => JSON.stringify({ staff, ledger, audits, periods, operations: [...operations] }) },
+    hash: {
+      value: () => JSON.stringify({ staff, ledger, audits, periods, operations: [...operations] }),
+    },
   }) as CompensatoryBankStore & {
     staff: StaffRecord[];
     ledger: LedgerRecord[];
@@ -314,7 +330,9 @@ describe("compensatory bank service", () => {
       annualNetMinutes: null,
       reason: "External usage",
     };
-    await expect(service.recordCompensatoryPeriod("nurse", input)).rejects.toThrow(/administración/);
+    await expect(service.recordCompensatoryPeriod("nurse", input)).rejects.toThrow(
+      /administración/,
+    );
     expect(store.hash()).toBe(before);
     await service.recordCompensatoryPeriod("admin", { ...input, externalTakenMinutes: 660 });
     expect(store.staff[0]?.balanceMinutes).toBe(-60);
@@ -438,7 +456,9 @@ describe("compensatory bank service", () => {
     });
     expect(reversed.id).toBe(original.id);
     expect(store.staff[0]?.balanceMinutes).toBe(0);
-    const reversalCount = store.ledger.filter((entry) => entry.compensatoryPeriodId === original.id).length;
+    const reversalCount = store.ledger.filter(
+      (entry) => entry.compensatoryPeriodId === original.id,
+    ).length;
     const retriedReversal = await service.reverseCompensatoryPeriod("admin", {
       operationId: "period-reversal",
       staffId,
@@ -447,9 +467,15 @@ describe("compensatory bank service", () => {
     });
     expect(retriedReversal.id).toBe(original.id);
     expect(store.staff[0]?.balanceMinutes).toBe(0);
-    expect(store.ledger.filter((entry) => entry.compensatoryPeriodId === original.id)).toHaveLength(reversalCount);
+    expect(store.ledger.filter((entry) => entry.compensatoryPeriodId === original.id)).toHaveLength(
+      reversalCount,
+    );
     const history = await service.listCompensatoryPeriods("admin", { staffId, year: 2026 });
-    expect(history.periods[0]).toMatchObject({ id: original.id, status: "reversed", netMinutes: 1440 });
+    expect(history.periods[0]).toMatchObject({
+      id: original.id,
+      status: "reversed",
+      netMinutes: 1440,
+    });
 
     const replacement = await service.recordCompensatoryPeriod("admin", {
       operationId: "period-corrected",
@@ -462,7 +488,10 @@ describe("compensatory bank service", () => {
       reason: "Corrected September close",
     });
     expect(store.staff[0]?.balanceMinutes).toBe(1200);
-    const correctedHistory = await service.listCompensatoryPeriods("admin", { staffId, year: 2026 });
+    const correctedHistory = await service.listCompensatoryPeriods("admin", {
+      staffId,
+      year: 2026,
+    });
     expect(correctedHistory.periods).toMatchObject([
       { id: original.id, status: "reversed", revision: 1, netMinutes: 1440 },
       { id: replacement.id, status: "active", revision: 2, netMinutes: 1200 },
@@ -876,6 +905,75 @@ describe("compensatory bank service", () => {
     });
     expect((await service.listStaff("admin")).at(0)?.monthlyLimitMinutes).toBe(2000);
     expect(store.audits).toHaveLength(2);
+  });
+
+  describe("DNI correction", () => {
+    const correction = (staffId: string, dni: string | undefined, key: string, version = 1) => ({
+      staffId,
+      ...(dni === undefined ? {} : { dni }),
+      name: "Ana Pérez",
+      isActive: true,
+      monthlyLimitMinutes: 1440,
+      expectedVersion: version,
+      reason: "DNI mal cargado",
+      clientOperationId: key,
+    });
+
+    it("corrects the DNI, keeps the same agent and hours, and audits both values", async () => {
+      const { service, store } = setup();
+      const { id } = await service.createStaff("admin", createInput("12345678", "dni-create"));
+      await service.recordMovement("admin", {
+        staffId: id,
+        kind: "credit",
+        minutes: 90,
+        reason: "Horas registradas",
+        effectiveDate: "2026-10-27",
+        clientOperationId: "dni-credit",
+      });
+      const ledger = structuredClone(store.ledger);
+
+      await service.updateStaff("admin", correction(id, "23.456.789", "dni-fix"));
+      await service.updateStaff("admin", correction(id, "23.456.789", "dni-fix"));
+
+      expect(store.staff).toHaveLength(1);
+      expect(store.staff[0]).toMatchObject({ id, dni: "23456789", balanceMinutes: 90, version: 2 });
+      expect(store.ledger).toEqual(ledger);
+      expect(store.audits.at(-1)).toMatchObject({
+        reason: "DNI mal cargado",
+        before: { dni: "12345678" },
+        after: { dni: "23456789" },
+      });
+    });
+
+    it("rejects invalid values and a DNI held by another agent, even inactive", async () => {
+      const { service, store } = setup();
+      const { id } = await service.createStaff("admin", createInput("12345678", "dni-a"));
+      const other = await service.createStaff("admin", createInput("87654321", "dni-b"));
+      await service.updateStaff("admin", {
+        ...correction(other.id, undefined, "dni-b-off"),
+        isActive: false,
+      });
+      const before = store.hash();
+
+      await expect(
+        service.updateStaff("admin", correction(id, "87654321", "dni-taken")),
+      ).rejects.toThrow("Ya existe un agente con ese DNI");
+      for (const [index, dni] of ["", "123456", "123456789", "1234567A"].entries())
+        await expect(
+          service.updateStaff("admin", correction(id, dni, `dni-bad-${index}`)),
+        ).rejects.toThrow("DNI");
+      expect(store.hash()).toBe(before);
+    });
+
+    it("keeps the DNI and leaves it out of the audit when it does not change", async () => {
+      const { service, store } = setup();
+      const { id } = await service.createStaff("admin", createInput("12345678", "dni-same"));
+      await service.updateStaff("admin", correction(id, undefined, "dni-omitted"));
+      await service.updateStaff("admin", correction(id, "12.345.678", "dni-equal", 2));
+
+      expect(store.staff[0]).toMatchObject({ dni: "12345678", version: 3 });
+      for (const audit of store.audits.slice(1)) expect(audit.after).not.toHaveProperty("dni");
+    });
   });
 
   it("creates and updates optional directory fields without changing the hours ledger", async () => {
