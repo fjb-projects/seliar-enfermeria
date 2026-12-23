@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listAccounts } from "@/lib/accounts.functions";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
+import { getReplacementOverview } from "@/lib/replacement-hours.functions";
 import { listStaffAccountLinks } from "@/lib/staff-account-link.functions";
 
 export const Route = createFileRoute("/admin-usuarios/")({
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/admin-usuarios/")({
     // The directory stays usable if links cannot be read, e.g. before the migration runs.
     links: await listStaffAccountLinks().catch(() => null),
     accounts: (await listAccounts()) as AccountView[],
+    replacementHours: await getReplacementOverview().catch(() => null),
   }),
   component: AgentsPage,
 });
@@ -60,6 +62,7 @@ function AgentsPage() {
           <AgentDirectory
             agents={data.agents}
             access={access}
+            replacementHours={data.replacementHours}
             actions={<AgentToolDialog tool="create" agents={data.agents} onSaved={refreshAgents} />}
           />
         </TabsContent>

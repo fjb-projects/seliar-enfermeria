@@ -32,6 +32,7 @@ vi.mock("@/components/SeliarNavigationProvider", () => ({
   useSeliarNavigation: () => ({ requestLogout: vi.fn(), logoutPending: false, logoutError: "" }),
 }));
 vi.mock("@/lib/staff-account-link.functions", () => ({ listStaffAccountLinks: vi.fn() }));
+vi.mock("@/lib/replacement-hours.functions", () => ({ getReplacementOverview: vi.fn() }));
 vi.mock("@/lib/accounts.functions", () => ({ listAccounts: vi.fn() }));
 vi.mock("@/lib/compensatory-bank.functions", () => ({ listCompensatoryStaff: vi.fn() }));
 vi.mock("@/lib/auth.functions", () => ({ readSession: vi.fn() }));

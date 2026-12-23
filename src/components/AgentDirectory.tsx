@@ -8,11 +8,15 @@ import { OperationalBadge } from "@/components/OperationalBadge";
 import { operationalCondition, type OperationalCondition } from "@/lib/agent-condition";
 import { hasNursingDegree } from "@/lib/agent-registration";
 import { formatHistoryHours } from "@/lib/compensatory-history-view";
+import { isReplacement, revistaKey } from "@/lib/compensatory-revista";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
+import { displayReplacementDate, type ReplacementSummary } from "@/lib/replacement-hours";
 
 export type AgentFilters = {
   condition?: "all" | OperationalCondition;
   degree?: "all" | "degree" | "no-degree";
+  /** Reemplazantes with E. are on the escalafón and are called first. */
+  replacement?: "all" | "any" | "ranked" | "unranked";
 };
 
 const normalize = (value: string) =>
@@ -22,10 +26,12 @@ const normalize = (value: string) =>
     .toLowerCase()
     .trim();
 
+const isRanked = (status: string | null | undefined) => revistaKey(status) === "reemplazante-cargo";
+
 export function filterAgents(
   agents: readonly StaffView[],
   query: string,
-  { condition = "all", degree = "all" }: AgentFilters = {},
+  { condition = "all", degree = "all", replacement = "all" }: AgentFilters = {},
 ) {
   const needle = normalize(query);
   return agents
@@ -37,13 +43,25 @@ export function filterAgents(
         degree === "all" || hasNursingDegree(agent.registrationNumber) === (degree === "degree"),
     )
     .filter(
+      ({ employmentStatus }) =>
+        replacement === "all" ||
+        (isReplacement(employmentStatus) &&
+          (replacement === "any" || isRanked(employmentStatus) === (replacement === "ranked"))),
+    )
+    .filter(
       (agent) =>
         !needle ||
         [agent.name, agent.dni, agent.registrationNumber ?? ""].some((value) =>
           normalize(value).includes(needle),
         ),
     )
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    .sort(
+      (a, b) =>
+        (replacement === "all"
+          ? 0
+          : Number(isRanked(b.employmentStatus)) - Number(isRanked(a.employmentStatus))) ||
+        a.name.localeCompare(b.name, "es"),
+    );
 }
 
 const selectClass =
@@ -56,19 +74,34 @@ const columns =
 export function AgentDirectory({
   agents,
   access = {},
+  replacementHours = null,
   actions,
 }: {
   agents: readonly StaffView[];
   /** Linked account state by agent id. */
   access?: Record<string, "active" | "disabled">;
+  /** Hours by agent id; null when they could not be read. */
+  replacementHours?: Record<string, ReplacementSummary> | null;
   actions?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Required<AgentFilters>>({
     condition: "all",
     degree: "all",
+    replacement: "all",
   });
   const visible = filterAgents(agents, query, filters);
+  const showsReplacements = filters.replacement !== "all";
+  const replacementText = (agent: StaffView) => {
+    const last = replacementHours?.[agent.id]?.lastGuardDate;
+    return [
+      agent.employmentStatus,
+      replacementHours &&
+        (last ? `Última guardia: ${displayReplacementDate(last)}` : "Sin guardias"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
 
   if (!agents.length) {
     return (
@@ -116,11 +149,30 @@ export function AgentDirectory({
           <option value="degree">Licenciados</option>
           <option value="no-degree">Enfermeros</option>
         </select>
+        <select
+          aria-label="Filtrar por reemplazantes"
+          className={selectClass}
+          value={filters.replacement}
+          onChange={(event) => {
+            const replacement = event.currentTarget.value as Required<AgentFilters>["replacement"];
+            setFilters((current) => ({ ...current, replacement }));
+          }}
+        >
+          <option value="all">Reemplazantes: sin filtrar</option>
+          <option value="any">Todos los reemplazantes</option>
+          <option value="ranked">Reemplazantes con E.</option>
+          <option value="unranked">Reemplazantes sin E.</option>
+        </select>
         <div className="ml-auto">{actions}</div>
       </div>
       <p role="status" className="text-sm text-muted-foreground tabular-nums">
         {`${visible.length} de ${agents.length} agentes`}
       </p>
+      {showsReplacements && !replacementHours && (
+        <p role="alert" className="text-sm text-destructive">
+          No se pudieron cargar las horas de reemplazo. Actualiza la página para reintentar.
+        </p>
+      )}
       {visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Ningún agente coincide con la búsqueda. Prueba con otra búsqueda o cambia los filtros.
@@ -134,8 +186,8 @@ export function AgentDirectory({
             <span>Agente</span>
             <span>DNI</span>
             <span>Matrícula</span>
-            <span>Función y lugar</span>
-            <span className="text-right">Saldo</span>
+            <span>{showsReplacements ? "Situación y última guardia" : "Función y lugar"}</span>
+            <span className="text-right">{showsReplacements ? "Para cubrir" : "Saldo"}</span>
           </div>
           <ul className="divide-y">
             {visible.map((agent) => (
@@ -163,9 +215,11 @@ export function AgentDirectory({
                       )}
                     </span>
                     <span className="block truncate text-muted-foreground @3xl/main:hidden">
-                      {[`DNI ${agent.dni}`, agent.jobRole, agent.workplace]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {showsReplacements
+                        ? replacementText(agent)
+                        : [`DNI ${agent.dni}`, agent.jobRole, agent.workplace]
+                            .filter(Boolean)
+                            .join(" · ")}
                     </span>
                   </span>
                   <span className="hidden tabular-nums @3xl/main:block">{agent.dni}</span>
@@ -173,11 +227,19 @@ export function AgentDirectory({
                     {agent.registrationNumber ?? "—"}
                   </span>
                   <span className="hidden truncate text-muted-foreground @3xl/main:block">
-                    {[agent.jobRole, agent.workplace].filter(Boolean).join(" · ") || "—"}
+                    {(showsReplacements
+                      ? replacementText(agent)
+                      : [agent.jobRole, agent.workplace].filter(Boolean).join(" · ")) || "—"}
                   </span>
                   <span className="whitespace-nowrap text-right tabular-nums">
-                    <span className="sr-only">Saldo compensatorio: </span>
-                    {formatHistoryHours(agent.balanceMinutes)}
+                    <span className="sr-only">
+                      {showsReplacements ? "Horas para cubrir: " : "Saldo compensatorio: "}
+                    </span>
+                    {!showsReplacements
+                      ? formatHistoryHours(agent.balanceMinutes)
+                      : replacementHours
+                        ? formatHistoryHours(replacementHours[agent.id]?.balanceMinutes ?? 0)
+                        : "—"}
                   </span>
                   <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
                 </Link>
