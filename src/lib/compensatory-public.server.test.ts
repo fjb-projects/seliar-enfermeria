@@ -45,7 +45,7 @@ const staff: TestStaff[] = [
     email: null,
     isActive: false,
   },
-].map((agent) => ({ ...agent, operationalRole: "Movil", operationalStatus: "NO" }));
+].map((agent) => ({ ...agent, operationalRole: "Movil", operationalStatus: "SI" }));
 
 function createStore(serviceDay = "2026-10-30", allStaff = staff): PublicCompensatoryStore {
   const requests = new Map<string, PublicCompensatoryRequest>();
@@ -100,18 +100,19 @@ const payload = {
 
 describe("public compensatory intake", () => {
   it.each([
-    { operationalRole: "Movil", operationalStatus: "NO", eligible: true },
-    { operationalRole: "Coordinación", operationalStatus: "SI", eligible: true },
+    { operationalRole: "Movil", operationalStatus: "NO", eligible: false },
+    { operationalRole: "Coordinación", operationalStatus: "SI", eligible: false },
     { operationalRole: "Movil", operationalStatus: "SI", eligible: true },
-    { operationalRole: "  MÓVIL  ", operationalStatus: null, eligible: true },
-    { operationalRole: null, operationalStatus: " sí ", eligible: true },
+    { operationalRole: "  MÓVIL  ", operationalStatus: " sí ", eligible: true },
+    { operationalRole: "Movil", operationalStatus: null, eligible: false },
+    { operationalRole: null, operationalStatus: "SI", eligible: false },
     { operationalRole: "No operativo", operationalStatus: "NO", eligible: false },
     { operationalRole: null, operationalStatus: null, eligible: false },
     { operationalRole: "", operationalStatus: "", eligible: false },
     { operationalRole: "No movil", operationalStatus: "NO", eligible: false },
     { operationalRole: "Moviles", operationalStatus: "SIN DATOS", eligible: false },
   ])(
-    "lists and admits active staff only for mobile role OR affirmative operational status: %j",
+    "lists and admits active staff only with mobile role AND affirmative operational status: %j",
     async ({ eligible, ...directory }) => {
       const agent = { ...staff[1]!, ...directory };
       const store = createStore("2026-10-30", [agent]);
