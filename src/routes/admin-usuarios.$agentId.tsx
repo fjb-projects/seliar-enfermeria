@@ -4,11 +4,14 @@ import { useCallback } from "react";
 import type { AccountView } from "@/components/AccountAdminList";
 import { AgentAccessSection } from "@/components/AgentAccessSection";
 import { AgentProfile } from "@/components/AgentProfile";
+import { AgentShiftChanges } from "@/components/AgentShiftChanges";
 import { AgentToolDialog } from "@/components/AgentToolDialog";
 import { Button } from "@/components/ui/button";
 import { listAccounts } from "@/lib/accounts.functions";
+import { agentShiftChanges } from "@/lib/agent-shift-changes";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
 import { listCompensatoryRequests } from "@/lib/compensatory-requests.functions";
+import { getShiftChangeWorkspace } from "@/lib/shift-change-coordination.functions";
 import { listStaffAccountLinks } from "@/lib/staff-account-link.functions";
 
 export const Route = createFileRoute("/admin-usuarios/$agentId")({
@@ -21,6 +24,13 @@ export const Route = createFileRoute("/admin-usuarios/$agentId")({
       accounts: (await listAccounts()) as AccountView[],
       links: await listStaffAccountLinks().catch(() => null),
       requests: staff ? await listCompensatoryRequests({ data: { staffId: staff.id } }) : [],
+      // A failure here must not take down the rest of the profile.
+      shiftChanges: staff
+        ? await getShiftChangeWorkspace().then(
+            (workspace) => agentShiftChanges(workspace, staff.id),
+            () => null,
+          )
+        : null,
     };
   },
   component: AgentPage,
@@ -28,7 +38,7 @@ export const Route = createFileRoute("/admin-usuarios/$agentId")({
 
 function AgentPage() {
   const { session } = Route.useRouteContext();
-  const { agents, staff, requests, accounts, links } = Route.useLoaderData();
+  const { agents, staff, requests, shiftChanges, accounts, links } = Route.useLoaderData();
   const router = useRouter();
   const refresh = useCallback(() => void router.invalidate(), [router]);
   const back = (
@@ -47,6 +57,7 @@ function AgentPage() {
           staff={staff}
           requests={requests}
           onSaved={refresh}
+          shiftChanges={<AgentShiftChanges staffId={staff.id} data={shiftChanges} />}
           access={
             <AgentAccessSection
               staff={staff}
