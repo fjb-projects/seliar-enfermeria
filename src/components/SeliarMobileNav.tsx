@@ -46,6 +46,11 @@ const NAV_HIDE_SCROLL_PX = 6;
 const NAV_REVEAL_SCROLL_PX = 4;
 const NAV_HIDE_AFTER_SCROLL_PX = 24;
 
+/** Bottom bar items, over its peach background. The shadows keep the white label legible on orange. */
+const BAR_IDLE = "text-accent-foreground hover:bg-card/60";
+const BAR_ACTIVE =
+  "bg-[var(--brand-orange)] font-extrabold text-white shadow-[0_5px_12px_oklch(0.4_0.12_45/0.5)] [text-shadow:0_1px_2px_rgb(0_0_0/0.7),0_1px_3px_rgb(0_0_0/0.6)] [&_svg]:[filter:drop-shadow(0_1px_1.5px_rgb(0_0_0/0.7))]";
+
 type NavigationPath =
   | "/"
   | "/panel"
@@ -389,11 +394,7 @@ export function SeliarMobileNav() {
             aria-current={activeHome ? "page" : undefined}
             className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 font-display text-sm font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <img
-              src="/logoSIES.jpg"
-              alt="Logo SIES"
-              className="h-8 w-12 shrink-0 rounded bg-white p-1 object-contain"
-            />
+            <img src="/logoSIES.jpg" alt="Logo SIES" className="size-9 shrink-0 rounded-md" />
             <span className="whitespace-nowrap">Enfermería SeLIAR</span>
           </Link>
           <div
@@ -512,7 +513,7 @@ export function SeliarMobileNav() {
       <nav
         ref={navRef}
         aria-label="Navegación principal"
-        className={`fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 shadow-[0_-8px_24px_oklch(0.27_0.035_202/0.12)] backdrop-blur transition-transform duration-200 motion-reduce:transition-none md:hidden ${isVisible ? "translate-y-0" : "translate-y-full"}`}
+        className={`fixed inset-x-0 bottom-0 z-50 border-t border-[var(--brand-orange)]/40 bg-accent text-accent-foreground shadow-[0_-8px_24px_oklch(0.27_0.035_202/0.12)] transition-transform duration-200 motion-reduce:transition-none md:hidden ${isVisible ? "translate-y-0" : "translate-y-full"}`}
       >
         {openGroup ? (
           <div
@@ -564,7 +565,7 @@ export function SeliarMobileNav() {
           </div>
         ) : null}
         {navigation.sessionStatus === "loading" || navigation.sessionStatus === "unavailable" ? (
-          <div className="flex min-h-14 items-center justify-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),0.25rem)] pt-1 text-xs text-muted-foreground">
+          <div className="flex min-h-14 items-center justify-center gap-2 px-3 pb-[max(env(safe-area-inset-bottom),0.25rem)] pt-1 text-xs">
             <span role="status">{statusText}</span>
             {navigation.sessionStatus === "unavailable" && (
               <button
@@ -584,7 +585,7 @@ export function SeliarMobileNav() {
               <Link
                 to={homeTo}
                 aria-current={activeHome ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${activeHome ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${activeHome ? BAR_ACTIVE : BAR_IDLE}`}
               >
                 <Home className="size-5" aria-hidden="true" />
                 <span>Inicio</span>
@@ -595,7 +596,7 @@ export function SeliarMobileNav() {
                   aria-current={
                     isNavigationItemActive(pathname, "/coordinacion") ? "page" : undefined
                   }
-                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isNavigationItemActive(pathname, "/coordinacion") ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isNavigationItemActive(pathname, "/coordinacion") ? BAR_ACTIVE : BAR_IDLE}`}
                 >
                   <ClipboardList className="size-5" aria-hidden="true" />
                   <span>Coordinación</span>
@@ -635,7 +636,7 @@ export function SeliarMobileNav() {
                         });
                       }
                     }}
-                    className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${activeRoute || isOpen ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                    className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${activeRoute ? BAR_ACTIVE : isOpen ? "bg-card/70" : BAR_IDLE}`}
                   >
                     <span className="flex items-center gap-1">
                       <Icon className="size-5" aria-hidden="true" />
@@ -656,7 +657,7 @@ export function SeliarMobileNav() {
                   to="/login"
                   search={LOGIN_SEARCH}
                   aria-current={pathname === "/login" ? "page" : undefined}
-                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${pathname === "/login" ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${pathname === "/login" ? BAR_ACTIVE : BAR_IDLE}`}
                 >
                   <LogIn className="size-5" aria-hidden="true" />
                   <span>Login</span>
@@ -667,7 +668,7 @@ export function SeliarMobileNav() {
                   type="button"
                   onClick={() => void navigation.requestLogout()}
                   disabled={navigation.logoutPending}
-                  className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
+                  className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-bold hover:bg-card/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60"
                 >
                   <LogOut className="size-5" aria-hidden="true" />
                   <span>{navigation.logoutPending ? "Saliendo…" : "Logout"}</span>
@@ -682,10 +683,7 @@ export function SeliarMobileNav() {
           </p>
         )}
         {isAuthenticated && navigation.summaryError && (
-          <div
-            className="flex items-center justify-center gap-2 px-2 pb-1 text-xs text-muted-foreground"
-            role="status"
-          >
+          <div className="flex items-center justify-center gap-2 px-2 pb-1 text-xs" role="status">
             <span>No se cargaron las acciones EFA.</span>
             <button
               className="min-h-11 px-1 font-semibold text-foreground underline"

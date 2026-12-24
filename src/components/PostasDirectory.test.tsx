@@ -25,7 +25,7 @@ describe("Postas sanitarias", () => {
     expect(linkPosition).toBeGreaterThan(html.indexOf("Tu guardia"));
     expect(linkPosition).toBeLessThan(html.indexOf("Gestiones"));
     expect(html).toContain("Postas sanitarias");
-    expect(html).toContain("Ubicaciones y cómo llegar.");
+    expect(html).not.toContain("Ubicaciones y cómo llegar.");
   });
 
   it("exposes the directory without a sign-in guard or unverified locations", () => {

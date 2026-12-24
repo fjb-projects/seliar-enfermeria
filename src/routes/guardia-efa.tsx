@@ -53,7 +53,11 @@ function EfaGuardPage() {
   const { guards, bases, staffingByGuard, arrivalsByGuard, hygieneByGuard, canWrite, isAdmin } =
     Route.useLoaderData();
   return (
-    <PrivateAccountShell session={session}>
+    <PrivateAccountShell
+      session={session}
+      title="Mi guardia"
+      description="Bases y dotación de tu guardia EFA"
+    >
       <EfaGuardPanel
         initialGuards={guards as GuardView[]}
         activeBases={bases as GuardBase[]}

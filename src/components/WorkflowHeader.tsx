@@ -10,6 +10,7 @@ const contentWidths: Record<WorkflowContentWidth, string> = {
 
 type WorkflowHeaderProps = {
   contentWidth?: WorkflowContentWidth;
+  /** Shown under the title on desktop only; phones keep just the title. */
   description: string;
   eyebrow: string;
   title: string;
@@ -92,24 +93,16 @@ export function WorkflowHeader({
           <div
             className={`flex min-w-0 items-center ${compactLogo ? "gap-2 sm:gap-2.5" : "gap-2.5"}`}
           >
-            <span
-              className={`flex shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-white p-1 ${compactLogo ? "h-8 w-12 sm:h-10 sm:w-16" : "h-10 w-16"}`}
+            <img
+              src="/logoSIES.jpg"
+              alt="Logo SIES"
+              className={`shrink-0 rounded-lg ${compactLogo ? "size-10" : "size-11"}`}
+            />
+            <h1
+              className={`min-w-0 font-display font-bold text-primary-foreground ${accountSlot ? "text-lg leading-5" : "text-[1.4rem] leading-6"}`}
             >
-              <img src="/logoSIES.jpg" alt="Logo SIES" className="h-full w-full object-contain" />
-            </span>
-            <div className="min-w-0">
-              {eyebrow && (
-                <p className="text-[9px] font-bold uppercase leading-3 tracking-[0.18em] text-primary-foreground/65 sm:text-[10px] sm:leading-normal">
-                  {eyebrow}
-                </p>
-              )}
-              <h1 className="font-display text-base font-semibold leading-5 text-primary-foreground sm:text-lg sm:leading-normal">
-                {title}
-              </h1>
-              <p className="mt-0 text-[11px] font-medium leading-3 text-primary-foreground/70 sm:mt-0.5 sm:text-xs sm:leading-4">
-                {description}
-              </p>
-            </div>
+              {title}
+            </h1>
             {titleAction ? (
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 {titleAction}
