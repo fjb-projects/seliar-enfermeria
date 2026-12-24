@@ -1,8 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { PrivateAccountShell, type PrivateSession } from "@/components/PrivateAccountShell";
 import { EfaPanelHome, type EfaPanelSummary } from "@/components/EfaPanelHome";
+import { HomeSheet } from "@/components/HomeSheet";
+import { HomeWorkflows } from "@/components/HomeWorkflows";
 import { SessionLoadError } from "@/components/SessionLoadError";
-import { efaPanelSummaryQueryOptions, navigationSessionQueryOptions } from "@/lib/navigation-query-options";
+import {
+  efaPanelSummaryQueryOptions,
+  navigationSessionQueryOptions,
+} from "@/lib/navigation-query-options";
 
 export const Route = createFileRoute("/panel")({
   errorComponent: SessionLoadError,
@@ -26,8 +31,23 @@ function PanelPage() {
   const { session } = Route.useRouteContext();
   const { summary } = Route.useLoaderData();
   return (
-    <PrivateAccountShell session={session}>
-      <EfaPanelHome summary={summary} />
+    <PrivateAccountShell
+      session={session}
+      title="Enfermería SeLIAR"
+      description=""
+      eyebrow=""
+      contentWidth="full"
+      compactLayout
+    >
+      <div className="flex flex-col">
+        <h1 className="sr-only max-md:hidden">Enfermería SeLIAR</h1>
+        <EfaPanelHome summary={summary} />
+        <HomeSheet>
+          <div className="mx-auto max-w-2xl">
+            <HomeWorkflows />
+          </div>
+        </HomeSheet>
+      </div>
     </PrivateAccountShell>
   );
 }

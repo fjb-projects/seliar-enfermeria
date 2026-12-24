@@ -45,7 +45,7 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
-  --font-display: "Archivo SemiCondensed", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --color-border: var(--border);
   --color-input: var(--input);
@@ -332,6 +332,69 @@
       background-color: transparent;
       background-image: none;
     }
+  }
+}
+
+/*
+ * Home action cards: the name and its hint take turns in the same place. The name is the resting
+ * state, so it stays put on hover, on focus and with reduced motion.
+ */
+.home-action-text {
+  display: grid;
+  flex: 1;
+  align-items: center;
+}
+
+.home-action-text > * {
+  grid-area: 1 / 1;
+}
+
+.home-action-text > :last-child {
+  opacity: 0;
+}
+
+@keyframes home-action-name {
+  0%,
+  58%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  64%,
+  94% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes home-action-hint {
+  0%,
+  60%,
+  98%,
+  100% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  66%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-action-text > :first-child {
+    animation: home-action-name 7s var(--home-action-delay, 0s) infinite both;
+  }
+  .home-action-text > :last-child {
+    animation: home-action-hint 7s var(--home-action-delay, 0s) infinite both;
+  }
+  /* Never both cards at once. */
+  a:nth-child(even) > .home-action-text {
+    --home-action-delay: 3.5s;
+  }
+  a:is(:hover, :focus-visible) > .home-action-text > * {
+    animation: none;
   }
 }
 

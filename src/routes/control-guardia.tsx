@@ -490,7 +490,7 @@ function ControlGuardia() {
         <WorkflowHeader
           contentWidth="narrow"
           eyebrow="Registro operativo"
-          title="Enfermería - SeLIAR"
+          title="Control de guardia"
           description="Control de Ingreso y Egreso de Guardia"
         />
       }
