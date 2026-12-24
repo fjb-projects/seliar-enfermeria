@@ -122,6 +122,8 @@ export function createNewsStore(database?: ReturnType<typeof getDatabase>): News
             return rows as NewsCategory[];
           },
           async unpinOthers(id) {
+            // One at a time, so two administrators fixing stories at once do not collide.
+            await db.execute(sql`select pg_advisory_xact_lock(hashtext('news_post_pinned'))`);
             // The version moves too, so an open editor cannot fix the old story again by accident.
             await db
               .update(newsPost)
