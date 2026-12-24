@@ -3,11 +3,13 @@ import { PrivateAccountShell, type PrivateSession } from "@/components/PrivateAc
 import { EfaPanelHome, type EfaPanelSummary } from "@/components/EfaPanelHome";
 import { HomeSheet } from "@/components/HomeSheet";
 import { HomeWorkflows } from "@/components/HomeWorkflows";
+import { HomeNews } from "@/components/News";
 import { SessionLoadError } from "@/components/SessionLoadError";
 import {
   efaPanelSummaryQueryOptions,
   navigationSessionQueryOptions,
 } from "@/lib/navigation-query-options";
+import { getNewsFront } from "@/lib/news.functions";
 
 export const Route = createFileRoute("/panel")({
   errorComponent: SessionLoadError,
@@ -19,17 +21,19 @@ export const Route = createFileRoute("/panel")({
   },
   loader: async ({ context }) => {
     const { session } = context as typeof context & { session: PrivateSession };
-    const summary = await context.queryClient.fetchQuery(
-      efaPanelSummaryQueryOptions(session.user.id),
-    );
-    return { summary: summary as EfaPanelSummary };
+    const [summary, news] = await Promise.all([
+      context.queryClient.fetchQuery(efaPanelSummaryQueryOptions(session.user.id)),
+      // The panel works without its news.
+      getNewsFront().catch(() => null),
+    ]);
+    return { summary: summary as EfaPanelSummary, news };
   },
   component: PanelPage,
 });
 
 function PanelPage() {
   const { session } = Route.useRouteContext();
-  const { summary } = Route.useLoaderData();
+  const { summary, news } = Route.useLoaderData();
   return (
     <PrivateAccountShell
       session={session}
@@ -43,9 +47,9 @@ function PanelPage() {
         <h1 className="sr-only max-md:hidden">Enfermería SeLIAR</h1>
         <EfaPanelHome summary={summary} />
         <HomeSheet>
-          <div className="mx-auto max-w-2xl">
+          <HomeNews front={news}>
             <HomeWorkflows />
-          </div>
+          </HomeNews>
         </HomeSheet>
       </div>
     </PrivateAccountShell>

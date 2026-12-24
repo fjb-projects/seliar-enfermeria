@@ -12,8 +12,8 @@ const workflows = [
 /** "Gestiones" list of the home. */
 export function HomeWorkflows() {
   return (
-    <section aria-labelledby="home-workflows-title">
-      <h2 id="home-workflows-title" className="font-display text-2xl font-bold">
+    <section aria-labelledby="gestiones-title">
+      <h2 id="gestiones-title" className="font-display text-2xl font-bold">
         Gestiones
       </h2>
       <div className="mt-3">

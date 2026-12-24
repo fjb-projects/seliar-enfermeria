@@ -2,6 +2,14 @@ import { z } from "zod";
 
 export const NEWS_CATEGORY_COLORS = ["teal", "orange", "blue", "green", "violet", "gray"] as const;
 export type NewsCategoryColor = (typeof NEWS_CATEGORY_COLORS)[number];
+export const NEWS_COLOR_LABELS: Record<NewsCategoryColor, string> = {
+  teal: "Petróleo",
+  orange: "Naranja",
+  blue: "Azul",
+  green: "Verde",
+  violet: "Violeta",
+  gray: "Gris",
+};
 export const NEWS_STATUSES = ["draft", "published", "archived"] as const;
 export type NewsStatus = (typeof NEWS_STATUSES)[number];
 

@@ -3,15 +3,19 @@ import { ClipboardClock, LogIn } from "lucide-react";
 import { HomeActions, type HomeAction } from "@/components/HomeActions";
 import { HomeSheet } from "@/components/HomeSheet";
 import { HomeWorkflows } from "@/components/HomeWorkflows";
+import { HomeNews } from "@/components/News";
 import { useSeliarNavigation } from "@/components/SeliarNavigationProvider";
 import { WorkflowHeader } from "@/components/WorkflowHeader";
 import { navigationSessionQueryOptions } from "@/lib/navigation-query-options";
+import { getNewsFront } from "@/lib/news.functions";
 
 export const Route = createFileRoute("/")({
   beforeLoad: async ({ context }) => {
     const snapshot = await context.queryClient.fetchQuery(navigationSessionQueryOptions());
     if (snapshot.status === "authenticated") throw redirect({ href: "/panel" });
   },
+  // The home works without its news.
+  loader: async () => ({ news: await getNewsFront().catch(() => null) }),
   head: () => ({
     meta: [
       { title: "SeLIAR Enfermería" },
@@ -41,6 +45,7 @@ const guardActions: HomeAction[] = [
 
 function Home() {
   const navigation = useSeliarNavigation();
+  const { news } = Route.useLoaderData();
 
   if (navigation.sessionStatus === "unavailable") {
     return (
@@ -77,9 +82,9 @@ function Home() {
       <h1 className="sr-only max-md:hidden">Enfermería SeLIAR</h1>
       <HomeActions title="Tu guardia" actions={guardActions} />
       <HomeSheet>
-        <div className="mx-auto max-w-2xl">
+        <HomeNews front={news}>
           <HomeWorkflows />
-        </div>
+        </HomeNews>
       </HomeSheet>
     </main>
   );
