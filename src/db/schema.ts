@@ -3202,3 +3202,67 @@ export const shiftChangeNotificationAttempt = pgTable(
     ),
   ],
 );
+
+export const newsCategory = pgTable(
+  "news_category",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("news_category_name_unique").on(sql`lower(${table.name})`),
+    check("news_category_name_valid", sql`char_length(btrim(${table.name})) between 1 and 30`),
+    check(
+      "news_category_color_valid",
+      sql`${table.color} in ('teal', 'orange', 'blue', 'green', 'violet', 'gray')`,
+    ),
+  ],
+);
+
+export const newsPost = pgTable(
+  "news_post",
+  {
+    id: uuid("id").primaryKey(),
+    version: integer("version").notNull().default(1),
+    title: text("title").notNull(),
+    subtitle: text("subtitle").notNull(),
+    summary: text("summary").notNull(),
+    body: text("body").notNull(),
+    categoryId: uuid("category_id").references(() => newsCategory.id, { onDelete: "restrict" }),
+    important: boolean("important").notNull().default(false),
+    /** The main story of the home; at most one, and only while published. */
+    pinned: boolean("pinned").notNull().default(false),
+    status: text("status").notNull(),
+    publishedAt: timestamp("published_at"),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedByUserId: text("updated_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    updatedByName: text("updated_by_name").notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("news_post_published_idx").on(table.status, table.publishedAt),
+    uniqueIndex("news_post_one_pinned_unique")
+      .on(table.pinned)
+      .where(sql`${table.pinned}`),
+    check("news_post_title_valid", sql`char_length(btrim(${table.title})) between 1 and 140`),
+    check(
+      "news_post_text_valid",
+      sql`char_length(${table.subtitle}) <= 200 and char_length(${table.summary}) <= 300 and char_length(${table.body}) <= 20000`,
+    ),
+    check("news_post_status_valid", sql`${table.status} in ('draft', 'published', 'archived')`),
+    check(
+      "news_post_published_shape",
+      sql`${table.status} <> 'published' or ${table.publishedAt} is not null`,
+    ),
+    check("news_post_pinned_shape", sql`not ${table.pinned} or ${table.status} = 'published'`),
+  ],
+);
