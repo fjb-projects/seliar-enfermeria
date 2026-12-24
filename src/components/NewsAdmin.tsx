@@ -25,6 +25,10 @@ const statusLabels: Record<NewsStatus, string> = {
 };
 const selectClass =
   "block min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm";
+// The decorative logo paints over unpositioned content: `relative` keeps the button colors true.
+const mainAction =
+  "relative min-h-11 bg-indigo-400 text-slate-950 hover:bg-indigo-300 hover:text-slate-950";
+const otherAction = "relative min-h-11";
 const failure = (error: unknown) =>
   error instanceof Error && error.message
     ? error.message
@@ -187,7 +191,7 @@ export function NewsEditor({
         )}
         <div className="flex flex-wrap gap-2">
           {status === "published" ? (
-            <Button type="submit" disabled={saving} className="min-h-11">
+            <Button type="submit" disabled={saving} className={mainAction}>
               {saving ? "Guardando…" : "Guardar cambios"}
             </Button>
           ) : (
@@ -195,12 +199,12 @@ export function NewsEditor({
               <Button
                 type="button"
                 disabled={saving}
-                className="min-h-11"
+                className={mainAction}
                 onClick={() => void submit("published")}
               >
                 {saving ? "Guardando…" : "Publicar"}
               </Button>
-              <Button type="submit" variant="outline" disabled={saving} className="min-h-11">
+              <Button type="submit" disabled={saving} className={otherAction}>
                 {status === "draft" ? "Guardar borrador" : "Guardar sin publicar"}
               </Button>
             </>
@@ -208,9 +212,8 @@ export function NewsEditor({
           {post && status !== "archived" && (
             <Button
               type="button"
-              variant="outline"
               disabled={saving}
-              className="min-h-11"
+              className={otherAction}
               onClick={() => void submit("archived")}
             >
               Archivar
@@ -218,11 +221,11 @@ export function NewsEditor({
           )}
         </div>
       </form>
-      <section aria-labelledby="news-preview-title" className="space-y-3">
+      <section aria-labelledby="news-preview-title" className="flex min-w-0 flex-col gap-3">
         <h2 id="news-preview-title" className="text-xl font-semibold">
           Vista previa
         </h2>
-        <div className="rounded-xl border bg-card p-4">
+        <div className="flex-1 rounded-xl border border-white/70 bg-card/80 p-4 shadow-md backdrop-blur-md md:bg-card/60">
           <NewsArticleView
             post={{
               ...draft,
@@ -311,7 +314,7 @@ function CategoryRow({
           </Badge>
         )}
       </span>
-      <Button type="submit" variant="outline" disabled={saving} className="min-h-11">
+      <Button type="submit" disabled={saving} className={otherAction}>
         {category ? "Guardar" : "Agregar"}
       </Button>
       {category && (
@@ -364,7 +367,7 @@ export function NewsAdmin({
           <h2 id="news-admin-title" className="text-xl font-semibold">
             Noticias
           </h2>
-          <Button type="button" className="min-h-11" onClick={() => setEditing("new")}>
+          <Button type="button" className={mainAction} onClick={() => setEditing("new")}>
             Nueva noticia
           </Button>
         </div>
@@ -405,8 +408,7 @@ export function NewsAdmin({
                 </Badge>
                 <Button
                   type="button"
-                  variant="outline"
-                  className="min-h-11"
+                  className={otherAction}
                   aria-label={`Editar ${post.title}`}
                   onClick={() => setEditing(post)}
                 >
