@@ -21,9 +21,9 @@ Assumptions: one category per story plus "Importante"; news are public, so no au
 ## Tasks
 
 - [x] T1 (S1-S5) home actions, bottom bar, headers, typeface. Inline. Checks: tsc 0; full suite 1606 passed and 2 pins, corrected and passing; seen in the browser on phone and desktop widths.
-- [ ] T2 (S6, S8) news tables, service and server functions. Inline. Risk item 1 (migration) and 2 (permissions).
-- [ ] T3 (S6, S8) news administration in Coordinación. Inline.
-- [ ] T4 (S7, S8) news on `/`, `/panel`, `/noticias` and the story page. Inline.
+- [x] T2 (S6, S8) news tables, service and server functions. Inline. Risk item 1 (migration) and 2 (permissions). Checks: 13 service tests; migrations 0000-0044 and the real store passed on a throwaway PostgreSQL 18.
+- [x] T3 (S6, S8) news administration in Coordinación. Inline. Checks: component tests; a story written and published in the browser as administrator.
+- [x] T4 (S7, S8) news on `/`, `/panel`, `/noticias` and the story page. Inline. Checks: component tests; home, panel, list, story and unpublished story seen in the browser, no horizontal overflow.
 
 ## Log
 

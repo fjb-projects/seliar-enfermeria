@@ -67,6 +67,7 @@ type NavigationPath =
   | "/episodios-efa"
   | "/coordinacion-efa"
   | "/admin-usuarios"
+  | "/noticias"
   | "/coordinacion";
 
 type NavigationItem = { to: NavigationPath; label: string; icon: LucideIcon };
@@ -406,6 +407,13 @@ export function SeliarMobileNav() {
               className={`flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${activeHome ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
               Inicio
+            </Link>
+            <Link
+              to="/noticias"
+              aria-current={pathname.startsWith("/noticias") ? "page" : undefined}
+              className={`flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname.startsWith("/noticias") ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+            >
+              Noticias
             </Link>
             {isAuthenticated &&
               privateItems.map((item) => (

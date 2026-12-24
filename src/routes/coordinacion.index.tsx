@@ -1,5 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftRight, ArrowRight, Banknote, CalendarDays, UsersRound } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Banknote,
+  CalendarDays,
+  Newspaper,
+  UsersRound,
+} from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/coordinacion/")({ component: CoordinationHome });
@@ -86,6 +93,25 @@ function CoordinationHome() {
             <CardContent>
               <span className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
                 Abrir cambios de guardia <ArrowRight aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+        </a>
+        <a
+          href="/coordinacion/noticias"
+          className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Card className="h-full transition-colors group-hover:border-primary/50">
+            <CardHeader>
+              <Newspaper aria-hidden="true" className="size-5 text-primary" />
+              <CardTitle>Noticias</CardTitle>
+              <CardDescription>
+                Publica novedades en el inicio y edita sus categorías.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <span className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                Abrir noticias <ArrowRight aria-hidden="true" className="size-4" />
               </span>
             </CardContent>
           </Card>

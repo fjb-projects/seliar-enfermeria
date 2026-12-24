@@ -15,9 +15,11 @@ vi.mock("@/components/SeliarNavigationProvider", () => ({
   useSeliarNavigation: () => ({ sessionStatus: "anonymous" }),
 }));
 vi.mock("@/lib/navigation-query-options", () => ({ navigationSessionQueryOptions: vi.fn() }));
+vi.mock("@/lib/news.functions", () => ({ getNewsFront: vi.fn() }));
 
 describe("Postas sanitarias", () => {
   it("places the directory link between Tu guardia and Gestiones on the public home", () => {
+    vi.spyOn(HomeRoute, "useLoaderData").mockReturnValue({ news: null });
     const Home = HomeRoute.options.component!;
     const html = renderToStaticMarkup(<Home />);
     const linkPosition = html.indexOf('href="/postas"');

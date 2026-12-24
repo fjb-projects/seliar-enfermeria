@@ -44,7 +44,9 @@ function CoordinationAdminPage() {
               ? "cambios-guardia"
               : pathname.startsWith("/coordinacion/parte-diario")
                 ? "parte-diario"
-                : "home"
+                : pathname.startsWith("/coordinacion/noticias")
+                  ? "noticias"
+                  : "home"
         }
       >
         <Outlet />

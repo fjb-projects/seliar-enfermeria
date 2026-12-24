@@ -21,6 +21,7 @@ vi.mock("@/components/SeliarNavigationProvider", () => ({
   useSeliarNavigation: () => ({ sessionStatus: "anonymous" }),
 }));
 vi.mock("@/lib/navigation-query-options", () => ({ navigationSessionQueryOptions: vi.fn() }));
+vi.mock("@/lib/news.functions", () => ({ getNewsFront: vi.fn() }));
 vi.mock("@/lib/efa-guards.functions", () => ({ endEfaGuard: vi.fn(), listEfaGuards: vi.fn() }));
 
 const WHATSAPP_HREF = 'href="https://wa.me/5491147898646?text=Hola"';
@@ -28,6 +29,7 @@ const ACCIDENT_HREF = 'href="tel:08003450804"';
 
 describe("SIPSAL quick access", () => {
   it("sits at the top of Gestiones, above Horarios de guardia, on the public home", () => {
+    vi.spyOn(HomeRoute, "useLoaderData").mockReturnValue({ news: null });
     const Home = HomeRoute.options.component!;
     const html = renderToStaticMarkup(<Home />);
     const triggerPosition = html.indexOf("SIPSAL");
