@@ -1,54 +1,104 @@
-# Welcome to your Lovable project
+# Enfermería SeLIAR · Santa Fe
 
-This project was built with [Lovable](https://lovable.dev).
+Portal de gestión del personal de Enfermería SeLIAR, parte del 107 SIES de la provincia de Santa Fe. Reúne en un solo lugar las noticias del servicio, el registro de las guardias, las solicitudes del personal y las herramientas de Coordinación.
 
-## Build with Lovable
+**Sitio:** [www.enfermeriaseliar.com.ar](https://www.enfermeriaseliar.com.ar)
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+## Qué se puede hacer
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+**Sin iniciar sesión**
 
-## Development
+| Sección            | Para qué sirve                                      |
+| ------------------ | --------------------------------------------------- |
+| Noticias           | Leer las novedades publicadas por Coordinación      |
+| Registrar ingreso  | Informar el ingreso a la guardia                    |
+| Control de guardia | Registrar el control y el pase de guardia           |
+| Horarios           | Consultar los horarios de guardia publicados        |
+| Cambio de guardia  | Solicitar un cambio con otro agente                 |
+| Compensatorio      | Solicitar horas compensatorias                      |
+| Solicitud de LAO   | Solicitar la licencia anual ordinaria               |
+| Postas sanitarias  | Encontrar cada posta y cómo llegar                  |
+| SIPSAL             | Consultar la guía de enfermedad y accidente laboral |
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+**Con usuario**
+
+- **Panel:** noticias y accesos a las tareas de la guardia.
+- **Mi guardia:** trabajo de la guardia EFA y sus episodios.
+
+**Administración**
+
+- **Usuarios y accesos:** perfil de cada agente, con sus compensatorios, cambios de guardia y reemplazos.
+- **Parte diario:** armado y confirmación de las guardias del mes.
+- **Compensatorios y cambios de guardia:** revisión y resolución de solicitudes.
+- **Noticias:** redacción, categorías y publicación.
+- **Coordinación EFA:** seguimiento de los móviles y sus episodios.
+
+## Tecnología
+
+- [TanStack Start](https://tanstack.com/start), React y TypeScript
+- Tailwind CSS
+- PostgreSQL en [Neon](https://neon.com), con Drizzle ORM
+- Better Auth para el inicio de sesión
+- Vitest para las pruebas
+- Vercel para la publicación
+
+## Desarrollo local
+
+Se necesita Node.js, npm y una base PostgreSQL de prueba.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+git clone https://github.com/fjb-projects/seliar-enfermeria.git
+cd seliar-enfermeria
+npm install
+```
+
+Copia `.env.example` como `.env` y completa los valores. Usa siempre una base de prueba, nunca la de producción. Después:
+
+```sh
+npm run db:migrate
 npm run dev
 ```
 
-## Guard handover drafts
+| Comando               | Qué hace                                                |
+| --------------------- | ------------------------------------------------------- |
+| `npm run dev`         | Inicia la aplicación en modo desarrollo                 |
+| `npm test`            | Ejecuta las pruebas                                     |
+| `npm run typecheck`   | Revisa los tipos                                        |
+| `npm run lint`        | Revisa el estilo del código                             |
+| `npm run build`       | Genera la versión de producción                         |
+| `npm run db:generate` | Crea una migración a partir de `src/db/schema.ts`       |
+| `npm run db:migrate`  | Aplica las migraciones pendientes a la base configurada |
 
-On `/control-guardia`, use **Descartar borrador** above the first section to start
-over. The confirmation explains what will be removed; **Cancelar** keeps the form
-unchanged. Confirming clears the current form, inventory selections, notes, and
-attached photos from this device. It does not delete submitted records or saved
-email suggestions. Discarding is disabled while a submission is in progress.
+## Publicación
 
-Drafts are restored in the same browser without an expiry, but attached photos
-are not saved across reloads.
+1. Trabaja en una rama y abre un pull request hacia `main`.
+2. Si el cambio incluye migraciones, aplícalas en producción **antes** de integrar el código.
+3. Al integrar en `main`, Vercel publica la nueva versión.
 
-## Public compensatory requests
+No se debe reescribir el historial ya publicado: el repositorio está sincronizado con otra herramienta. Consulta [AGENTS.md](AGENTS.md).
 
-The `/compensatorio` staff list includes active agents whose operational role is
-`Movil` **or** whose operational status is `SI` (either or both). These are the
-second `FUNCION` and `OPERATIVO` columns of the combined roster CSV. Comparisons
-ignore case, accents, and surrounding whitespace; missing values do not qualify.
-Names shared by multiple active profiles remain excluded to avoid ambiguity.
+## Organización del código
 
-The server applies the same eligibility rule when receiving a new public request,
-not just when listing names. Existing request history and exact idempotent retries
-are unchanged. This restriction does not change administrative request entry or
-deactivate staff. Previously imported profiles must have these directory fields
-populated; uploading the CSV alone does not save or update them.
+| Carpeta          | Contenido                                      |
+| ---------------- | ---------------------------------------------- |
+| `src/routes`     | Páginas                                        |
+| `src/components` | Componentes de la interfaz                     |
+| `src/lib`        | Reglas de negocio y funciones del servidor     |
+| `src/db`         | Esquema de la base de datos                    |
+| `drizzle`        | Migraciones                                    |
+| `docs`           | Guías de operación                             |
+| `odd/tasks`      | Decisiones y seguimiento de cada funcionalidad |
 
-## Built with
+## Guías
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+- [Cambios de guardia](docs/shift-change-operations.md)
+- [Ciclo de las solicitudes de compensatorios](docs/compensatory-lifecycle-operations.md)
+- [Banco manual de horas compensatorias](docs/compensatory-manual-bank-operations.md)
+- [Exportación de horas](docs/compensatory-export-operations.md)
+- [Acceso privado EFA](docs/efa-access-setup.md)
+- [Guía operativa EFA](docs/efa-expanded-mvp-guide.md)
+- [Conexión con Google Apps Script](docs/google-apps-script/README.md)
+
+## Privacidad
+
+No subas al repositorio datos personales, planillas del personal ni claves.

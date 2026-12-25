@@ -32,7 +32,7 @@ function file(rows: unknown[], extra: Record<string, unknown> = {}) {
 
 const row = (overrides: Record<string, unknown> = {}) => ({
   dni: "20000001",
-  name: "Fernando Batres",
+  name: "Ana Prueba",
   generatedMinutes: 68 * 60,
   externalTakenMinutes: 24 * 60,
   detail,
@@ -40,7 +40,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const staff = [
-  { id: "s-1", dni: "20000001", name: "BATRES FERNANDO", isActive: true },
+  { id: "s-1", dni: "20000001", name: "PRUEBA ANA", isActive: true },
   { id: "s-2", dni: "20000002", name: "EJEMPLO LUIS", isActive: false },
 ];
 
@@ -49,7 +49,7 @@ describe("parsePeriodImportFile", () => {
     const parsed = parsePeriodImportFile(file([row()]));
     expect(parsed).toMatchObject({
       ok: true,
-      file: { year: 2026, month: 1, rows: [{ name: "Fernando Batres" }] },
+      file: { year: 2026, month: 1, rows: [{ name: "Ana Prueba" }] },
     });
   });
 
@@ -85,7 +85,7 @@ describe("planPeriodImport", () => {
     expect(ready).toMatchObject({
       status: "ready",
       staffId: "s-1",
-      staffName: "BATRES FERNANDO",
+      staffName: "PRUEBA ANA",
       generatedMinutes: 4080,
       externalTakenMinutes: 1440,
       netMinutes: 2640,
@@ -122,7 +122,7 @@ describe("planPeriodImport", () => {
   });
 
   it("lets coordination pick the agent for a row without DNI", () => {
-    const [assigned] = plan([row({ dni: null, name: "Fernando Batres" })], { 0: "s-1" }).rows;
+    const [assigned] = plan([row({ dni: null, name: "Ana Prueba" })], { 0: "s-1" }).rows;
     expect(assigned).toMatchObject({ status: "ready", staffId: "s-1", assigned: true });
   });
 

@@ -61,3 +61,8 @@ scripts/bootstrap-admin.test.mjs
 
 # Python env for scripts/ambulance-card
 .venv-images/
+
+# Staff rosters and form responses hold personal data: this repository is public
+docs/**/*.csv
+docs/**/*.xlsx
+docs/compensatorio-responses-*.json
