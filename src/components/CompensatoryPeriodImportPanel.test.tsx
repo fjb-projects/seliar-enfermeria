@@ -25,7 +25,7 @@ const text = JSON.stringify({
   rows: [
     {
       dni: "20000001",
-      name: "Fernando Batres",
+      name: "Ana Prueba",
       generatedMinutes: 4080,
       externalTakenMinutes: 1440,
       detail,
@@ -37,7 +37,7 @@ const staff = [
   {
     id: "s-1",
     dni: "20000001",
-    name: "BATRES FERNANDO",
+    name: "PRUEBA ANA",
     isActive: true,
   },
 ];
@@ -57,7 +57,7 @@ describe("compensatory monthly period import", () => {
     );
     expect(html).toContain("Enero 2026");
     expect(html).toContain("Enero 2026 - cierre");
-    expect(html).toContain("BATRES FERNANDO");
+    expect(html).toContain("PRUEBA ANA");
     expect(html).toContain("68 h");
     expect(html).toContain("44 h");
     expect(html).toContain("Lista para registrar");
@@ -70,7 +70,7 @@ describe("compensatory monthly period import", () => {
     const plain = renderToStaticMarkup(
       <CompensatoryPeriodImportPanel staff={staff} currentYear={2026} initialText={text} />,
     );
-    expect(plain).toContain('aria-label="Conciliar neto de Fernando Batres"');
+    expect(plain).toContain('aria-label="Conciliar neto de Ana Prueba"');
 
     const html = renderToStaticMarkup(
       <CompensatoryPeriodImportPanel
