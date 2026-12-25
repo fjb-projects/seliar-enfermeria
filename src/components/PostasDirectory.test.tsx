@@ -15,9 +15,11 @@ vi.mock("@/components/SeliarNavigationProvider", () => ({
   useSeliarNavigation: () => ({ sessionStatus: "anonymous" }),
 }));
 vi.mock("@/lib/navigation-query-options", () => ({ navigationSessionQueryOptions: vi.fn() }));
+vi.mock("@/lib/news.functions", () => ({ getNewsFront: vi.fn() }));
 
 describe("Postas sanitarias", () => {
   it("places the directory link between Tu guardia and Gestiones on the public home", () => {
+    vi.spyOn(HomeRoute, "useLoaderData").mockReturnValue({ news: null });
     const Home = HomeRoute.options.component!;
     const html = renderToStaticMarkup(<Home />);
     const linkPosition = html.indexOf('href="/postas"');
@@ -25,7 +27,7 @@ describe("Postas sanitarias", () => {
     expect(linkPosition).toBeGreaterThan(html.indexOf("Tu guardia"));
     expect(linkPosition).toBeLessThan(html.indexOf("Gestiones"));
     expect(html).toContain("Postas sanitarias");
-    expect(html).toContain("Ubicaciones y cómo llegar.");
+    expect(html).not.toContain("Ubicaciones y cómo llegar.");
   });
 
   it("exposes the directory without a sign-in guard or unverified locations", () => {

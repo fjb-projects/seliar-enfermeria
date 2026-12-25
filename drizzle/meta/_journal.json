@@ -302,6 +302,20 @@
       "when": 1797951752688,
       "tag": "0042_shift_change_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798069784481,
+      "tag": "0043_replacement_hours",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798114416903,
+      "tag": "0044_news",
+      "breakpoints": true
     }
   ]
 }

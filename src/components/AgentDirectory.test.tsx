@@ -49,6 +49,18 @@ describe("filterAgents", () => {
     agent({ id: "b", name: "B", operationalStatus: "NO", registrationNumber: "11" }),
     agent({ id: "c", name: "C", operationalStatus: null, isActive: false }),
   ];
+  it("filters reemplazantes, those with E. first", () => {
+    const staff = [
+      agent({ id: "bare", name: "A", employmentStatus: "REEMPLAZANTE" }),
+      agent({ id: "ranked", name: "Z", employmentStatus: "REEMPLAZO E.70" }),
+      agent({ id: "planta", name: "B", employmentStatus: "TITULAR TD" }),
+      agent({ id: "blank", name: "C", employmentStatus: null }),
+    ];
+    expect(ids(staff, "", { replacement: "any" })).toEqual(["ranked", "bare"]);
+    expect(ids(staff, "", { replacement: "ranked" })).toEqual(["ranked"]);
+    expect(ids(staff, "", { replacement: "unranked" })).toEqual(["bare"]);
+    expect(ids(staff, "")).toEqual(["bare", "planta", "blank", "ranked"]);
+  });
   it("sorts every agent by name", () => {
     expect(ids(agents, "")).toEqual(["a", "c", "b"]);
   });

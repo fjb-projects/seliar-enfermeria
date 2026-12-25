@@ -2964,6 +2964,49 @@ export const dailyRosterAudit = pgTable(
   ],
 );
 
+// Hours a reemplazante can cover, apart from the compensatory balance. Worked hours are never
+// stored here: they are read from the confirmed rosters.
+export const replacementHoursEntry = pgTable(
+  "replacement_hours_entry",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    date: text("date").notNull(),
+    detail: text("detail").notNull(),
+    minutes: integer("minutes").notNull(),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    voidedAt: timestamp("voided_at"),
+    voidedByUserId: text("voided_by_user_id").references(() => user.id, { onDelete: "restrict" }),
+    voidedByName: text("voided_by_name"),
+    voidReason: text("void_reason"),
+  },
+  (table) => [
+    unique("replacement_hours_entry_operation_unique").on(table.clientOperationId),
+    index("replacement_hours_entry_staff_idx").on(table.staffId),
+    check("replacement_hours_entry_date_valid", sql`${table.date} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+    check(
+      "replacement_hours_entry_detail_valid",
+      sql`char_length(btrim(${table.detail})) between 1 and 500`,
+    ),
+    check(
+      "replacement_hours_entry_minutes_valid",
+      sql`(${table.kind} = 'causal' and ${table.minutes} between 1 and 600000) or (${table.kind} = 'adjustment' and ${table.minutes} <> 0 and ${table.minutes} between -600000 and 600000)`,
+    ),
+    check(
+      "replacement_hours_entry_void_shape",
+      sql`(${table.voidedAt} is null and ${table.voidedByUserId} is null and ${table.voidedByName} is null and ${table.voidReason} is null) or (${table.voidedAt} is not null and ${table.voidedByUserId} is not null and ${table.voidedByName} is not null and ${table.voidReason} is not null and char_length(btrim(${table.voidReason})) between 1 and 500)`,
+    ),
+  ],
+);
+
 export const shiftChangeRequest = pgTable(
   "shift_change_request",
   {
@@ -3157,5 +3200,69 @@ export const shiftChangeNotificationAttempt = pgTable(
       table.notificationId,
       table.requestedAt,
     ),
+  ],
+);
+
+export const newsCategory = pgTable(
+  "news_category",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+    archived: boolean("archived").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("news_category_name_unique").on(sql`lower(${table.name})`),
+    check("news_category_name_valid", sql`char_length(btrim(${table.name})) between 1 and 30`),
+    check(
+      "news_category_color_valid",
+      sql`${table.color} in ('teal', 'orange', 'blue', 'green', 'violet', 'gray')`,
+    ),
+  ],
+);
+
+export const newsPost = pgTable(
+  "news_post",
+  {
+    id: uuid("id").primaryKey(),
+    version: integer("version").notNull().default(1),
+    title: text("title").notNull(),
+    subtitle: text("subtitle").notNull(),
+    summary: text("summary").notNull(),
+    body: text("body").notNull(),
+    categoryId: uuid("category_id").references(() => newsCategory.id, { onDelete: "restrict" }),
+    important: boolean("important").notNull().default(false),
+    /** The main story of the home; at most one, and only while published. */
+    pinned: boolean("pinned").notNull().default(false),
+    status: text("status").notNull(),
+    publishedAt: timestamp("published_at"),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedByUserId: text("updated_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    updatedByName: text("updated_by_name").notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("news_post_published_idx").on(table.status, table.publishedAt),
+    uniqueIndex("news_post_one_pinned_unique")
+      .on(table.pinned)
+      .where(sql`${table.pinned}`),
+    check("news_post_title_valid", sql`char_length(btrim(${table.title})) between 1 and 140`),
+    check(
+      "news_post_text_valid",
+      sql`char_length(${table.subtitle}) <= 200 and char_length(${table.summary}) <= 300 and char_length(${table.body}) <= 20000`,
+    ),
+    check("news_post_status_valid", sql`${table.status} in ('draft', 'published', 'archived')`),
+    check(
+      "news_post_published_shape",
+      sql`${table.status} <> 'published' or ${table.publishedAt} is not null`,
+    ),
+    check("news_post_pinned_shape", sql`not ${table.pinned} or ${table.status} = 'published'`),
   ],
 );

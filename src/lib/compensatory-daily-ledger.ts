@@ -80,20 +80,43 @@ function clip(intervals: Interval[], [from, to]: Interval): Interval[] {
     .filter(([start, end]) => start < end);
 }
 
+/** A floating guard does not count when the agent has a guard in a unit on the same date. */
+function countsAsDuty(entry: LedgerEntry, entries: LedgerEntry[]) {
+  return (
+    entry.kind === "guard" ||
+    (entry.kind === "floating" &&
+      !entries.some((other) => other.kind === "guard" && other.date === entry.date))
+  );
+}
+
 /** Time on duty of one agent, merged so that no stretch counts twice. */
 function dutyIntervals(entries: LedgerEntry[]): Interval[] {
-  const datesInUnit = new Set(
-    entries.filter((entry) => entry.kind === "guard").map((entry) => entry.date),
-  );
   return merge(
     entries.flatMap((entry): Interval[] => {
-      const onDuty =
-        entry.kind === "guard" || (entry.kind === "floating" && !datesInUnit.has(entry.date));
-      if (!onDuty || entry.startMinute === null || entry.endMinute === null) return [];
+      if (!countsAsDuty(entry, entries) || entry.startMinute === null || entry.endMinute === null)
+        return [];
       const day = midnight(entry.date);
       return [[day + entry.startMinute, day + entry.endMinute]];
     }),
   );
+}
+
+/** On-duty minutes each guard adds to one agent, in date order; their sum counts no stretch twice. */
+export function guardContributions<T extends LedgerEntry>(entries: T[]) {
+  let covered = -Infinity;
+  return entries
+    .flatMap((entry) => {
+      if (entry.startMinute === null || entry.endMinute === null) return [];
+      const day = midnight(entry.date);
+      return [{ entry, start: day + entry.startMinute, end: day + entry.endMinute }];
+    })
+    .filter(({ entry }) => countsAsDuty(entry, entries))
+    .sort((a, b) => a.start - b.start || b.end - a.end)
+    .map(({ entry, start, end }) => {
+      const minutes = Math.max(0, end - Math.max(start, covered));
+      covered = Math.max(covered, end);
+      return { entry, minutes };
+    });
 }
 
 const fixedMinutes = ({ kind, minutes }: LedgerActivity) =>

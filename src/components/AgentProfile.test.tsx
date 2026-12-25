@@ -66,6 +66,16 @@ describe("AgentProfile", () => {
       ">Cambios de guardia<",
     );
   });
+  it("adds the replacement tab only when the page provides it", () => {
+    const html = renderToStaticMarkup(
+      <AgentProfile staff={staff} requests={[]} replacement={<p>Hours of a1</p>} />,
+    );
+    expect(html).toContain(">Reemplazos<");
+    expect(html).toContain("Hours of a1");
+    expect(renderToStaticMarkup(<AgentProfile staff={staff} requests={[]} />)).not.toContain(
+      ">Reemplazos<",
+    );
+  });
   it("badges the operational condition instead of the roster state", () => {
     const html = renderToStaticMarkup(<AgentProfile staff={staff} requests={[]} />);
     expect(html).toContain(">Operativo<");
