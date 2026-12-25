@@ -1,7 +1,7 @@
 # News home
 
 Objective: a personnel portal home with news published by administrators, the same on `/` and on `/panel`.
-Branch: `feat/news-home`, on top of `feat/replacement-hours` (both add a migration). Delivery: ask-on-risk; nothing is pushed.
+Branch: `feat/news-home`, on top of `feat/replacement-hours` (both add a migration). Delivery: single pull request, together with the replacement hours.
 Test runner: `npx vitest run`, `npx tsc --noEmit`, `npx eslint`, `npx vite build`.
 
 ## Specs
@@ -31,4 +31,7 @@ Assumptions: one category per story plus "Importante"; news are public, so no au
 - L2 (2026-12-24, user), approving mockup v4: "Si, y una cosa más, respecto de noticias, debemos poder agregar badges de categorías y también el de "importante" los badges son editables y aparecen no se si encima del título o donde. Podemos investigar la estructura de algún diario digital para ello,".
 - L3 research: La Nación puts one kicker before the headline; Infobae shows zero or one label above it (text conversion only, positions not seen). GOV.UK Tag: few tags, not interactive, never color alone. Clarín, BBC and The Guardian refused the fetch. Decision: badges above the title, "Importante" first, then one category.
 - L4 independent read-only check (2026-12-24): migration and permissions without defects. Two minor concurrency notes: simultaneous fixing of the main story showed a raw database error (fixed with a transaction lock; 80 simultaneous saves passed on a throwaway PostgreSQL); category edits are last-write-wins (left as is).
-- Pending: migration 0044 on the local trial database, photos (S9), push and pull request, migrations 0043 and 0044 in production before the code.
+- L5 (2026-12-24): migration 0044 applied to the local trial database.
+- L6 (2026-12-24, user): "En la parte de vista previa agrega un bg transparente blurreados para hacer un efecto vidrio [...] Respecto a los bg color de los cta, que el principal sea violeta y que el resto sea verde." Done in 174ec11, news administration only.
+- L7 (2026-12-25, user): "crea el pr". Full suite 1629 passed; tsc and build pass.
+- Pending: photos (S9), migrations 0043 and 0044 in production before the code.
