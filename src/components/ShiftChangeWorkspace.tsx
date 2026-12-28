@@ -23,6 +23,7 @@ import {
   listShiftChangeNotifications,
   reviewAndSendShiftChangeNotification,
 } from "@/lib/shift-change-coordination.functions";
+import { announcePendingDecisionsChanged } from "@/lib/coordination-pending";
 import {
   displayShiftDate,
   displayShiftTime,
@@ -96,6 +97,7 @@ export function ShiftChangeWorkspace({
       const latest = await getShiftChangeWorkspace();
       if (sequence !== loadSequence.current) return false;
       setData(latest);
+      announcePendingDecisionsChanged();
       setLoadError("");
       return true;
     } catch (cause) {

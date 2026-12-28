@@ -49,6 +49,7 @@ import {
 } from "@/lib/compensatory-history-view";
 import { NegativeBalanceNotice } from "./NegativeBalanceNotice";
 import { PendingRequestsByMonth } from "./PendingRequestsByMonth";
+import { announcePendingDecisionsChanged } from "@/lib/coordination-pending";
 
 export type OperationalWorkspaceData = Awaited<
   ReturnType<typeof getCompensatoryOperationalWorkspace>
@@ -164,6 +165,7 @@ export function CompensatoryOperationalWorkspace({
       const latest = await api.workspace({ data: {} });
       if (sequence !== loadSequence.current) return false;
       setData(latest);
+      announcePendingDecisionsChanged();
       setStaffId((id) => (id && !latest.staff.some((staff) => staff.id === id) ? null : id));
       setLoadError("");
       return true;
