@@ -9,3 +9,11 @@ it("adds only the news tables and their first categories", () => {
   expect(new Set(tables)).toEqual(new Set(["news_category", "news_post"]));
   expect(migration).not.toMatch(/\b(DROP|TRUNCATE|DELETE FROM|UPDATE ")/);
 });
+
+it("adds the photo as one optional column", () => {
+  const migration = readFileSync(
+    new URL("../../drizzle/0045_news_photo.sql", import.meta.url),
+    "utf8",
+  );
+  expect(migration.trim()).toBe('ALTER TABLE "news_post" ADD COLUMN "photo_id" uuid;');
+});

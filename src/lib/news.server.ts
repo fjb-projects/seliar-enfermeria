@@ -5,6 +5,7 @@ import {
   type NewsCategory,
   type NewsFront,
   type NewsPage,
+  type NewsStatus,
   type NewsSummary,
   type SaveNewsCategory,
   type SaveNewsPost,
@@ -25,6 +26,8 @@ export type NewsTransaction = {
   listPosts(): Promise<AdminNewsPost[]>;
   findPost(id: string): Promise<AdminNewsPost | null>;
   listCategories(): Promise<NewsCategory[]>;
+  /** Status of every story that uses the photo. */
+  findPhotoStatuses(photoId: string): Promise<NewsStatus[]>;
   unpinOthers(id: string): Promise<void>;
   /** False when the id already exists. */
   insertPost(
@@ -51,6 +54,7 @@ const contentKeys = [
   "summary",
   "body",
   "categoryId",
+  "photoId",
   "important",
   "pinned",
   "status",
@@ -94,6 +98,15 @@ export function createNewsService(store: NewsStore, now: () => Date = () => new 
 
     article({ id }: { id: string }): Promise<NewsArticle | null> {
       return store.transaction((tx) => tx.findPublished(id));
+    },
+
+    /** Public while a published story uses the photo; null when no story does. */
+    photoVisibility(photoId: string): Promise<"public" | "private" | null> {
+      return store.transaction(async (tx) => {
+        const statuses = await tx.findPhotoStatuses(photoId);
+        if (!statuses.length) return null;
+        return statuses.includes("published") ? "public" : "private";
+      });
     },
 
     admin(userId: string): Promise<{ posts: AdminNewsPost[]; categories: NewsCategory[] }> {

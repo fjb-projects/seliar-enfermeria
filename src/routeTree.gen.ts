@@ -34,6 +34,7 @@ import { Route as CoordinacionNoticiasRouteImport } from './routes/coordinacion.
 import { Route as CoordinacionParteDiarioRouteImport } from './routes/coordinacion.parte-diario'
 import { Route as NoticiasIndexRouteImport } from './routes/noticias.index'
 import { Route as NoticiasNewsIdRouteImport } from './routes/noticias.$newsId'
+import { Route as NoticiasFotosPhotoIdRouteImport } from './routes/noticias.fotos.$photoId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -162,6 +163,11 @@ const NoticiasNewsIdRoute = NoticiasNewsIdRouteImport.update({
   path: '/noticias/$newsId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NoticiasFotosPhotoIdRoute = NoticiasFotosPhotoIdRouteImport.update({
+  id: '/noticias/fotos/$photoId',
+  path: '/noticias/fotos/$photoId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
   '/coordinacion/': typeof CoordinacionIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
+  '/noticias/fotos/$photoId': typeof NoticiasFotosPhotoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/admin-usuarios': typeof AdminUsuariosIndexRoute
   '/coordinacion': typeof CoordinacionIndexRoute
   '/noticias': typeof NoticiasIndexRoute
+  '/noticias/fotos/$photoId': typeof NoticiasFotosPhotoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
   '/coordinacion/': typeof CoordinacionIndexRoute
   '/noticias/': typeof NoticiasIndexRoute
+  '/noticias/fotos/$photoId': typeof NoticiasFotosPhotoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -271,6 +280,7 @@ export interface FileRouteTypes {
     | '/admin-usuarios/'
     | '/coordinacion/'
     | '/noticias/'
+    | '/noticias/fotos/$photoId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -296,6 +306,7 @@ export interface FileRouteTypes {
     | '/admin-usuarios'
     | '/coordinacion'
     | '/noticias'
+    | '/noticias/fotos/$photoId'
   id:
     | '__root__'
     | '/'
@@ -323,6 +334,7 @@ export interface FileRouteTypes {
     | '/admin-usuarios/'
     | '/coordinacion/'
     | '/noticias/'
+    | '/noticias/fotos/$photoId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -344,6 +356,7 @@ export interface RootRouteChildren {
   SipsalRoute: typeof SipsalRoute
   NoticiasNewsIdRoute: typeof NoticiasNewsIdRoute
   NoticiasIndexRoute: typeof NoticiasIndexRoute
+  NoticiasFotosPhotoIdRoute: typeof NoticiasFotosPhotoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -523,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NoticiasNewsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/noticias/fotos/$photoId': {
+      id: '/noticias/fotos/$photoId'
+      path: '/noticias/fotos/$photoId'
+      fullPath: '/noticias/fotos/$photoId'
+      preLoaderRoute: typeof NoticiasFotosPhotoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -579,6 +599,7 @@ const rootRouteChildren: RootRouteChildren = {
   SipsalRoute: SipsalRoute,
   NoticiasNewsIdRoute: NoticiasNewsIdRoute,
   NoticiasIndexRoute: NoticiasIndexRoute,
+  NoticiasFotosPhotoIdRoute: NoticiasFotosPhotoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
