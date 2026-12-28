@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import {
   formatNewsDate,
+  newsPhotoUrl,
   type NewsBadge,
   type NewsCategoryColor,
   type NewsFront,
@@ -64,22 +65,32 @@ function NewsDate({ date, className = "" }: { date: Date; className?: string }) 
 
 export function NewsLead({ post }: { post: NewsSummary }) {
   return (
-    <article className="group relative space-y-2 rounded-2xl bg-primary p-5 text-primary-foreground md:p-8">
-      <NewsBadges {...post} />
-      <h3 className="max-w-[24ch] text-balance break-words font-display text-[1.7rem] font-bold leading-[1.1] md:text-4xl">
-        <Headline post={post} />
-      </h3>
-      {post.subtitle && (
-        <p className="max-w-[60ch] text-base font-semibold leading-snug md:text-lg">
-          {post.subtitle}
-        </p>
+    <article className="group relative overflow-hidden rounded-2xl bg-primary text-primary-foreground">
+      {post.photoId && (
+        <img
+          src={newsPhotoUrl(post.photoId)}
+          alt=""
+          decoding="async"
+          className="aspect-video w-full object-cover md:aspect-auto md:h-72"
+        />
       )}
-      {post.summary && (
-        <p className="max-w-[65ch] text-sm text-primary-foreground/85 md:text-base">
-          {post.summary}
-        </p>
-      )}
-      <NewsDate date={post.publishedAt} className="pt-1 text-primary-foreground/85" />
+      <div className="space-y-2 p-5 md:p-8">
+        <NewsBadges {...post} />
+        <h3 className="max-w-[24ch] text-balance break-words font-display text-[1.7rem] font-bold leading-[1.1] md:text-4xl">
+          <Headline post={post} />
+        </h3>
+        {post.subtitle && (
+          <p className="max-w-[60ch] text-base font-semibold leading-snug md:text-lg">
+            {post.subtitle}
+          </p>
+        )}
+        {post.summary && (
+          <p className="max-w-[65ch] text-sm text-primary-foreground/85 md:text-base">
+            {post.summary}
+          </p>
+        )}
+        <NewsDate date={post.publishedAt} className="pt-1 text-primary-foreground/85" />
+      </div>
     </article>
   );
 }
@@ -88,18 +99,29 @@ export function NewsList({ posts }: { posts: NewsSummary[] }) {
   return (
     <ul className="divide-y divide-border">
       {posts.map((post) => (
-        <li key={post.id} className="group relative space-y-1.5 py-5 first:pt-0">
-          <NewsBadges {...post} />
-          <h3 className="text-balance break-words font-display text-xl font-bold leading-tight md:text-2xl">
-            <Headline post={post} />
-          </h3>
-          {post.subtitle && <p className="text-sm font-semibold">{post.subtitle}</p>}
-          {post.summary && (
-            <p className="line-clamp-2 max-w-[65ch] text-sm text-muted-foreground">
-              {post.summary}
-            </p>
+        <li key={post.id} className="group relative flex gap-4 py-5 first:pt-0">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <NewsBadges {...post} />
+            <h3 className="text-balance break-words font-display text-xl font-bold leading-tight md:text-2xl">
+              <Headline post={post} />
+            </h3>
+            {post.subtitle && <p className="text-sm font-semibold">{post.subtitle}</p>}
+            {post.summary && (
+              <p className="line-clamp-2 max-w-[65ch] text-sm text-muted-foreground">
+                {post.summary}
+              </p>
+            )}
+            <NewsDate date={post.publishedAt} className="text-muted-foreground" />
+          </div>
+          {post.photoId && (
+            <img
+              src={newsPhotoUrl(post.photoId)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="size-20 shrink-0 rounded-lg object-cover md:h-24 md:w-36"
+            />
           )}
-          <NewsDate date={post.publishedAt} className="text-muted-foreground" />
         </li>
       ))}
     </ul>
@@ -169,7 +191,14 @@ export function NewsBody({ text }: { text: string }) {
   );
 }
 
-export function NewsArticleView({ post }: { post: NewsSummary & { body: string } }) {
+export function NewsArticleView({
+  post,
+  photoSrc = post.photoId ? newsPhotoUrl(post.photoId) : null,
+}: {
+  post: NewsSummary & { body: string };
+  /** A photo chosen in the editor and not uploaded yet. */
+  photoSrc?: string | null;
+}) {
   return (
     <article className="space-y-3">
       <NewsBadges {...post} />
@@ -180,6 +209,14 @@ export function NewsArticleView({ post }: { post: NewsSummary & { body: string }
         <p className="max-w-[60ch] text-lg font-semibold leading-snug">{post.subtitle}</p>
       )}
       <NewsDate date={post.publishedAt} className="text-muted-foreground" />
+      {photoSrc && (
+        <img
+          src={photoSrc}
+          alt="Foto de la noticia"
+          decoding="async"
+          className="max-h-[70svh] w-full rounded-xl bg-muted object-contain"
+        />
+      )}
       {post.summary && <p className="max-w-[65ch] font-medium leading-7">{post.summary}</p>}
       <NewsBody text={post.body} />
     </article>

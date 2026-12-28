@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NewsArticleView, NewsBadges, NewsCategoryBadge } from "@/components/News";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,15 @@ import {
   NEWS_CATEGORY_COLORS,
   NEWS_COLOR_LABELS,
   NEWS_LIMITS,
+  newsPhotoUrl,
   type AdminNewsPost,
   type NewsCategory,
   type NewsCategoryColor,
   type NewsStatus,
   type SaveNewsPost,
 } from "@/lib/news";
-import { saveNewsCategory, saveNewsPost } from "@/lib/news.functions";
+import { saveNewsCategory, saveNewsPost, uploadNewsPhoto } from "@/lib/news.functions";
+import { shrinkPhoto } from "@/lib/news-photo";
 
 const statusLabels: Record<NewsStatus, string> = {
   draft: "Borrador",
@@ -44,6 +46,7 @@ const emptyDraft = (): Draft => ({
   summary: "",
   body: "",
   categoryId: null,
+  photoId: null,
   important: false,
   pinned: false,
 });
@@ -55,6 +58,7 @@ const toDraft = (post: AdminNewsPost): Draft => ({
   summary: post.summary,
   body: post.body,
   categoryId: post.categoryId,
+  photoId: post.photoId,
   important: post.important,
   pinned: post.pinned,
 });
@@ -72,11 +76,52 @@ export function NewsEditor({
   onClose: () => void;
 }) {
   const save = useServerFn(saveNewsPost);
+  const upload = useServerFn(uploadNewsPhoto);
   const [draft, setDraft] = useState<Draft>(() => (post ? toDraft(post) : emptyDraft()));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const status = post?.status ?? "draft";
   const set = (value: Partial<Draft>) => setDraft((current) => ({ ...current, ...value }));
+  /** A newly chosen photo; it is uploaded when the story is saved. */
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string; uploadedId?: string } | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const photoSrc = photo?.url ?? (draft.photoId ? newsPhotoUrl(draft.photoId) : null);
+  const busy = saving || preparing;
+
+  useEffect(() => {
+    const url = photo?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [photo?.url]);
+
+  async function choosePhoto(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    // So that choosing the same file again is noticed.
+    input.value = "";
+    if (!file) return;
+    setPreparing(true);
+    setError("");
+    try {
+      const blob = await shrinkPhoto(file);
+      setPhoto({ blob, url: URL.createObjectURL(blob) });
+    } catch (cause) {
+      setError(failure(cause));
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  /** The id to save with: the new upload, kept for retries, or the current one. */
+  async function photoId() {
+    if (!photo) return draft.photoId;
+    if (photo.uploadedId) return photo.uploadedId;
+    const form = new FormData();
+    form.set("photo", photo.blob, "photo");
+    const { photoId: uploadedId } = await upload({ data: form });
+    setPhoto({ ...photo, uploadedId });
+    return uploadedId;
+  }
 
   async function submit(next: NewsStatus) {
     if (!draft.title.trim()) return setError("Completa el título.");
@@ -85,7 +130,7 @@ export function NewsEditor({
     setSaving(true);
     setError("");
     try {
-      await save({ data: { ...draft, status: next } });
+      await save({ data: { ...draft, photoId: await photoId(), status: next } });
       await onSaved();
       onClose();
     } catch (cause) {
@@ -141,8 +186,35 @@ export function NewsEditor({
             onChange={(event) => set({ body: event.currentTarget.value })}
           />
         </label>
+        <div className="space-y-2">
+          <label className="block space-y-1">
+            <span className="font-medium">Foto (opcional)</span>
+            <Input
+              type="file"
+              accept="image/*"
+              disabled={busy}
+              className="min-h-11 py-2"
+              onChange={(event) => void choosePhoto(event.currentTarget)}
+            />
+          </label>
+          {preparing && <p role="status">Preparando la foto…</p>}
+          {photoSrc && (
+            <Button
+              type="button"
+              disabled={busy}
+              className={otherAction}
+              onClick={() => {
+                setPhoto(null);
+                set({ photoId: null });
+              }}
+            >
+              Quitar foto
+            </Button>
+          )}
+        </div>
         <p className="text-muted-foreground">
-          Las noticias son públicas: no incluyas datos personales ni información interna.
+          Las noticias son públicas: no incluyas datos personales, fotos de pacientes ni información
+          interna.
         </p>
         <label className="block space-y-1">
           <span className="font-medium">Categoría</span>
@@ -191,20 +263,20 @@ export function NewsEditor({
         )}
         <div className="flex flex-wrap gap-2">
           {status === "published" ? (
-            <Button type="submit" disabled={saving} className={mainAction}>
+            <Button type="submit" disabled={busy} className={mainAction}>
               {saving ? "Guardando…" : "Guardar cambios"}
             </Button>
           ) : (
             <>
               <Button
                 type="button"
-                disabled={saving}
+                disabled={busy}
                 className={mainAction}
                 onClick={() => void submit("published")}
               >
                 {saving ? "Guardando…" : "Publicar"}
               </Button>
-              <Button type="submit" disabled={saving} className={otherAction}>
+              <Button type="submit" disabled={busy} className={otherAction}>
                 {status === "draft" ? "Guardar borrador" : "Guardar sin publicar"}
               </Button>
             </>
@@ -212,7 +284,7 @@ export function NewsEditor({
           {post && status !== "archived" && (
             <Button
               type="button"
-              disabled={saving}
+              disabled={busy}
               className={otherAction}
               onClick={() => void submit("archived")}
             >
@@ -227,6 +299,7 @@ export function NewsEditor({
         </h2>
         <div className="flex-1 rounded-xl border border-white/70 bg-card/80 p-4 shadow-md backdrop-blur-md md:bg-card/60">
           <NewsArticleView
+            photoSrc={photoSrc}
             post={{
               ...draft,
               title: draft.title || "Título de la noticia",

@@ -5,6 +5,16 @@ import { newsSchemas } from "./news";
 
 const getService = createServerOnlyFn(async () => (await import("./news.server.db")).news);
 
+const storePhoto = createServerOnlyFn(async (value: unknown) => {
+  const { createPhotoStorage, readNewsPhoto } = await import("./news-photo.server");
+  const storage = createPhotoStorage(process.env);
+  if (!storage) throw new Error("La carga de fotos no está configurada.");
+  const photo = await readNewsPhoto(value);
+  const photoId = crypto.randomUUID();
+  await storage.put(photoId, photo);
+  return { photoId };
+});
+
 async function adminId() {
   return requireAdministrator(await currentAccessSession()).userId;
 }
@@ -25,6 +35,17 @@ export const getNewsArticle = createServerFn({ method: "GET" })
 export const getNewsAdmin = createServerFn({ method: "GET" }).handler(async () =>
   (await getService()).admin(await adminId()),
 );
+
+/** Stores a photo and returns its id, which saving the story then links to it. */
+export const uploadNewsPhoto = createServerFn({ method: "POST" })
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new Error("Elige una foto.");
+    return data;
+  })
+  .handler(async ({ data }) => {
+    await adminId();
+    return storePhoto(data.get("photo"));
+  });
 
 export const saveNewsPost = createServerFn({ method: "POST" })
   .validator((data: unknown) => newsSchemas.savePost.parse(data))

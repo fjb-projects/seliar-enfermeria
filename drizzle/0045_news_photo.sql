@@ -1,0 +1,1 @@
+ALTER TABLE "news_post" ADD COLUMN "photo_id" uuid;

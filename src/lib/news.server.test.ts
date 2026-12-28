@@ -30,6 +30,7 @@ const store: NewsStore = {
           summary: p.summary,
           body: p.body,
           important: p.important,
+          photoId: p.photoId,
           category: categories.find((c) => c.id === p.categoryId) ?? null,
           publishedAt: p.publishedAt!,
         }));
@@ -41,6 +42,8 @@ const store: NewsStore = {
       listPosts: async () => [...posts.values()],
       findPost: async (id) => posts.get(id) ?? null,
       listCategories: async () => categories,
+      findPhotoStatuses: async (photoId) =>
+        [...posts.values()].filter((p) => p.photoId === photoId).map((p) => p.status),
       unpinOthers: async (id) => {
         for (const post of posts.values()) if (post.id !== id) post.pinned = false;
       },
@@ -77,6 +80,7 @@ const story = (n: number, value: Partial<SaveNewsPost> = {}): SaveNewsPost => ({
   categoryId: null,
   important: false,
   pinned: false,
+  photoId: null,
   status: "published",
   ...value,
 });
@@ -93,6 +97,27 @@ beforeEach(() => {
     { id: OLD, name: "Vieja", color: "gray", archived: true },
   ];
   clock = new Date("2026-12-01T12:00:00Z");
+});
+
+describe("news photos", () => {
+  const PHOTO = uuid(800);
+
+  it("carries the photo to readers and lets it be removed", async () => {
+    await publish(1, { photoId: PHOTO });
+    expect((await service.front())?.lead.photoId).toBe(PHOTO);
+    await service.savePost("admin", story(1, { version: 1, photoId: null }));
+    expect((await service.front())?.lead.photoId).toBeNull();
+  });
+
+  it("is public only while a published story uses it", async () => {
+    expect(await service.photoVisibility(PHOTO)).toBeNull();
+    await publish(1, { photoId: PHOTO, status: "draft" });
+    expect(await service.photoVisibility(PHOTO)).toBe("private");
+    await service.savePost("admin", story(1, { version: 1, photoId: PHOTO }));
+    expect(await service.photoVisibility(PHOTO)).toBe("public");
+    await service.savePost("admin", story(1, { version: 2, photoId: PHOTO, status: "archived" }));
+    expect(await service.photoVisibility(PHOTO)).toBe("private");
+  });
 });
 
 describe("news for readers", () => {

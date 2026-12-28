@@ -3233,6 +3233,8 @@ export const newsPost = pgTable(
     body: text("body").notNull(),
     categoryId: uuid("category_id").references(() => newsCategory.id, { onDelete: "restrict" }),
     important: boolean("important").notNull().default(false),
+    /** Object in the photo bucket; the file itself is never in the database. */
+    photoId: uuid("photo_id"),
     /** The main story of the home; at most one, and only while published. */
     pinned: boolean("pinned").notNull().default(false),
     status: text("status").notNull(),

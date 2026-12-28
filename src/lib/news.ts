@@ -16,6 +16,9 @@ export type NewsStatus = (typeof NEWS_STATUSES)[number];
 /** Same limits as the checks of the news tables. */
 export const NEWS_LIMITS = { title: 140, subtitle: 200, summary: 300, body: 20_000, category: 30 };
 export const NEWS_PAGE_SIZE = 12;
+/** What the server accepts; the browser shrinks photos well below it. */
+export const NEWS_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const newsPhotoUrl = (photoId: string) => `/noticias/fotos/${photoId}`;
 
 export type NewsBadge = { name: string; color: NewsCategoryColor };
 /** What readers get: no author and no internal state. */
@@ -26,6 +29,7 @@ export type NewsSummary = {
   summary: string;
   important: boolean;
   category: NewsBadge | null;
+  photoId: string | null;
   publishedAt: Date;
 };
 export type NewsArticle = NewsSummary & { body: string };
@@ -41,6 +45,7 @@ export type AdminNewsPost = {
   summary: string;
   body: string;
   categoryId: string | null;
+  photoId: string | null;
   important: boolean;
   pinned: boolean;
   status: NewsStatus;
@@ -64,6 +69,7 @@ export const newsSchemas = {
       summary: text(NEWS_LIMITS.summary),
       body: text(NEWS_LIMITS.body),
       categoryId: id.nullable(),
+      photoId: id.nullable(),
       important: z.boolean(),
       pinned: z.boolean(),
       status: z.enum(NEWS_STATUSES),

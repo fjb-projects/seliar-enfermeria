@@ -1,7 +1,13 @@
 import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { getDatabase } from "../db/index.server";
 import { accountAccess, accountRoleGrant, newsCategory, newsPost, user } from "../db/schema";
-import type { AdminNewsPost, NewsArticle, NewsCategory, NewsCategoryColor } from "./news";
+import type {
+  AdminNewsPost,
+  NewsArticle,
+  NewsCategory,
+  NewsCategoryColor,
+  NewsStatus,
+} from "./news";
 import { createNewsService, type NewsStore } from "./news.server";
 
 const readerColumns = {
@@ -10,6 +16,7 @@ const readerColumns = {
   subtitle: newsPost.subtitle,
   summary: newsPost.summary,
   important: newsPost.important,
+  photoId: newsPost.photoId,
   publishedAt: newsPost.publishedAt,
   categoryName: newsCategory.name,
   categoryColor: newsCategory.color,
@@ -22,6 +29,7 @@ const adminColumns = {
   summary: newsPost.summary,
   body: newsPost.body,
   categoryId: newsPost.categoryId,
+  photoId: newsPost.photoId,
   important: newsPost.important,
   pinned: newsPost.pinned,
   status: newsPost.status,
@@ -120,6 +128,13 @@ export function createNewsStore(database?: ReturnType<typeof getDatabase>): News
               .from(newsCategory)
               .orderBy(asc(newsCategory.name));
             return rows as NewsCategory[];
+          },
+          async findPhotoStatuses(photoId) {
+            const rows = await db
+              .select({ status: newsPost.status })
+              .from(newsPost)
+              .where(eq(newsPost.photoId, photoId));
+            return rows.map((row) => row.status as NewsStatus);
           },
           async unpinOthers(id) {
             // One at a time, so two administrators fixing stories at once do not collide.
