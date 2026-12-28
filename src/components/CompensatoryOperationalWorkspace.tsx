@@ -48,6 +48,7 @@ import {
   isExpiredPendingRequest,
 } from "@/lib/compensatory-history-view";
 import { NegativeBalanceNotice } from "./NegativeBalanceNotice";
+import { PendingRequestsByMonth } from "./PendingRequestsByMonth";
 
 export type OperationalWorkspaceData = Awaited<
   ReturnType<typeof getCompensatoryOperationalWorkspace>
@@ -383,11 +384,6 @@ export function CompensatoryOperationalWorkspace({
                   {person?.name ?? request.requesterName}
                 </p>
                 <p className="text-xs text-muted-foreground">{expired ? "Sin resolución · Fecha vencida" : phases[request.phase]}</p>
-                {request.requesterEmail && (
-                  <p className="break-all text-xs text-muted-foreground">
-                    {request.requesterEmail} · Correo sin verificar
-                  </p>
-                )}
               </div>
               <p className="col-start-1 row-start-2 text-xs min-[621px]:col-start-auto min-[621px]:row-start-auto">
                 {request.requestedDate ?? request.compensatoryDate}
@@ -576,7 +572,27 @@ export function CompensatoryOperationalWorkspace({
           <h2 className="text-lg font-medium">Pendientes de decisión</h2>
           <span className="text-xs text-muted-foreground">{pending.length}</span>
         </div>
-        {!loading && requestList(pending, "No hay solicitudes pendientes de decisión.")}
+        {!loading && (
+          <PendingRequestsByMonth
+            requests={pending.map((request) => ({
+              id: request.id,
+              name:
+                staff.find((entry) => entry.id === request.staffId)?.name ?? request.requesterName,
+              requestedDate: request.requestedDate,
+              compensatoryDate: request.compensatoryDate,
+              hoursLabel:
+                request.requestedMinutes === null
+                  ? `${request.hours} h`
+                  : minutesLabel(request.requestedMinutes),
+            }))}
+            serviceDay={data?.serviceDay}
+            disabled={disabled}
+            onOpen={(id) => {
+              const request = pending.find((entry) => entry.id === id);
+              if (request) openRequest(request);
+            }}
+          />
+        )}
         {unclassified.length > 0 && (
           <Button
             type="button"
