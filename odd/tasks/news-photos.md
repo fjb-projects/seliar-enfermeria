@@ -25,4 +25,5 @@ Assumptions: one cover photo, no gallery or caption; replaced photos stay in the
 - L1 (2026-12-28, user): "si, arranca", after the plan: a button in the editor, upload to the bucket, a migration, and show it on the home, list and story; tried locally first.
 - L2 (2026-12-28): a put, signed get and delete on the user's bucket succeeded; an unsigned get of the API URL returned 400.
 - L3 (2026-12-28): RED seen first for the service, storage, serving and view tests. Full suite 1644 passed, tsc and build pass; only the known lint error in schema.ts. On a temporary PostgreSQL 18 and the real bucket: a 3000x2000 picture was published as 1600x1067 WebP, seen on panel, list and home; visitor gets 200 when published and 404 when archived; test object deleted. Migration 0045 applied to the local database.
-- Pending: independent check, push and pull request, the four variables in Vercel and migration 0045 in production before the code.
+- L4 independent read-only check (2026-12-28): no permission, secret or injection defect; unreachable-bucket messages fixed. Accepted and told to the user: an archived photo can stay cached for about an hour (S5).
+- Pending: push and pull request, the four variables in Vercel and migration 0045 in production before the code.

@@ -62,6 +62,30 @@ describe("photo storage", () => {
   });
 });
 
+describe("photo storage failures", () => {
+  const offline = async (): Promise<Response> => {
+    throw new TypeError("fetch failed");
+  };
+
+  it("explains a bucket that cannot be reached", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const storage = createPhotoStorage(env, offline)!;
+    await expect(storage.put(ID, { bytes: jpeg(), type: "image/jpeg" })).rejects.toThrow(
+      "No se pudo subir la foto.",
+    );
+    const response = await serveNewsPhoto(ID, {
+      visibility: async () => "public",
+      isAdministrator: async () => false,
+      storage,
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it("treats a malformed endpoint as not configured", () => {
+    expect(createPhotoStorage({ ...env, S3_API_URL: "no-scheme.example" })).toBeNull();
+  });
+});
+
 describe("serving a photo", () => {
   const stored = () =>
     new Response(jpeg(), { status: 200, headers: { "content-type": "image/jpeg" } });

@@ -40,9 +40,9 @@ export function createPhotoStorage(
   const secret = env["R2_ACCESS_KEY_SECRET"]?.trim();
   const bucket = env["R2_BUCKET"]?.trim();
   if (!account || !keyId || !secret || !bucket) return null;
-  const endpoint = new URL(
-    env["S3_API_URL"]?.trim() || `https://${account}.r2.cloudflarestorage.com`,
-  );
+  const address = env["S3_API_URL"]?.trim() || `https://${account}.r2.cloudflarestorage.com`;
+  if (!URL.canParse(address)) return null;
+  const endpoint = new URL(address);
 
   /** AWS signature version 4, which R2 expects. */
   function send(method: "GET" | "PUT", id: string, photo?: Photo) {
@@ -82,9 +82,9 @@ export function createPhotoStorage(
 
   return {
     async put(id, photo) {
-      const response = await send("PUT", id, photo);
-      if (!response.ok) {
-        console.error("Photo upload failed with status", response.status);
+      const response = await send("PUT", id, photo).catch(() => null);
+      if (!response?.ok) {
+        console.error("Photo upload failed with status", response?.status ?? "no answer");
         throw new Error("No se pudo subir la foto. Vuelve a intentarlo.");
       }
     },
@@ -109,9 +109,9 @@ export async function serveNewsPhoto(
   if (!storage || !z.string().uuid().safeParse(id).success) return notFound();
   const access = await visibility(id);
   if (!access || (access === "private" && !(await isAdministrator()))) return notFound();
-  const stored = await storage.get(id);
-  const type = stored.headers.get("content-type");
-  if (!stored.ok || (type !== "image/webp" && type !== "image/jpeg")) return notFound();
+  const stored = await storage.get(id).catch(() => null);
+  const type = stored?.headers.get("content-type");
+  if (!stored?.ok || (type !== "image/webp" && type !== "image/jpeg")) return notFound();
   return new Response(stored.body, {
     headers: {
       "content-type": type,
