@@ -74,7 +74,7 @@ describe("CompensatoryOperationalWorkspace", () => {
     expect(html).not.toContain(">Compensatorios</h");
     expect(html).not.toContain("Aprobar solicitud");
   });
-  it("shows public contact email as unverified in the authenticated request workspace", () => {
+  it("keeps the public contact email out of the request lists", () => {
     const initialWorkspace = {
       serviceDay: "2026-10-30",
       timeZone: "America/Argentina/Buenos_Aires",
@@ -115,8 +115,10 @@ describe("CompensatoryOperationalWorkspace", () => {
     const html = renderToStaticMarkup(
       <CompensatoryOperationalWorkspace initialStaff={[]} initialWorkspace={initialWorkspace} />,
     );
-    expect(html).toContain("contact@example.org");
-    expect(html).toContain("Correo sin verificar");
+    expect(html).toContain("Synthetic Agent");
+    expect(html).toContain("vie 30 oct");
+    expect(html).not.toContain("contact@example.org");
+    expect(html).not.toContain("Correo sin verificar");
   });
   it("retries a lost response with the exact frozen profile-promotion operation", async () => {
     const first = getRequestEmailPromotionAttempt(null, {
