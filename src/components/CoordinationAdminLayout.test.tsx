@@ -60,4 +60,34 @@ describe("coordination admin layout", () => {
     expect(html).toMatch(/href="\/coordinacion-efa"[^>]*aria-current="page"/);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
   });
+
+  it("shows how many requests await a decision, and nothing when there are none", () => {
+    const html = renderToStaticMarkup(
+      <CoordinationAdminLayout
+        active="compensatorios"
+        pendingDecisions={{ compensatorios: 5, "cambios-guardia": 0 }}
+      >
+        <p>Content</p>
+      </CoordinationAdminLayout>,
+    );
+    expect(html).toContain('aria-label="Compensatorios, 5 pendientes"');
+    expect(html).toMatch(/data-pending-count="compensatorios"[^>]*>5</);
+    expect(html).toContain('aria-label="Cambios de guardia"');
+    expect(html).not.toContain('data-pending-count="cambios-guardia"');
+    expect(html).toContain('aria-label="Abrir navegación de coordinación, 5 pendientes"');
+  });
+
+  it("adds both queues on the mobile navigation button", () => {
+    const html = renderToStaticMarkup(
+      <CoordinationAdminLayout
+        active="users"
+        pendingDecisions={{ compensatorios: 1, "cambios-guardia": 2 }}
+      >
+        <p>Content</p>
+      </CoordinationAdminLayout>,
+    );
+    expect(html).toContain('aria-label="Compensatorios, 1 pendiente"');
+    expect(html).toContain('aria-label="Cambios de guardia, 2 pendientes"');
+    expect(html).toContain('aria-label="Abrir navegación de coordinación, 3 pendientes"');
+  });
 });
