@@ -1,14 +1,16 @@
+import type { ResolutionEmailFailure, ResolutionEmailSendResult } from "./resolution-email-failure";
+
 type Notification = { id: string; recipientKind: string; decisionVersion: number; status: string };
 type SendInput = { notificationId: string; recipient: string; confirmed: true; clientOperationId: string };
 export type DecisionEmailResult =
-  | { kind: "notification"; status: string }
+  | { kind: "notification"; status: string; failure?: ResolutionEmailFailure }
   | { kind: "pending" }
   | { kind: "uncertain" };
 
 type DecisionEmailApi = {
   decide: () => Promise<unknown>;
   list: (requestId: string) => Promise<Notification[]>;
-  send: (data: SendInput) => Promise<{ status: string }>;
+  send: (data: SendInput) => Promise<ResolutionEmailSendResult>;
 };
 export type DecisionRecipient = {
   kind: "requester" | "counterpart";
@@ -38,7 +40,7 @@ async function sendNotice(
       confirmed: true,
       clientOperationId: target.notificationOperationId,
     });
-    return { kind: "notification", status: result.status };
+    return { kind: "notification", ...result };
   } catch {
     return { kind: "uncertain" };
   }

@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  resolutionEmailFailureText,
+  type ResolutionEmailSendResult,
+} from "@/lib/resolution-email-failure";
 
 export type DecisionNotification = {
   id: string;
@@ -28,7 +32,7 @@ export type CompensatoryNotificationApi = {
   }) => Promise<DecisionNotification[]>;
   reviewAndSendCompensatoryNotification: (
     input: NotificationSendAttempt,
-  ) => Promise<{ status: string }>;
+  ) => Promise<ResolutionEmailSendResult>;
 };
 
 type FrozenAttempt = NotificationSendAttempt;
@@ -106,6 +110,14 @@ export function notificationStatusPresentation(status: string) {
   }
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- exported for deterministic UI contract tests.
+export function notificationResultText(result: ResolutionEmailSendResult) {
+  const detail =
+    resolutionEmailFailureText(result) ||
+    "Esto no confirma que el destinatario haya recibido el correo.";
+  return `Estado registrado: ${result.status}. ${detail}`;
+}
+
 function errorMessage(error: unknown) {
   return error instanceof Error && error.message.trim()
     ? error.message
@@ -157,16 +169,14 @@ export function NotificationRow({
         frozen.current = attempt;
         setUncertain(true);
         setError(
-          `El estado sigue siendo ${response.status}. No se confirma la recepción. Consultá el mismo intento; esta consulta no crea un reenvío nuevo.`,
+          `El estado sigue siendo ${response.status}. No se confirma la recepción. Consultá el mismo intento; esta consulta no crea un reenvío nuevo. ${resolutionEmailFailureText(response)}`.trim(),
         );
       } else {
         frozen.current = null;
         setUncertain(false);
         setReviewing(false);
         setConfirmedReview(false);
-        setResult(
-          `Estado registrado: ${response.status}. Esto no confirma que el destinatario haya recibido el correo.`,
-        );
+        setResult(notificationResultText(response));
       }
     } catch (cause) {
       // The provider may have accepted the message before the connection failed.

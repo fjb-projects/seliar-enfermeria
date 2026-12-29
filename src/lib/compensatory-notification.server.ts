@@ -137,7 +137,10 @@ export function createCompensatoryNotificationService(store: CompensatoryNotific
           status, completedAt: await tx.databaseNow(), providerId: outcome.kind === "accepted" ? outcome.providerId : null,
         });
       });
-      return { status };
+      if (outcome.kind === "accepted") return { status };
+      const { kind: _kind, ...failure } = outcome;
+      console.warn("resolution email not accepted", { notificationId: input.notificationId, ...failure });
+      return { status, failure };
     },
   };
 }
