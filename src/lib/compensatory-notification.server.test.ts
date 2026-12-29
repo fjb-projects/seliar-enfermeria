@@ -115,6 +115,19 @@ describe("compensatory notification review and dispatch", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("returns and logs why a send was not accepted, without recipient or secrets", async () => {
+    const { service } = memory();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const send = vi.fn().mockResolvedValue({ kind: "definite_failure", reason: "provider_rejected", status: 401, code: "invalid_api_key" });
+    const result = await service.reviewAndSendCompensatoryNotification("admin", {
+      notificationId: seed.id, recipient: "ana@example.org", confirmed: true, clientOperationId: "operation-failure",
+    }, { send, configuration: { apiKey: "mock", from: "noreply@example.org" } });
+    const failure = { reason: "provider_rejected", status: 401, code: "invalid_api_key" };
+    expect(result).toEqual({ status: "failed", failure });
+    expect(warn).toHaveBeenCalledWith("resolution email not accepted", { notificationId: seed.id, ...failure });
+    warn.mockRestore();
+  });
+
   it("reuses an operation result and refuses a second operation while a send is reserved", async () => {
     const { service } = memory();
     const send = vi.fn().mockResolvedValue({ kind: "accepted", providerId: "provider-1" });

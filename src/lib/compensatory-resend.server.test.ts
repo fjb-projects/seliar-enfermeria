@@ -46,6 +46,32 @@ describe("Resend compensatory resolution transport", () => {
     expect(await sendResolutionEmail({ ...base, fetcher: network })).toEqual({ kind: "uncertain", reason: "network_error" });
   });
 
+  it("names the input that failed validation without returning its value", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const invalid = [
+      ["apiKey", { apiKey: " " }],
+      ["from", { from: '"Turnos <turnos@example.org>"' }],
+      ["to", { to: "not-an-address" }],
+      ["idempotencyKey", { idempotencyKey: "" }],
+      ["content", { content: { ...content, text: "<b>bold</b>" } }],
+    ] as const;
+    for (const [field, override] of invalid) {
+      expect(await sendResolutionEmail({ ...base, ...override, fetcher })).toEqual({ kind: "definite_failure", reason: "invalid_input", field });
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("keeps only the provider error code from a rejection", async () => {
+    const rejected = vi.fn<typeof fetch>().mockResolvedValue(response(401, { name: "invalid_api_key", message: "private data" }));
+    expect(await sendResolutionEmail({ ...base, fetcher: rejected })).toEqual({ kind: "definite_failure", reason: "provider_rejected", status: 401, code: "invalid_api_key" });
+    const limited = vi.fn<typeof fetch>().mockResolvedValue(response(429, { name: "daily_quota_exceeded" }));
+    expect(await sendResolutionEmail({ ...base, fetcher: limited })).toEqual({ kind: "definite_failure", reason: "rate_limited", code: "daily_quota_exceeded" });
+    const freeText = vi.fn<typeof fetch>().mockResolvedValue(response(403, { name: "agent@example.org is blocked" }));
+    expect(await sendResolutionEmail({ ...base, fetcher: freeText })).toEqual({ kind: "definite_failure", reason: "provider_rejected", status: 403 });
+    const notJson = vi.fn<typeof fetch>().mockResolvedValue(new Response("<html>", { status: 403 }));
+    expect(await sendResolutionEmail({ ...base, fetcher: notJson })).toEqual({ kind: "definite_failure", reason: "provider_rejected", status: 403 });
+  });
+
   it("does not treat idempotency conflicts as safe success or retryable failure", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response(409, { message: "key mismatch" }));
     expect(await sendResolutionEmail({ ...base, fetcher })).toEqual({ kind: "uncertain", reason: "provider_conflict", status: 409 });

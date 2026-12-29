@@ -4,7 +4,7 @@ import { renderResolutionEmailHtml } from "./compensatory-email-template";
 export type ResolutionEmailContent = { subject: string; text: string; heading?: string };
 export type ResolutionEmailOutcome =
   | { kind: "accepted"; providerId: string }
-  | { kind: "definite_failure"; reason: "invalid_input" | "rate_limited" | "provider_rejected"; status?: number; retryAfterSeconds?: number }
+  | { kind: "definite_failure"; reason: "invalid_input" | "rate_limited" | "provider_rejected"; status?: number; retryAfterSeconds?: number; field?: ResolutionEmailInputField; code?: string }
   | { kind: "uncertain"; reason: "network_error" | "provider_server_error" | "provider_conflict" | "invalid_provider_response"; status?: number };
 
 export type SendResolutionEmailInput = {
@@ -23,19 +23,33 @@ function validEmailAddress(value: string): boolean {
   return address.length <= 320 && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(address);
 }
 
-function isValidInput(input: SendResolutionEmailInput): boolean {
-  return Boolean(
-    input.apiKey.trim() && input.apiKey.length <= 4096 &&
-    input.from.length <= 400 && !/[\r\n]/.test(input.from) && validEmailAddress(input.from) &&
-    input.to.length <= 320 && !/[\r\n]/.test(input.to) && validEmailAddress(input.to) &&
-    input.idempotencyKey.length > 0 && input.idempotencyKey.length <= 256 && !/[\r\n]/.test(input.idempotencyKey) &&
-    input.content.subject.trim() && input.content.subject.length <= 200 && !/[\r\n<>]/.test(input.content.subject) &&
-    input.content.text.trim() && input.content.text.length <= 20_000 && !/<\/?[a-z][^>]*>/i.test(input.content.text),
-  );
+export type ResolutionEmailInputField = "apiKey" | "from" | "to" | "idempotencyKey" | "content";
+
+function invalidInputField(input: SendResolutionEmailInput): ResolutionEmailInputField | null {
+  if (!input.apiKey.trim() || input.apiKey.length > 4096) return "apiKey";
+  if (input.from.length > 400 || /[\r\n]/.test(input.from) || !validEmailAddress(input.from)) return "from";
+  if (input.to.length > 320 || /[\r\n]/.test(input.to) || !validEmailAddress(input.to)) return "to";
+  if (!input.idempotencyKey || input.idempotencyKey.length > 256 || /[\r\n]/.test(input.idempotencyKey)) return "idempotencyKey";
+  const { subject, text } = input.content;
+  if (!subject.trim() || subject.length > 200 || /[\r\n<>]/.test(subject)) return "content";
+  if (!text.trim() || text.length > 20_000 || /<\/?[a-z][^>]*>/i.test(text)) return "content";
+  return null;
+}
+
+/** Keeps only Resend's machine error name; its message can carry addresses. */
+async function providerErrorCode(response: Response): Promise<{ code?: string }> {
+  try {
+    const body: unknown = await response.json();
+    const name = typeof body === "object" && body !== null && "name" in body ? body.name : null;
+    return typeof name === "string" && /^[a-z_]{1,60}$/.test(name) ? { code: name } : {};
+  } catch {
+    return {};
+  }
 }
 
 export async function sendResolutionEmail(input: SendResolutionEmailInput): Promise<ResolutionEmailOutcome> {
-  if (!isValidInput(input)) return { kind: "definite_failure", reason: "invalid_input" };
+  const field = invalidInputField(input);
+  if (field) return { kind: "definite_failure", reason: "invalid_input", field };
 
   let response: Response;
   try {
@@ -56,13 +70,13 @@ export async function sendResolutionEmail(input: SendResolutionEmailInput): Prom
   if (response.status === 429) {
     const raw = response.headers.get("retry-after");
     const parsed = raw ? Number(raw) : NaN;
-    return { kind: "definite_failure", reason: "rate_limited", ...(Number.isFinite(parsed) && parsed >= 0 ? { retryAfterSeconds: parsed } : {}) };
+    return { kind: "definite_failure", reason: "rate_limited", ...(Number.isFinite(parsed) && parsed >= 0 ? { retryAfterSeconds: parsed } : {}), ...(await providerErrorCode(response)) };
   }
   // A concurrent idempotency request can still be processing at the provider.
   // Never classify a 409 as safe to replace with a fresh operation.
   if (response.status === 409) return { kind: "uncertain", reason: "provider_conflict", status: 409 };
   if (response.status >= 500) return { kind: "uncertain", reason: "provider_server_error", status: response.status };
-  if (!response.ok) return { kind: "definite_failure", reason: "provider_rejected", status: response.status };
+  if (!response.ok) return { kind: "definite_failure", reason: "provider_rejected", status: response.status, ...(await providerErrorCode(response)) };
 
   let body: unknown;
   try {
