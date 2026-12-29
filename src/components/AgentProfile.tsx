@@ -1,4 +1,7 @@
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DegreeBadge } from "@/components/DegreeBadge";
 import { OperationalBadge } from "@/components/OperationalBadge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,6 +11,7 @@ import {
 } from "@/components/CompensatoryHistoryPanel";
 import { formatHistoryHours } from "@/lib/compensatory-history-view";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
+import { cn } from "@/lib/utils";
 
 function fields(staff: StaffView): [string, string | null | undefined][] {
   return [
@@ -33,6 +37,8 @@ export function AgentProfile({
   onSaved,
   back,
   actions,
+  summary,
+  novelties,
   shiftChanges,
   replacement,
   access,
@@ -42,10 +48,13 @@ export function AgentProfile({
   onSaved?: () => void | Promise<void>;
   back?: React.ReactNode;
   actions?: React.ReactNode;
+  summary?: React.ReactNode;
+  novelties?: React.ReactNode;
   shiftChanges?: React.ReactNode;
   replacement?: React.ReactNode;
   access?: React.ReactNode;
 }) {
+  const [showData, setShowData] = useState(false);
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center gap-2">
@@ -58,7 +67,28 @@ export function AgentProfile({
       </header>
 
       <section aria-label="Datos del agente">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-card p-3 text-sm @2xl/main:grid-cols-3 @4xl/main:grid-cols-5">
+        {/* On a phone the data is folded so the activity is the first thing on screen. */}
+        <Button
+          type="button"
+          variant="ghost"
+          className="-ml-3 min-h-11 @2xl/main:hidden"
+          aria-expanded={showData}
+          aria-controls="agent-data"
+          onClick={() => setShowData((shown) => !shown)}
+        >
+          {showData ? "Ocultar datos" : "Ver datos"}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn("transition-transform", showData && "rotate-180")}
+          />
+        </Button>
+        <dl
+          id="agent-data"
+          className={cn(
+            "grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-card p-3 text-sm @2xl/main:grid @2xl/main:grid-cols-3 @4xl/main:grid-cols-5",
+            showData ? "grid" : "hidden",
+          )}
+        >
           {fields(staff).map(([label, value]) => (
             <div
               key={label}
@@ -77,8 +107,18 @@ export function AgentProfile({
         </dl>
       </section>
 
-      <Tabs defaultValue="compensatory">
+      <Tabs defaultValue={summary ? "summary" : "compensatory"}>
         <TabsList className="h-auto flex-wrap">
+          {summary && (
+            <TabsTrigger value="summary" className="min-h-9">
+              Resumen
+            </TabsTrigger>
+          )}
+          {novelties && (
+            <TabsTrigger value="novelties" className="min-h-9">
+              Novedades
+            </TabsTrigger>
+          )}
           <TabsTrigger value="compensatory" className="min-h-9">
             Compensatorios
           </TabsTrigger>
@@ -98,6 +138,16 @@ export function AgentProfile({
             </TabsTrigger>
           )}
         </TabsList>
+        {summary && (
+          <TabsContent value="summary" forceMount className={panelClass}>
+            {summary}
+          </TabsContent>
+        )}
+        {novelties && (
+          <TabsContent value="novelties" forceMount className={panelClass}>
+            {novelties}
+          </TabsContent>
+        )}
         <TabsContent value="compensatory" forceMount className={panelClass}>
           <p className="text-sm text-muted-foreground tabular-nums">
             Saldo disponible:{" "}

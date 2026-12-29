@@ -3,16 +3,21 @@ import { ArrowLeft } from "lucide-react";
 import { useCallback } from "react";
 import type { AccountView } from "@/components/AccountAdminList";
 import { AgentAccessSection } from "@/components/AgentAccessSection";
+import { AgentHrNovelties } from "@/components/AgentHrNovelties";
 import { AgentProfile } from "@/components/AgentProfile";
 import { AgentReplacementHours } from "@/components/AgentReplacementHours";
 import { AgentShiftChanges } from "@/components/AgentShiftChanges";
+import { AgentTimeline } from "@/components/AgentTimeline";
 import { AgentToolDialog } from "@/components/AgentToolDialog";
 import { Button } from "@/components/ui/button";
 import { listAccounts } from "@/lib/accounts.functions";
 import { agentShiftChanges } from "@/lib/agent-shift-changes";
+import { TIMELINE_PAGE } from "@/lib/agent-timeline";
+import { getAgentTimeline } from "@/lib/agent-timeline.functions";
 import { listCompensatoryStaff } from "@/lib/compensatory-bank.functions";
 import { listCompensatoryRequests } from "@/lib/compensatory-requests.functions";
 import { isReplacement } from "@/lib/compensatory-revista";
+import { getStaffHrNovelties } from "@/lib/hr-novelties.functions";
 import { getAgentReplacementHours } from "@/lib/replacement-hours.functions";
 import { getShiftChangeWorkspace } from "@/lib/shift-change-coordination.functions";
 import { listStaffAccountLinks } from "@/lib/staff-account-link.functions";
@@ -37,6 +42,14 @@ export const Route = createFileRoute("/admin-usuarios/$agentId")({
       replacement: staff
         ? await getAgentReplacementHours({ data: { staffId: staff.id } }).catch(() => null)
         : null,
+      timeline: staff
+        ? await getAgentTimeline({ data: { staffId: staff.id, limit: TIMELINE_PAGE } }).catch(
+            () => null,
+          )
+        : null,
+      novelties: staff
+        ? await getStaffHrNovelties({ data: { staffId: staff.id } }).catch(() => null)
+        : null,
     };
   },
   component: AgentPage,
@@ -44,8 +57,17 @@ export const Route = createFileRoute("/admin-usuarios/$agentId")({
 
 function AgentPage() {
   const { session } = Route.useRouteContext();
-  const { agents, staff, requests, shiftChanges, replacement, accounts, links } =
-    Route.useLoaderData();
+  const {
+    agents,
+    staff,
+    requests,
+    shiftChanges,
+    replacement,
+    timeline,
+    novelties,
+    accounts,
+    links,
+  } = Route.useLoaderData();
   const router = useRouter();
   const refresh = useCallback(() => void router.invalidate(), [router]);
   const back = (
@@ -64,6 +86,14 @@ function AgentPage() {
           staff={staff}
           requests={requests}
           onSaved={refresh}
+          summary={<AgentTimeline staffId={staff.id} initial={timeline} />}
+          novelties={
+            <AgentHrNovelties
+              agent={staff}
+              data={novelties}
+              onSaved={() => router.invalidate({ sync: true })}
+            />
+          }
           shiftChanges={<AgentShiftChanges staffId={staff.id} data={shiftChanges} />}
           replacement={
             // The record stays visible if the agent stops being a reemplazante.
