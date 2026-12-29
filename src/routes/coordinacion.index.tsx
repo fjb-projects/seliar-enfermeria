@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Banknote,
   CalendarDays,
+  ClipboardList,
   Newspaper,
   UsersRound,
 } from "lucide-react";
@@ -55,6 +56,25 @@ function CoordinationHome() {
             <CardContent>
               <span className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
                 Abrir parte diario <ArrowRight aria-hidden="true" className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+        </a>
+        <a
+          href="/coordinacion/novedades-rrhh"
+          className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Card className="h-full transition-colors group-hover:border-primary/50">
+            <CardHeader>
+              <ClipboardList aria-hidden="true" className="size-5 text-primary" />
+              <CardTitle>Novedades para RRHH</CardTitle>
+              <CardDescription>
+                Carga licencias y artículos de los agentes y prepara el parte para RRHH.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <span className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
+                Abrir novedades <ArrowRight aria-hidden="true" className="size-4" />
               </span>
             </CardContent>
           </Card>

@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { AgentPhoneActions } from "@/components/AgentPhoneActions";
 import { Badge } from "@/components/ui/badge";
 import { DegreeBadge } from "@/components/DegreeBadge";
 import { Input } from "@/components/ui/input";
 import { OperationalBadge } from "@/components/OperationalBadge";
 import { operationalCondition, type OperationalCondition } from "@/lib/agent-condition";
 import { hasNursingDegree } from "@/lib/agent-registration";
+import { contactPhone } from "@/lib/contact-phone";
 import { formatHistoryHours } from "@/lib/compensatory-history-view";
 import { isReplacement, revistaKey } from "@/lib/compensatory-revista";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
@@ -69,7 +71,7 @@ const selectClass =
 
 // Shared by the column header and every row so values line up on wide containers.
 const columns =
-  "@3xl/main:grid @3xl/main:grid-cols-[minmax(0,2fr)_6rem_6rem_minmax(0,1.5fr)_6rem_1rem] @3xl/main:items-center @3xl/main:gap-3";
+  "@4xl/main:grid @4xl/main:grid-cols-[minmax(0,2fr)_5.5rem_5.5rem_13rem_minmax(0,1.3fr)_6rem_1rem] @4xl/main:items-center @4xl/main:gap-3";
 
 export function AgentDirectory({
   agents,
@@ -186,20 +188,28 @@ export function AgentDirectory({
             <span>Agente</span>
             <span>DNI</span>
             <span>Matrícula</span>
+            <span>Teléfono</span>
             <span>{showsReplacements ? "Situación y última guardia" : "Función y lugar"}</span>
             <span className="text-right">{showsReplacements ? "Para cubrir" : "Saldo"}</span>
           </div>
           <ul className="divide-y">
-            {visible.map((agent) => (
-              <li key={agent.id}>
-                <Link
-                  to="/admin-usuarios/$agentId"
-                  params={{ agentId: agent.id }}
-                  className={`flex min-h-12 items-center gap-3 px-3 py-1.5 text-sm hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${columns}`}
+            {visible.map((agent) => {
+              const phone = contactPhone(agent.contactPhone);
+              return (
+                <li
+                  key={agent.id}
+                  className={`relative flex min-h-12 gap-3 px-3 py-2 text-sm hover:bg-muted/50 @4xl/main:py-1.5 ${columns}`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                      {agent.name}
+                      {/* The link covers the row; the phone actions sit above it. */}
+                      <Link
+                        to="/admin-usuarios/$agentId"
+                        params={{ agentId: agent.id }}
+                        className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+                      >
+                        {agent.name}
+                      </Link>
                       <DegreeBadge registrationNumber={agent.registrationNumber} />
                       <OperationalBadge status={agent.operationalStatus} />
                       {!agent.isActive && <Badge variant="secondary">Inactivo</Badge>}
@@ -214,37 +224,56 @@ export function AgentDirectory({
                         </Badge>
                       )}
                     </span>
-                    <span className="block truncate text-muted-foreground @3xl/main:hidden">
+                    <span className="block truncate text-muted-foreground @4xl/main:hidden">
                       {showsReplacements
                         ? replacementText(agent)
                         : [`DNI ${agent.dni}`, agent.jobRole, agent.workplace]
                             .filter(Boolean)
                             .join(" · ")}
                     </span>
+                    {phone && (
+                      <span className="relative z-10 mt-1.5 block w-fit @4xl/main:hidden">
+                        <AgentPhoneActions name={agent.name} phone={phone} />
+                      </span>
+                    )}
                   </span>
-                  <span className="hidden tabular-nums @3xl/main:block">{agent.dni}</span>
-                  <span className="hidden truncate tabular-nums @3xl/main:block">
+                  <span className="hidden tabular-nums @4xl/main:block">{agent.dni}</span>
+                  <span className="hidden truncate tabular-nums @4xl/main:block">
                     {agent.registrationNumber ?? "—"}
                   </span>
-                  <span className="hidden truncate text-muted-foreground @3xl/main:block">
+                  <span className="relative z-10 hidden @4xl/main:block">
+                    {phone ? <AgentPhoneActions name={agent.name} phone={phone} /> : "—"}
+                  </span>
+                  <span className="hidden truncate text-muted-foreground @4xl/main:block">
                     {(showsReplacements
                       ? replacementText(agent)
                       : [agent.jobRole, agent.workplace].filter(Boolean).join(" · ")) || "—"}
                   </span>
-                  <span className="whitespace-nowrap text-right tabular-nums">
-                    <span className="sr-only">
-                      {showsReplacements ? "Horas para cubrir: " : "Saldo compensatorio: "}
+                  <span className="flex shrink-0 flex-col items-end justify-between gap-1 @4xl/main:contents">
+                    <span className="whitespace-nowrap text-right tabular-nums">
+                      <span className="sr-only">
+                        {showsReplacements ? "Horas para cubrir: " : "Saldo compensatorio: "}
+                      </span>
+                      {!showsReplacements
+                        ? formatHistoryHours(agent.balanceMinutes)
+                        : replacementHours
+                          ? formatHistoryHours(replacementHours[agent.id]?.balanceMinutes ?? 0)
+                          : "—"}
                     </span>
-                    {!showsReplacements
-                      ? formatHistoryHours(agent.balanceMinutes)
-                      : replacementHours
-                        ? formatHistoryHours(replacementHours[agent.id]?.balanceMinutes ?? 0)
-                        : "—"}
+                    <span
+                      aria-hidden="true"
+                      className="flex min-h-9 items-center rounded-md border bg-card px-3 font-medium text-primary @4xl/main:hidden"
+                    >
+                      Ver agente
+                    </span>
                   </span>
-                  <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="hidden size-4 text-muted-foreground @4xl/main:block"
+                  />
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

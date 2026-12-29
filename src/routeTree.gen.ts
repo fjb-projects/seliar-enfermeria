@@ -31,6 +31,7 @@ import { Route as CoordinacionIndexRouteImport } from './routes/coordinacion.ind
 import { Route as CoordinacionCambiosGuardiaRouteImport } from './routes/coordinacion.cambios-guardia'
 import { Route as CoordinacionCompensatoriosRouteImport } from './routes/coordinacion.compensatorios'
 import { Route as CoordinacionNoticiasRouteImport } from './routes/coordinacion.noticias'
+import { Route as CoordinacionNovedadesRrhhRouteImport } from './routes/coordinacion.novedades-rrhh'
 import { Route as CoordinacionParteDiarioRouteImport } from './routes/coordinacion.parte-diario'
 import { Route as NoticiasIndexRouteImport } from './routes/noticias.index'
 import { Route as NoticiasNewsIdRouteImport } from './routes/noticias.$newsId'
@@ -148,6 +149,12 @@ const CoordinacionNoticiasRoute = CoordinacionNoticiasRouteImport.update({
   path: '/noticias',
   getParentRoute: () => CoordinacionRoute,
 } as any)
+const CoordinacionNovedadesRrhhRoute =
+  CoordinacionNovedadesRrhhRouteImport.update({
+    id: '/novedades-rrhh',
+    path: '/novedades-rrhh',
+    getParentRoute: () => CoordinacionRoute,
+  } as any)
 const CoordinacionParteDiarioRoute = CoordinacionParteDiarioRouteImport.update({
   id: '/parte-diario',
   path: '/parte-diario',
@@ -190,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/coordinacion/cambios-guardia': typeof CoordinacionCambiosGuardiaRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/coordinacion/noticias': typeof CoordinacionNoticiasRoute
+  '/coordinacion/novedades-rrhh': typeof CoordinacionNovedadesRrhhRoute
   '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/noticias/$newsId': typeof NoticiasNewsIdRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -216,6 +224,7 @@ export interface FileRoutesByTo {
   '/coordinacion/cambios-guardia': typeof CoordinacionCambiosGuardiaRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/coordinacion/noticias': typeof CoordinacionNoticiasRoute
+  '/coordinacion/novedades-rrhh': typeof CoordinacionNovedadesRrhhRoute
   '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/noticias/$newsId': typeof NoticiasNewsIdRoute
   '/admin-usuarios': typeof AdminUsuariosIndexRoute
@@ -245,6 +254,7 @@ export interface FileRoutesById {
   '/coordinacion/cambios-guardia': typeof CoordinacionCambiosGuardiaRoute
   '/coordinacion/compensatorios': typeof CoordinacionCompensatoriosRoute
   '/coordinacion/noticias': typeof CoordinacionNoticiasRoute
+  '/coordinacion/novedades-rrhh': typeof CoordinacionNovedadesRrhhRoute
   '/coordinacion/parte-diario': typeof CoordinacionParteDiarioRoute
   '/noticias/$newsId': typeof NoticiasNewsIdRoute
   '/admin-usuarios/': typeof AdminUsuariosIndexRoute
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/coordinacion/cambios-guardia'
     | '/coordinacion/compensatorios'
     | '/coordinacion/noticias'
+    | '/coordinacion/novedades-rrhh'
     | '/coordinacion/parte-diario'
     | '/noticias/$newsId'
     | '/admin-usuarios/'
@@ -301,6 +312,7 @@ export interface FileRouteTypes {
     | '/coordinacion/cambios-guardia'
     | '/coordinacion/compensatorios'
     | '/coordinacion/noticias'
+    | '/coordinacion/novedades-rrhh'
     | '/coordinacion/parte-diario'
     | '/noticias/$newsId'
     | '/admin-usuarios'
@@ -329,6 +341,7 @@ export interface FileRouteTypes {
     | '/coordinacion/cambios-guardia'
     | '/coordinacion/compensatorios'
     | '/coordinacion/noticias'
+    | '/coordinacion/novedades-rrhh'
     | '/coordinacion/parte-diario'
     | '/noticias/$newsId'
     | '/admin-usuarios/'
@@ -515,6 +528,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CoordinacionNoticiasRouteImport
       parentRoute: typeof CoordinacionRoute
     }
+    '/coordinacion/novedades-rrhh': {
+      id: '/coordinacion/novedades-rrhh'
+      path: '/novedades-rrhh'
+      fullPath: '/coordinacion/novedades-rrhh'
+      preLoaderRoute: typeof CoordinacionNovedadesRrhhRouteImport
+      parentRoute: typeof CoordinacionRoute
+    }
     '/coordinacion/parte-diario': {
       id: '/coordinacion/parte-diario'
       path: '/parte-diario'
@@ -564,6 +584,7 @@ interface CoordinacionRouteChildren {
   CoordinacionCambiosGuardiaRoute: typeof CoordinacionCambiosGuardiaRoute
   CoordinacionCompensatoriosRoute: typeof CoordinacionCompensatoriosRoute
   CoordinacionNoticiasRoute: typeof CoordinacionNoticiasRoute
+  CoordinacionNovedadesRrhhRoute: typeof CoordinacionNovedadesRrhhRoute
   CoordinacionParteDiarioRoute: typeof CoordinacionParteDiarioRoute
   CoordinacionIndexRoute: typeof CoordinacionIndexRoute
 }
@@ -572,6 +593,7 @@ const CoordinacionRouteChildren: CoordinacionRouteChildren = {
   CoordinacionCambiosGuardiaRoute: CoordinacionCambiosGuardiaRoute,
   CoordinacionCompensatoriosRoute: CoordinacionCompensatoriosRoute,
   CoordinacionNoticiasRoute: CoordinacionNoticiasRoute,
+  CoordinacionNovedadesRrhhRoute: CoordinacionNovedadesRrhhRoute,
   CoordinacionParteDiarioRoute: CoordinacionParteDiarioRoute,
   CoordinacionIndexRoute: CoordinacionIndexRoute,
 }
