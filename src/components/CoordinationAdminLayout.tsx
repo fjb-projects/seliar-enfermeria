@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   Banknote,
   CalendarDays,
+  ClipboardList,
   Menu,
   Newspaper,
   UsersRound,
@@ -28,7 +29,14 @@ import { getPendingDecisions } from "@/lib/coordination-pending.functions";
 import { cn } from "@/lib/utils";
 
 type CoordinationAdminSection =
-  "home" | "parte-diario" | "compensatorios" | "cambios-guardia" | "noticias" | "users" | "efa";
+  | "home"
+  | "parte-diario"
+  | "compensatorios"
+  | "cambios-guardia"
+  | "noticias"
+  | "novedades-rrhh"
+  | "users"
+  | "efa";
 const entries = [
   {
     href: "/admin-usuarios",
@@ -41,6 +49,12 @@ const entries = [
     label: "Parte diario",
     icon: CalendarDays,
     section: "parte-diario" as const,
+  },
+  {
+    href: "/coordinacion/novedades-rrhh",
+    label: "Novedades para RRHH",
+    icon: ClipboardList,
+    section: "novedades-rrhh" as const,
   },
   {
     href: "/coordinacion/compensatorios",

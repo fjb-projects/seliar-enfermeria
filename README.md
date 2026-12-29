@@ -27,9 +27,10 @@ Portal de gestión del personal de Enfermería SeLIAR, parte del 107 SIES de la 
 
 **Administración**
 
-- **Usuarios y accesos:** perfil de cada agente, con sus compensatorios, cambios de guardia y reemplazos.
+- **Usuarios y accesos:** perfil de cada agente, con un resumen de su actividad, novedades, compensatorios, cambios de guardia y reemplazos.
 - **Parte diario:** armado y confirmación de las guardias del mes.
 - **Compensatorios y cambios de guardia:** revisión y resolución de solicitudes.
+- **Novedades para RRHH:** licencias y artículos de los agentes, y el parte diario que se envía a Recursos Humanos.
 - **Noticias:** redacción, categorías y publicación.
 - **Coordinación EFA:** seguimiento de los móviles y sus episodios.
 
@@ -92,6 +93,7 @@ No se debe reescribir el historial ya publicado: el repositorio está sincroniza
 ## Guías
 
 - [Cambios de guardia](docs/shift-change-operations.md)
+- [Novedades para RRHH](docs/hr-novelties-operations.md)
 - [Ciclo de las solicitudes de compensatorios](docs/compensatory-lifecycle-operations.md)
 - [Banco manual de horas compensatorias](docs/compensatory-manual-bank-operations.md)
 - [Exportación de horas](docs/compensatory-export-operations.md)

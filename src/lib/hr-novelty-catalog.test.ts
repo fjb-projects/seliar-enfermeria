@@ -29,7 +29,7 @@ describe("motive search", () => {
     expect(keys("  ")).toHaveLength(HR_CATALOG.length);
   });
   it("finds a motive by everyday words, without accents", () => {
-    expect(keys("murió")).toContain("63j");
+    expect(keys("murió")).toEqual(["63j", "61"]);
     expect(keys("murio abuela")).toEqual(["63j"]);
     expect(keys("medico")[0]).toBe("pedido-medico");
   });

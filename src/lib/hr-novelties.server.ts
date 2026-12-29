@@ -114,6 +114,13 @@ export type HrWorkspace = {
   reopenable: string | null;
 };
 
+export type StaffHrRecord = {
+  novelties: StaffHrNovelty[];
+  motives: HrMotive[];
+  frequent: string[];
+  reportDate: string;
+};
+
 const matchKey = ({ name, article, clause }: NewMotive) =>
   [name, article ?? "", clause ?? ""].map(normalizeText).join("|");
 const downloadsOf = (events: readonly HrReportEvent[]) =>
@@ -142,6 +149,12 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
       findCatalogMotive(key) ?? (await tx.listMotives()).find((item) => item.key === key);
     if (!motive) throw new Error("El motivo elegido ya no existe. Elige otro.");
     return motive;
+  }
+
+  /** By use since the middle of last year. */
+  async function frequent(tx: HrNoveltiesTransaction, motives: readonly HrMotive[]) {
+    const since = `${Number(today().slice(0, 4)) - 1}-07-01`;
+    return frequentMotives(await tx.listUsedMotives(since), motives);
   }
 
   return {
@@ -176,10 +189,7 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
           upcoming: sent ? open : open.filter(({ startDate }) => startDate > reportDate),
           unconfirmed: unconfirmed?.date ?? null,
           motives,
-          frequent: frequentMotives(
-            await tx.listUsedMotives(`${Number(reportDate.slice(0, 4)) - 1}-07-01`),
-            motives,
-          ),
+          frequent: await frequent(tx, motives),
           reports: reports.map(view),
           hasMoreReports: listed.length > reportLimit,
           skipped: skippedDays(
@@ -192,13 +202,17 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
       });
     },
 
-    staff(userId: string, { staffId }: { staffId: string }): Promise<StaffHrNovelty[]> {
-      return run(userId, (tx) => tx.listStaffNovelties(staffId));
-    },
-
-    /** Motives to load a novelty from an agent's record. */
-    motives(userId: string): Promise<HrMotive[]> {
-      return run(userId, (tx) => tx.listMotives());
+    /** An agent's record and what is needed to load another novelty there. */
+    staff(userId: string, { staffId }: { staffId: string }): Promise<StaffHrRecord> {
+      return run(userId, async (tx) => {
+        const motives = await tx.listMotives();
+        return {
+          novelties: await tx.listStaffNovelties(staffId),
+          motives,
+          frequent: await frequent(tx, motives),
+          reportDate: reportDateFor(today()),
+        };
+      });
     },
 
     addMotive(userId: string, input: NewMotive): Promise<HrMotive> {

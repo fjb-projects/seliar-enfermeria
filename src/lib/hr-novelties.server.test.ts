@@ -137,7 +137,6 @@ describe("loading HR novelties", () => {
     const calls = [
       service.workspace("efa", { reportLimit: 30 }),
       service.staff("efa", { staffId: "s1" }),
-      service.motives("efa"),
       service.addMotive("efa", { name: "x", article: null, clause: null }),
       service.save("efa", input()),
       service.void("efa", { id: "n1", version: 1, reason: "x" }),

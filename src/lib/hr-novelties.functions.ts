@@ -4,7 +4,7 @@ import { requireAdministrator } from "./access";
 import { currentAccessSession } from "./auth.functions";
 import { isValidDate } from "./public-agents";
 
-export type { HrWorkspace } from "./hr-novelties.server";
+export type { HrWorkspace, StaffHrRecord } from "./hr-novelties.server";
 
 const id = z.string().uuid();
 const date = z.string().refine(isValidDate, "Fecha inválida");
@@ -60,10 +60,6 @@ export const getHrWorkspace = createServerFn({ method: "GET" })
 export const getStaffHrNovelties = createServerFn({ method: "GET" })
   .validator((data: unknown) => hrNoveltiesSchemas.staff.parse(data))
   .handler(async ({ data }) => (await getService()).staff(await adminId(), data));
-
-export const listHrMotives = createServerFn({ method: "GET" }).handler(async () =>
-  (await getService()).motives(await adminId()),
-);
 
 export const addHrMotive = createServerFn({ method: "POST" })
   .validator((data: unknown) => hrNoveltiesSchemas.motive.parse(data))

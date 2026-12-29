@@ -46,7 +46,9 @@ function CoordinationAdminPage() {
                 ? "parte-diario"
                 : pathname.startsWith("/coordinacion/noticias")
                   ? "noticias"
-                  : "home"
+                  : pathname.startsWith("/coordinacion/novedades-rrhh")
+                    ? "novedades-rrhh"
+                    : "home"
         }
       >
         <Outlet />

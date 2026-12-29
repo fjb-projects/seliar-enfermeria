@@ -108,17 +108,6 @@ export const HR_CATALOG: readonly HrCatalogMotive[] = [
     "Un día con goce de haberes por cada 10 horas de curso.",
     "Hasta 8 días hábiles por año.",
   ]),
-  motive(
-    "61",
-    null,
-    "Atención de hijos por fallecimiento del cónyuge",
-    "fallecio murio viudez viudo hijos esposa concubina duelo",
-    [
-      "Hijos menores de 3 meses: hasta que los cumplan, con un mínimo de 60 días corridos.",
-      "Hijos de hasta 6 años: 30 días corridos. De hasta 12 años: 15 días corridos.",
-      "Se toma inmediatamente después de los días por duelo.",
-    ],
-  ),
   motive("63", "a", "Nacimiento de hijo", "paternidad parto bebe nacio padre guarda", [
     "8 días corridos, para quien no usa la licencia por maternidad o guarda.",
     "Se comunica el mismo día, en las dos primeras horas de labor.",
@@ -165,6 +154,17 @@ export const HR_CATALOG: readonly HrCatalogMotive[] = [
       "Abuelos, sobrinos y nietos: 3 días laborables.",
       "Padres, hermanos e hijos políticos: 2 días laborables.",
       "Se comunica el mismo día, en las dos primeras horas de labor.",
+    ],
+  ),
+  motive(
+    "61",
+    null,
+    "Atención de hijos por fallecimiento del cónyuge",
+    "fallecio murio viudez viudo hijos esposa concubina duelo",
+    [
+      "Hijos menores de 3 meses: hasta que los cumplan, con un mínimo de 60 días corridos.",
+      "Hijos de hasta 6 años: 30 días corridos. De hasta 12 años: 15 días corridos.",
+      "Se toma inmediatamente después de los días por duelo.",
     ],
   ),
   motive("63", "k", "Concurso interno o abierto", "entrevista evaluacion postulacion cargo", [

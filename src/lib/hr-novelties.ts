@@ -80,6 +80,8 @@ export function dayAndMonth(date: string) {
 export const longHrDate = (date: string) =>
   `${weekday.format(new Date(`${date}T12:00:00Z`))} ${dayAndMonth(date)}`;
 
+export const reportTitle = (date: string) => `Parte del ${longHrDate(date)}`;
+
 export const isValidRange = (startDate: string, endDate: string | null) =>
   endDate === null || endDate > startDate;
 
@@ -209,10 +211,75 @@ export const countNovelties = (count: number) =>
 export const countDownloads = (count: number) =>
   count ? `Descargado ${count} ${count === 1 ? "vez" : "veces"}` : "Sin descargar";
 
-export function reportEmail(snapshot: Pick<HrReportSnapshot, "date" | "area" | "rows">) {
+export type ReportEmailSource = { date: string; area: string; rows: readonly unknown[] };
+export function reportEmail(snapshot: ReportEmailSource) {
   const date = displayHrDate(snapshot.date);
   return {
     subject: `Parte diario ${snapshot.area}, ${date}`,
     body: `Buenos días. Adjunto el parte diario del área ${snapshot.area} correspondiente al ${date}, con ${countNovelties(snapshot.rows.length)}.`,
   };
 }
+
+const eventTime = new Intl.DateTimeFormat("es-AR", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+/** "28/12, 08:14" */
+export const displayEventTime = (date: Date) => eventTime.format(date);
+
+export type HrReportListItem = {
+  date: string;
+  count: number;
+  status: HrReportStatus | "missed";
+  downloads: number;
+  informedIn: string | null;
+  /** Null for a day that was never downloaded. */
+  report: HrReportView | null;
+};
+
+/** Every day in one list, newest first: the current one, the stored ones and the skipped ones. */
+export function reportList(
+  reportDate: string,
+  openCount: number,
+  reports: readonly HrReportView[],
+  skipped: readonly SkippedHrDay[],
+): HrReportListItem[] {
+  const items: HrReportListItem[] = reports.map((report) => {
+    const current = report.date === reportDate;
+    return {
+      date: report.date,
+      count: current && report.status === "pending" ? openCount : report.snapshot.rows.length,
+      status: report.status === "pending" && !current ? "missed" : report.status,
+      downloads: report.events.filter(({ action }) => action === "downloaded").length,
+      informedIn: null,
+      report,
+    };
+  });
+  if (openCount && !reports.some(({ date }) => date === reportDate))
+    items.push({
+      date: reportDate,
+      count: openCount,
+      status: "pending",
+      downloads: 0,
+      informedIn: null,
+      report: null,
+    });
+  items.push(
+    ...skipped.map((day) => ({
+      ...day,
+      status: "missed" as const,
+      downloads: 0,
+      report: null,
+    })),
+  );
+  return items.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export const failure = (error: unknown) =>
+  error instanceof Error && error.message
+    ? error.message
+    : "No se pudo guardar. Vuelve a intentarlo.";

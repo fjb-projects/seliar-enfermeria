@@ -7,6 +7,8 @@ import {
   longHrDate,
   noveltyLabel,
   noveltyPeriod,
+  displayEventTime,
+  reportList,
   reportEmail,
   skippedDays,
   snapshotChanged,
@@ -166,5 +168,26 @@ describe("HR history", () => {
         [{ key: "custom:1", name: "Otro", article: null, clause: null }],
       ),
     ).toEqual(["custom:1", "14", "pedido-medico", "63j"]);
+  });
+});
+
+describe("HR report list", () => {
+  it("shows the event time in Argentina", () => {
+    expect(displayEventTime(new Date("2026-12-29T02:14:00Z"))).toBe("28/12, 23:14");
+  });
+  it("joins the current day, the stored reports and the skipped days", () => {
+    const snapshot = buildSnapshot("2026-12-26", "Resp.", [novelty({ startDate: "2026-12-26" })]);
+    const list = reportList(
+      "2026-12-28",
+      4,
+      [{ date: "2026-12-26", status: "pending", snapshot, events: [] }],
+      [{ date: "2026-12-27", count: 2, informedIn: "2026-12-28" }],
+    );
+    expect(list.map(({ date, status, count }) => [date, status, count])).toEqual([
+      ["2026-12-28", "pending", 4],
+      ["2026-12-27", "missed", 2],
+      ["2026-12-26", "missed", 1],
+    ]);
+    expect(reportList("2026-12-28", 0, [], [])).toEqual([]);
   });
 });
