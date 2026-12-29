@@ -90,6 +90,27 @@ describe("AgentDirectory", () => {
     expect(html).toContain("Inactivo");
     expect(html).toContain("3 de 3 agentes");
   });
+  it("offers call, WhatsApp and copy only for agents with a phone", () => {
+    const html = renderToStaticMarkup(
+      <AgentDirectory
+        agents={[
+          agent({ id: "p", name: "Con Prueba", contactPhone: "0342 15-5550123" }),
+          agent({}),
+        ]}
+      />,
+    );
+    // Once under the name on phones and once in the desktop column.
+    expect(html.match(/href="tel:03425550123"/g)).toHaveLength(2);
+    expect(html.match(/href="https:\/\/wa\.me\/5493425550123"/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Copiar el número de Con Prueba"/g)).toHaveLength(2);
+    expect(html).not.toContain("número de Agent");
+  });
+  it("keeps the phone actions outside the link to the agent", () => {
+    const html = renderToStaticMarkup(
+      <AgentDirectory agents={[agent({ contactPhone: "3425550123" })]} />,
+    );
+    expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*<(?:a|button)[ >]/);
+  });
   it("marks which agents have platform access", () => {
     const html = renderToStaticMarkup(
       <AgentDirectory agents={agents} access={{ a: "active", b: "disabled" }} />,
