@@ -232,7 +232,7 @@ export function AgentDirectory({
                             .join(" · ")}
                     </span>
                     {phone && (
-                      <span className="relative z-10 mt-2 block w-fit @4xl/main:hidden">
+                      <span className="relative z-10 mt-1.5 block w-fit @4xl/main:hidden">
                         <AgentPhoneActions name={agent.name} phone={phone} />
                       </span>
                     )}
@@ -262,7 +262,7 @@ export function AgentDirectory({
                     </span>
                     <span
                       aria-hidden="true"
-                      className="flex min-h-11 items-center rounded-md border bg-card px-3 font-medium text-primary @4xl/main:hidden"
+                      className="flex min-h-9 items-center rounded-md border bg-card px-3 font-medium text-primary @4xl/main:hidden"
                     >
                       Ver agente
                     </span>

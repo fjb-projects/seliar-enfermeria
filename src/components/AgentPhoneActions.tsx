@@ -2,8 +2,9 @@ import { Check, Copy, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ContactPhone } from "@/lib/contact-phone";
 
+// Small boxes on phones; the pseudo-element keeps a 44px touch area.
 const actionClass =
-  "grid size-11 place-items-center rounded-md border bg-card text-primary transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring @4xl/main:size-8 @4xl/main:border-transparent @4xl/main:bg-transparent motion-reduce:transition-none";
+  "relative grid size-9 place-items-center before:absolute before:-inset-1 @4xl/main:before:hidden rounded-md border bg-card text-primary transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring @4xl/main:size-8 @4xl/main:border-transparent @4xl/main:bg-transparent motion-reduce:transition-none";
 
 function WhatsAppIcon() {
   return (
