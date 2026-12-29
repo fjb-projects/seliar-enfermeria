@@ -41,6 +41,7 @@ import {
 } from "@/lib/compensatory-lifecycle.functions";
 import { addCompensatoryRequestEmailToProfile } from "@/lib/compensatory-request-email.functions";
 import { decideAndNotify, type DecisionEmailResult } from "@/lib/compensatory-decision-email-flow";
+import { resolutionEmailFailureText } from "@/lib/resolution-email-failure";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
 import {
   compensatoryRequestPhaseLabel,
@@ -310,12 +311,13 @@ export function CompensatoryOperationalWorkspace({
       if (kind === "decide") setDecisionSaved(true);
       if (emailResult) {
         const status = emailResult.kind === "notification" ? emailResult.status : emailResult.kind;
-        setDecisionEmailResult(
+        const failure = emailResult.kind === "notification" ? resolutionEmailFailureText(emailResult) : "";
+        const outcome =
           status === "accepted" ? "Decisión guardada. Resend aceptó el correo; esto no confirma su entrega."
             : status === "delivered" ? "Decisión guardada. El correo figura como entregado."
             : status === "uncertain" || status === "sending" ? "Decisión guardada. El resultado del correo es incierto; no lo envíes nuevamente sin revisar su estado."
-            : "Decisión guardada. El correo quedó pendiente; revisá su estado antes de intentar enviarlo."
-        );
+            : "Decisión guardada. El correo quedó pendiente; revisá su estado antes de intentar enviarlo.";
+        setDecisionEmailResult(`${outcome} ${failure}`.trim());
       }
       if (!(await refresh())) {
         setActionError(

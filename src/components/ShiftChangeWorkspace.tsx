@@ -15,6 +15,7 @@ import {
   type DecisionRecipient,
 } from "@/lib/compensatory-decision-email-flow";
 import { isValidEmail } from "@/lib/public-agents";
+import { resolutionEmailFailureText } from "@/lib/resolution-email-failure";
 import {
   addShiftChangeRequestEmailToProfile,
   cancelShiftChangeRequest,
@@ -70,7 +71,8 @@ function emailResultText(kind: DecisionRecipient["kind"], result: DecisionEmailR
       : status === "uncertain" || status === "sending"
         ? "resultado del correo incierto; no lo envíes de nuevo sin revisar su estado"
         : "el correo quedó pendiente; revisalo más abajo";
-  return `${agentLabels[kind]}: ${outcome}.`;
+  const failure = result.kind === "notification" ? resolutionEmailFailureText(result) : "";
+  return `${agentLabels[kind]}: ${outcome}. ${failure}`.trim();
 }
 
 export function ShiftChangeWorkspace({
