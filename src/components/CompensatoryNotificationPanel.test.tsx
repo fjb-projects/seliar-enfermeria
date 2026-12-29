@@ -5,6 +5,7 @@ import {
   createNotificationSendAttempt,
   freezeNotificationSendAttempt,
   notificationOutcomeMayBeUncertain,
+  notificationResultText,
   notificationStatusPresentation,
   NotificationRow,
   type CompensatoryNotificationApi,
@@ -39,6 +40,18 @@ describe("CompensatoryNotificationPanel", () => {
     expect(api.listCompensatoryNotifications).not.toHaveBeenCalled();
     expect(api.reviewAndSendCompensatoryNotification).not.toHaveBeenCalled();
     expect(html).not.toContain("notification-private-id");
+  });
+
+  it("shows why a send failed next to its recorded status", () => {
+    expect(
+      notificationResultText({
+        status: "failed",
+        failure: { reason: "invalid_input", field: "from" },
+      }),
+    ).toMatch(/^Estado registrado: failed\. .*EMAIL_FROM/);
+    expect(notificationResultText({ status: "accepted" })).toBe(
+      "Estado registrado: accepted. Esto no confirma que el destinatario haya recibido el correo.",
+    );
   });
 
   it("freezes the reviewed recipient and idempotency key for the explicit send", () => {
