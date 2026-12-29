@@ -207,10 +207,6 @@ export const HR_CATALOG: readonly HrCatalogMotive[] = [
     "Hasta 3 jornadas laborables por mes calendario.",
     "Se compensan dentro de los 30 días, o hasta 90 por razones de servicio.",
   ]),
-  motive("68", "b", "Horas compensatorias", "compensatorio horas extra compensacion franco", [
-    "Horas trabajadas fuera del horario habitual que no se pagaron como extraordinarias.",
-    "Se otorgan a pedido del agente, si el servicio lo permite.",
-  ]),
   motive(
     "69 bis",
     null,

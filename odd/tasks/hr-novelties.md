@@ -36,3 +36,5 @@ Approved mockup (private): claude.ai artifact `7d936bec-4e1c-4155-bdd1-6455b9aae
 - L7 Evidence (2026-12-29): the 47 migrations and the whole circuit (load, retry, double and simultaneous download, send, reopen, void) ran on a disposable local PostgreSQL 15 with fictional data. Screens checked at 390 and 1366 px. Tests, typecheck and build pass. RDD is off for this clone, so no native review ran.
 - L8 Pending, for the user: push and pull request, migration 0046 in production before deploying, and the questions of L6.
 - L9 Risk: item 6 (the SQL of the store and the timeline has no automated test; it was checked by hand on the local PostgreSQL). Migration 0046 only adds tables.
+- L10 (2026-12-29, answers to L6, from the user): LAO and compensatorios "no van en esa planilla"; "el decreto 1919 alcanza a todos los agentes". The compensatory hours article (68 b) left the catalog. LAO was never in it.
+- L11 (2026-12-29, separate request on the same branch): the agent list shows the phone with call, WhatsApp and copy actions; on phones only the icons, under the name, with "Ver agente" at the other end.

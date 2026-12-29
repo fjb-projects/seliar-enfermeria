@@ -20,6 +20,7 @@ because it holds health data.
   open for the next report.
 - A report downloaded on an earlier day and never marked can still be marked later.
 - Only the latest report can be reopened, and only until the next one is due.
+- Annual leave (LAO) and compensatory hours are not part of this report.
 - An informed novelty cannot be edited. It can be voided with a reason; the sent report keeps its
   copy.
 - Every download, sending and reopening is recorded with its author and time.
