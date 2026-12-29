@@ -19,11 +19,11 @@ Approved mockup (private): claude.ai artifact `7d936bec-4e1c-4155-bdd1-6455b9aae
 
 ## Tasks
 
-- [ ] T1 (S2, S3) inline: catalog, search and report rules
-- [ ] T2 (S1-S5) inline: tables, migration 0046, service and server functions
-- [ ] T3 (S6) inline: Excel file
-- [ ] T4 (S1-S5, S9, S10) inline: coordination screen and navigation
-- [ ] T5 (S7, S8) inline: agent tabs
+- [x] T1 (S2, S3) inline: catalog, search and report rules. 41b791d
+- [x] T2 (S1-S5) inline: tables, migration 0046, service and server functions. 72161af
+- [x] T3 (S6) inline: Excel file. 126a572
+- [x] T4 (S1-S5, S9, S10) inline: coordination screen and navigation. 61b4e9a
+- [x] T5 (S7, S8) inline: agent tabs. da7197a
 
 ## Log
 
@@ -33,3 +33,6 @@ Approved mockup (private): claude.ai artifact `7d936bec-4e1c-4155-bdd1-6455b9aae
 - L4 Decision: the last sent report can be reopened, to recover from an accidental tap.
 - L5 Decision: year totals count calendar days, because the decree mixes working and calendar days.
 - L6 Open, for HR: whether LAO and compensatorios belong in this sheet, and which regime covers each agent.
+- L7 Evidence (2026-12-29): the 47 migrations and the whole circuit (load, retry, double and simultaneous download, send, reopen, void) ran on a disposable local PostgreSQL 15 with fictional data. Screens checked at 390 and 1366 px. Tests, typecheck and build pass. RDD is off for this clone, so no native review ran.
+- L8 Pending, for the user: push and pull request, migration 0046 in production before deploying, and the questions of L6.
+- L9 Risk: item 6 (the SQL of the store and the timeline has no automated test; it was checked by hand on the local PostgreSQL). Migration 0046 only adds tables.
