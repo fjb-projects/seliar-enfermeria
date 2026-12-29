@@ -6,6 +6,7 @@ import type {
   StaffRecord,
 } from "../lib/compensatory-bank.server";
 import type { CompensatoryJsonValue } from "../lib/compensatory-lifecycle.server";
+import type { HrReportSnapshot } from "../lib/hr-novelties";
 import {
   boolean,
   check,
@@ -3046,10 +3047,7 @@ export const shiftChangeRequest = pgTable(
   },
   (table) => [
     unique("shift_change_request_operation_unique").on(table.clientOperationId),
-    check(
-      "shift_change_request_hash_valid",
-      sql`${table.clientPayloadHash} ~ '^[0-9a-f]{64}$'`,
-    ),
+    check("shift_change_request_hash_valid", sql`${table.clientPayloadHash} ~ '^[0-9a-f]{64}$'`),
     check(
       "shift_change_request_agents_differ",
       sql`${table.requesterStaffId} <> ${table.counterpartStaffId}`,
@@ -3266,5 +3264,148 @@ export const newsPost = pgTable(
       sql`${table.status} <> 'published' or ${table.publishedAt} is not null`,
     ),
     check("news_post_pinned_shape", sql`not ${table.pinned} or ${table.status} = 'published'`),
+  ],
+);
+
+// Absences informed to Human Resources. The catalog of articles lives in the code; only the
+// motives added by coordination are stored.
+export const hrMotive = pgTable(
+  "hr_motive",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    article: text("article"),
+    clause: text("clause"),
+    /** Normalized name, article and clause, so the same motive is not added twice. */
+    matchKey: text("match_key").notNull(),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("hr_motive_match_unique").on(table.matchKey),
+    check("hr_motive_name_valid", sql`char_length(btrim(${table.name})) between 1 and 120`),
+    check(
+      "hr_motive_reference_valid",
+      sql`(${table.article} is null or char_length(btrim(${table.article})) between 1 and 10) and (${table.clause} is null or (${table.article} is not null and char_length(btrim(${table.clause})) between 1 and 5))`,
+    ),
+  ],
+);
+
+// One report per closed day, created by its first download. `snapshot` is the last downloaded
+// content, frozen once sent; the Excel file itself is never stored.
+export const hrReport = pgTable(
+  "hr_report",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    date: text("date").notNull(),
+    status: text("status").notNull().default("pending"),
+    snapshot: jsonb("snapshot").$type<HrReportSnapshot>().notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("hr_report_date_unique").on(table.date),
+    check("hr_report_date_valid", sql`${table.date} ~ '^\\d{4}-\\d{2}-\\d{2}$'`),
+    check("hr_report_status_allowed", sql`${table.status} in ('pending', 'sent')`),
+    check("hr_report_snapshot_object", sql`jsonb_typeof(${table.snapshot}) = 'object'`),
+  ],
+);
+
+export const hrReportEvent = pgTable(
+  "hr_report_event",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    reportId: uuid("report_id")
+      .notNull()
+      .references(() => hrReport.id, { onDelete: "restrict" }),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    actorName: text("actor_name").notNull(),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("hr_report_event_report_idx").on(table.reportId, table.occurredAt),
+    check(
+      "hr_report_event_action_allowed",
+      sql`${table.action} in ('downloaded', 'sent', 'reopened')`,
+    ),
+  ],
+);
+
+export const hrNovelty = pgTable(
+  "hr_novelty",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    version: integer("version").notNull().default(1),
+    staffId: uuid("staff_id")
+      .notNull()
+      .references(() => compensatoryStaff.id, { onDelete: "restrict" }),
+    // The motive is copied so the record keeps what was informed if the catalog changes.
+    motiveKey: text("motive_key").notNull(),
+    motiveName: text("motive_name").notNull(),
+    article: text("article"),
+    clause: text("clause"),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date"),
+    note: text("note"),
+    /** Set only when the report that informs it is sent. */
+    reportId: uuid("report_id").references(() => hrReport.id, { onDelete: "restrict" }),
+    createdByUserId: text("created_by_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    voidedAt: timestamp("voided_at"),
+    voidedByName: text("voided_by_name"),
+    voidReason: text("void_reason"),
+  },
+  (table) => [
+    unique("hr_novelty_operation_unique").on(table.clientOperationId),
+    uniqueIndex("hr_novelty_same_absence_unique")
+      .on(table.staffId, table.motiveKey, table.startDate)
+      .where(sql`${table.voidedAt} is null`),
+    index("hr_novelty_start_idx").on(table.startDate),
+    index("hr_novelty_report_idx").on(table.reportId),
+    check("hr_novelty_version_positive", sql`${table.version} > 0`),
+    check(
+      "hr_novelty_dates_valid",
+      sql`${table.startDate} ~ '^\\d{4}-\\d{2}-\\d{2}$' and (${table.endDate} is null or (${table.endDate} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${table.endDate} > ${table.startDate}))`,
+    ),
+    check(
+      "hr_novelty_note_valid",
+      sql`${table.note} is null or char_length(btrim(${table.note})) between 1 and 300`,
+    ),
+    check(
+      "hr_novelty_void_shape",
+      sql`(${table.voidedAt} is null and ${table.voidedByName} is null and ${table.voidReason} is null) or (${table.voidedAt} is not null and ${table.voidedByName} is not null and ${table.voidReason} is not null and char_length(btrim(${table.voidReason})) between 1 and 300)`,
+    ),
+  ],
+);
+
+export const hrNoveltyAudit = pgTable(
+  "hr_novelty_audit",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    noveltyId: uuid("novelty_id")
+      .notNull()
+      .references(() => hrNovelty.id, { onDelete: "restrict" }),
+    action: text("action").notNull(),
+    actorUserId: text("actor_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    beforeState: jsonb("before_state").$type<Record<string, unknown> | null>(),
+    afterState: jsonb("after_state").$type<Record<string, unknown> | null>(),
+    occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("hr_novelty_audit_novelty_idx").on(table.noveltyId),
+    check(
+      "hr_novelty_audit_action_allowed",
+      sql`${table.action} in ('created', 'updated', 'voided')`,
+    ),
   ],
 );
