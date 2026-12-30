@@ -3224,6 +3224,8 @@ export const newsPost = pgTable(
   "news_post",
   {
     id: uuid("id").primaryKey(),
+    /** Readable address, set when the story is first published. */
+    slug: text("slug"),
     version: integer("version").notNull().default(1),
     title: text("title").notNull(),
     subtitle: text("subtitle").notNull(),
@@ -3250,6 +3252,7 @@ export const newsPost = pgTable(
   },
   (table) => [
     index("news_post_published_idx").on(table.status, table.publishedAt),
+    uniqueIndex("news_post_slug_unique").on(table.slug),
     uniqueIndex("news_post_one_pinned_unique")
       .on(table.pinned)
       .where(sql`${table.pinned}`),

@@ -25,6 +25,7 @@ const store: NewsStore = {
         .sort((a, b) => b.publishedAt!.getTime() - a.publishedAt!.getTime())
         .map((p): NewsArticle => ({
           id: p.id,
+          slug: p.slug,
           title: p.title,
           subtitle: p.subtitle,
           summary: p.summary,
@@ -38,7 +39,12 @@ const store: NewsStore = {
       findAdministrator: async (id) => (id === "admin" ? { name: "Ana" } : null),
       listPublished: async ({ limit, offset }) => published().slice(offset, offset + limit),
       findPinned: async () => published().find((p) => posts.get(p.id)!.pinned) ?? null,
-      findPublished: async (id) => published().find((p) => p.id === id) ?? null,
+      findPublished: async (key) =>
+        published().find((p) => ("id" in key ? p.id === key.id : p.slug === key.slug)) ?? null,
+      findSlugs: async (base) =>
+        [...posts.values()].flatMap(({ slug }) =>
+          slug && (slug === base || slug.startsWith(`${base}-`)) ? [slug] : [],
+        ),
       listPosts: async () => [...posts.values()],
       findPost: async (id) => posts.get(id) ?? null,
       listCategories: async () => categories,
@@ -126,8 +132,8 @@ describe("news for readers", () => {
     await publish(2, { status: "archived" });
     expect(await service.front()).toBeNull();
     expect(await service.page({ page: 1 })).toEqual({ posts: [], hasMore: false });
-    expect(await service.article({ id: uuid(1) })).toBeNull();
-    expect(await service.article({ id: uuid(2) })).toBeNull();
+    expect(await service.article({ ref: uuid(1) })).toBeNull();
+    expect(await service.article({ ref: uuid(2) })).toBeNull();
   });
 
   it("leads with the newest and keeps the rest newest first", async () => {
@@ -258,5 +264,36 @@ describe("news administration", () => {
         archived: false,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("story links", () => {
+  const slugs = () => [...posts.values()].map((p) => p.slug);
+
+  it("takes the link from the title when the story is first published, and keeps it", async () => {
+    await publish(1, { title: "Brindis de fin de año", status: "draft" });
+    expect(slugs()).toEqual([null]);
+    await service.savePost("admin", story(1, { version: 1, title: "Brindis fin de año" }));
+    await service.savePost("admin", story(1, { version: 2, title: "Brindis corregido" }));
+    expect(slugs()).toEqual(["brindis-fin-de-ano"]);
+  });
+
+  it("numbers repeated titles", async () => {
+    for (const n of [1, 2, 3]) await publish(n, { title: "Aviso" });
+    expect(slugs()).toEqual(["aviso", "aviso-2", "aviso-3"]);
+  });
+
+  it("does not take the address the photos use", async () => {
+    await publish(1, { title: "Fotos" });
+    expect(slugs()).toEqual(["fotos-2"]);
+  });
+
+  it("opens a published story by its link or by its old long address", async () => {
+    await publish(1, { title: "Curso de RCP" });
+    await publish(2, { title: "Borrador", status: "draft" });
+    expect((await service.article({ ref: "curso-de-rcp" }))?.id).toBe(uuid(1));
+    expect((await service.article({ ref: uuid(1) }))?.id).toBe(uuid(1));
+    expect(await service.article({ ref: "borrador" })).toBeNull();
+    expect(newsSchemas.article.safeParse({ ref: "../admin" }).success).toBe(false);
   });
 });

@@ -31,6 +31,7 @@ import { NewsAdmin, NewsEditor } from "./NewsAdmin";
 
 const post = (id: string, value: Partial<NewsSummary> = {}): NewsSummary => ({
   id,
+  slug: null,
   title: `Título ${id}`,
   subtitle: "",
   summary: "",
@@ -102,6 +103,7 @@ describe("news administration", () => {
   ];
   const saved: AdminNewsPost = {
     id: "p1",
+    slug: "curso-de-rcp",
     version: 3,
     title: "Curso de RCP",
     subtitle: "",
@@ -172,6 +174,7 @@ describe("news photos", () => {
         <NewsEditor
           post={{
             id: "p1",
+            slug: null,
             version: 1,
             title: "Curso",
             subtitle: "",
@@ -195,5 +198,43 @@ describe("news photos", () => {
     expect(editor(null)).not.toContain("Quitar foto");
     expect(editor("photo-a")).toContain("Quitar foto");
     expect(editor("photo-a")).toContain(src("photo-a"));
+  });
+});
+
+describe("news photo shapes and sharing", () => {
+  const front = {
+    lead: post("a", { photoId: "photo-a" }),
+    rest: [post("b", { photoId: "photo-b" })],
+  };
+
+  it("never crops a photo on the home", () => {
+    const images = render(<HomeNews front={front}>Gestiones</HomeNews>).match(/<img[^>]*>/g)!;
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      expect(image).toContain("object-contain");
+      expect(image).not.toContain("object-cover");
+    }
+  });
+
+  it("offers to share the main story only", () => {
+    const html = render(<HomeNews front={front}>Gestiones</HomeNews>);
+    expect(html.match(/Compartir<\/button>/g)).toHaveLength(1);
+  });
+
+  it("tells the administrator how the photo is shown", () => {
+    const html = render(
+      <NewsEditor post={null} categories={[]} onSaved={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(html).toContain("La foto se muestra completa");
+    expect(html).toContain("1080 × 1080");
+  });
+});
+
+describe("story addresses", () => {
+  it("links by the title, and by the id while a story has no link yet", () => {
+    const front = { lead: post("a", { slug: "brindis" }), rest: [post("b")] };
+    const html = render(<HomeNews front={front}>Gestiones</HomeNews>);
+    expect(html).toContain('href="/noticias/brindis"');
+    expect(html).toContain('href="/noticias/b"');
   });
 });

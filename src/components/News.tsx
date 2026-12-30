@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { NewsShare } from "@/components/NewsShare";
 import {
   formatNewsDate,
   newsPhotoUrl,
+  newsRef,
   type NewsBadge,
   type NewsCategoryColor,
   type NewsFront,
@@ -49,7 +51,7 @@ const headlineLink =
 
 function Headline({ post }: { post: NewsSummary }) {
   return (
-    <Link to="/noticias/$newsId" params={{ newsId: post.id }} className={headlineLink}>
+    <Link to="/noticias/$newsId" params={{ newsId: newsRef(post) }} className={headlineLink}>
       {post.title}
     </Link>
   );
@@ -65,16 +67,18 @@ function NewsDate({ date, className = "" }: { date: Date; className?: string }) 
 
 export function NewsLead({ post }: { post: NewsSummary }) {
   return (
-    <article className="group relative overflow-hidden rounded-2xl bg-primary text-primary-foreground">
+    // The row wraps by itself: the text sits beside a square or vertical photo and drops below a
+    // wide one, so no photo is ever cropped.
+    <article className="group relative flex flex-wrap overflow-hidden rounded-2xl bg-primary text-primary-foreground">
       {post.photoId && (
         <img
           src={newsPhotoUrl(post.photoId)}
           alt=""
           decoding="async"
-          className="aspect-video w-full object-cover md:aspect-auto md:h-72"
+          className="h-auto max-h-[70svh] w-full bg-black/20 object-contain md:max-h-[34rem] md:w-auto md:max-w-full md:grow"
         />
       )}
-      <div className="space-y-2 p-5 md:p-8">
+      <div className="min-w-0 flex-[999_1_22rem] self-center space-y-2 p-5 md:p-8">
         <NewsBadges {...post} />
         <h3 className="max-w-[24ch] text-balance break-words font-display text-[1.7rem] font-bold leading-[1.1] md:text-4xl">
           <Headline post={post} />
@@ -90,6 +94,8 @@ export function NewsLead({ post }: { post: NewsSummary }) {
           </p>
         )}
         <NewsDate date={post.publishedAt} className="pt-1 text-primary-foreground/85" />
+        {/* Above the headline's link, which covers the whole card. */}
+        <NewsShare story={post} className="relative z-10 w-fit max-w-full pt-2" />
       </div>
     </article>
   );
@@ -119,7 +125,7 @@ export function NewsList({ posts }: { posts: NewsSummary[] }) {
               alt=""
               loading="lazy"
               decoding="async"
-              className="size-20 shrink-0 rounded-lg object-cover md:h-24 md:w-36"
+              className="size-20 shrink-0 rounded-lg bg-muted object-contain md:h-24 md:w-36"
             />
           )}
         </li>
