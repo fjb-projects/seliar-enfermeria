@@ -306,6 +306,7 @@ export function NewsEditor({
             photoSrc={photoSrc}
             post={{
               ...draft,
+              slug: post?.slug ?? null,
               title: draft.title || "Título de la noticia",
               category: categories.find(({ id }) => id === draft.categoryId) ?? null,
               publishedAt: post?.publishedAt ?? new Date(),

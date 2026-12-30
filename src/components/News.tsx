@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { NewsShare } from "@/components/NewsShare";
 import {
   formatNewsDate,
   newsPhotoUrl,
+  newsRef,
   type NewsBadge,
   type NewsCategoryColor,
   type NewsFront,
@@ -49,7 +51,7 @@ const headlineLink =
 
 function Headline({ post }: { post: NewsSummary }) {
   return (
-    <Link to="/noticias/$newsId" params={{ newsId: post.id }} className={headlineLink}>
+    <Link to="/noticias/$newsId" params={{ newsId: newsRef(post) }} className={headlineLink}>
       {post.title}
     </Link>
   );
@@ -92,6 +94,8 @@ export function NewsLead({ post }: { post: NewsSummary }) {
           </p>
         )}
         <NewsDate date={post.publishedAt} className="pt-1 text-primary-foreground/85" />
+        {/* Above the headline's link, which covers the whole card. */}
+        <NewsShare story={post} className="relative z-10 w-fit max-w-full pt-2" />
       </div>
     </article>
   );

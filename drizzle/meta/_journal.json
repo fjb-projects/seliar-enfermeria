@@ -330,6 +330,13 @@
       "when": 1798550859571,
       "tag": "0046_hr_novelties",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798633834242,
+      "tag": "0047_news_slug",
+      "breakpoints": true
     }
   ]
 }

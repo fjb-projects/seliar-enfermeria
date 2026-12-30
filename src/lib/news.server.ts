@@ -1,5 +1,7 @@
+import { z } from "zod";
 import {
   NEWS_PAGE_SIZE,
+  newsSlug,
   type AdminNewsPost,
   type NewsArticle,
   type NewsCategory,
@@ -12,8 +14,11 @@ import {
 } from "./news";
 
 const FRONT_SIZE = 6;
+/** Paths already used under /noticias. */
+const RESERVED_SLUGS = ["fotos"];
 
 type PostContent = Omit<SaveNewsPost, "id" | "version">;
+type StoredContent = PostContent & { publishedAt: Date | null; slug: string | null };
 type Actor = { userId: string; name: string };
 
 export type NewsTransaction = {
@@ -22,7 +27,9 @@ export type NewsTransaction = {
   /** Published stories, newest first. */
   listPublished(range: { limit: number; offset: number }): Promise<NewsSummary[]>;
   findPinned(): Promise<NewsSummary | null>;
-  findPublished(id: string): Promise<NewsArticle | null>;
+  findPublished(key: { id: string } | { slug: string }): Promise<NewsArticle | null>;
+  /** Links already taken that are `base` or start with it; held until the transaction ends. */
+  findSlugs(base: string): Promise<string[]>;
   listPosts(): Promise<AdminNewsPost[]>;
   findPost(id: string): Promise<AdminNewsPost | null>;
   listCategories(): Promise<NewsCategory[]>;
@@ -30,18 +37,9 @@ export type NewsTransaction = {
   findPhotoStatuses(photoId: string): Promise<NewsStatus[]>;
   unpinOthers(id: string): Promise<void>;
   /** False when the id already exists. */
-  insertPost(
-    id: string,
-    post: PostContent & { publishedAt: Date | null },
-    by: Actor,
-  ): Promise<boolean>;
+  insertPost(id: string, post: StoredContent, by: Actor): Promise<boolean>;
   /** False when that version is no longer the current one. */
-  updatePost(
-    id: string,
-    version: number,
-    post: PostContent & { publishedAt: Date | null },
-    by: Actor,
-  ): Promise<boolean>;
+  updatePost(id: string, version: number, post: StoredContent, by: Actor): Promise<boolean>;
   upsertCategory(category: SaveNewsCategory): Promise<void>;
 };
 export type NewsStore = {
@@ -59,6 +57,14 @@ const contentKeys = [
   "pinned",
   "status",
 ] as const;
+
+async function freeSlug(tx: NewsTransaction, title: string) {
+  const base = newsSlug(title);
+  const taken = new Set([...RESERVED_SLUGS, ...(await tx.findSlugs(base))]);
+  let slug = base;
+  for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
+  return slug;
+}
 
 export function createNewsService(store: NewsStore, now: () => Date = () => new Date()) {
   function asAdministrator<T>(
@@ -96,8 +102,11 @@ export function createNewsService(store: NewsStore, now: () => Date = () => new 
       });
     },
 
-    article({ id }: { id: string }): Promise<NewsArticle | null> {
-      return store.transaction((tx) => tx.findPublished(id));
+    article({ ref }: { ref: string }): Promise<NewsArticle | null> {
+      const key = z.string().uuid().safeParse(ref).success
+        ? { id: ref }
+        : { slug: ref.toLowerCase() };
+      return store.transaction((tx) => tx.findPublished(key));
     },
 
     /** Public while a published story uses the photo; null when no story does. */
@@ -125,15 +134,18 @@ export function createNewsService(store: NewsStore, now: () => Date = () => new 
           const category = (await tx.listCategories()).find((c) => c.id === content.categoryId);
           if (!category || category.archived) throw new Error("Esa categoría no está disponible.");
         }
-        const post = {
-          ...content,
-          publishedAt: current?.publishedAt ?? (content.status === "published" ? now() : null),
-        };
         if (version === 0 && current) {
           // A retry of the same creation is fine; anything else would hide a change.
           if (contentKeys.every((key) => current[key] === content[key])) return;
           throw new Error("La noticia ya existe. Vuelve a abrirla para editarla.");
         }
+        const publishing = content.status === "published";
+        const post = {
+          ...content,
+          publishedAt: current?.publishedAt ?? (publishing ? now() : null),
+          // Set once, so links already sent keep working after the title is corrected.
+          slug: current?.slug ?? (publishing ? await freeSlug(tx, content.title) : null),
+        };
         if (content.pinned) await tx.unpinOthers(id);
         const saved =
           version === 0

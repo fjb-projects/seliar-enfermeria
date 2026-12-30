@@ -17,3 +17,14 @@ it("adds the photo as one optional column", () => {
   );
   expect(migration.trim()).toBe('ALTER TABLE "news_post" ADD COLUMN "photo_id" uuid;');
 });
+
+it("adds the story link as one optional, unique column and fills the published ones", () => {
+  const migration = readFileSync(
+    new URL("../../drizzle/0047_news_slug.sql", import.meta.url),
+    "utf8",
+  );
+  expect(migration).toContain('ALTER TABLE "news_post" ADD COLUMN "slug" text;');
+  expect(migration).toContain('CREATE UNIQUE INDEX "news_post_slug_unique"');
+  expect(migration).toContain("published_at IS NOT NULL");
+  expect(migration).not.toMatch(/\b(DROP|TRUNCATE|DELETE FROM)\b/);
+});

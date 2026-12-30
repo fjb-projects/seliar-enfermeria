@@ -21,9 +21,30 @@ export const NEWS_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 export const newsPhotoUrl = (photoId: string) => `/noticias/fotos/${photoId}`;
 
 export type NewsBadge = { name: string; color: NewsCategoryColor };
+const SLUG_MAX = 80;
+/** The readable end of a story's address, made of whole words of its title. */
+export function newsSlug(title: string) {
+  const words =
+    title
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? [];
+  let slug = "";
+  for (const word of words) {
+    const next = slug ? `${slug}-${word}` : word;
+    if (next.length > SLUG_MAX) break;
+    slug = next;
+  }
+  return slug || words[0]?.slice(0, SLUG_MAX) || "noticia";
+}
+/** How a story is addressed; one that has no link yet goes by its id. */
+export const newsRef = (post: { id: string; slug: string | null }) => post.slug ?? post.id;
+
 /** What readers get: no author and no internal state. */
 export type NewsSummary = {
   id: string;
+  slug: string | null;
   title: string;
   subtitle: string;
   summary: string;
@@ -39,6 +60,7 @@ export type NewsPage = { posts: NewsSummary[]; hasMore: boolean };
 export type NewsCategory = NewsBadge & { id: string; archived: boolean };
 export type AdminNewsPost = {
   id: string;
+  slug: string | null;
   version: number;
   title: string;
   subtitle: string;
@@ -58,7 +80,15 @@ const id = z.string().uuid();
 const text = (max: number) => z.string().trim().max(max);
 export const newsSchemas = {
   page: z.object({ page: z.number().int().min(1).max(1000) }).strict(),
-  article: z.object({ id }).strict(),
+  /** A story's link, or its id. */
+  article: z
+    .object({
+      ref: z
+        .string()
+        .max(100)
+        .regex(/^[a-z0-9-]+$/i),
+    })
+    .strict(),
   savePost: z
     .object({
       id,

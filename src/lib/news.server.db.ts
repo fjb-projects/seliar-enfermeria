@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, like, ne, or, sql } from "drizzle-orm";
 import { getDatabase } from "../db/index.server";
 import { accountAccess, accountRoleGrant, newsCategory, newsPost, user } from "../db/schema";
 import type {
@@ -12,6 +12,7 @@ import { createNewsService, type NewsStore } from "./news.server";
 
 const readerColumns = {
   id: newsPost.id,
+  slug: newsPost.slug,
   title: newsPost.title,
   subtitle: newsPost.subtitle,
   summary: newsPost.summary,
@@ -23,6 +24,7 @@ const readerColumns = {
 };
 const adminColumns = {
   id: newsPost.id,
+  slug: newsPost.slug,
   version: newsPost.version,
   title: newsPost.title,
   subtitle: newsPost.subtitle,
@@ -93,14 +95,25 @@ export function createNewsStore(database?: ReturnType<typeof getDatabase>): News
               .limit(1);
             return rows[0] ? toReader(rows[0]) : null;
           },
-          async findPublished(id) {
+          async findPublished(key) {
             const rows = await db
               .select({ ...readerColumns, body: newsPost.body })
               .from(newsPost)
               .leftJoin(newsCategory, eq(newsCategory.id, newsPost.categoryId))
-              .where(and(published, eq(newsPost.id, id)))
+              .where(
+                and(published, "id" in key ? eq(newsPost.id, key.id) : eq(newsPost.slug, key.slug)),
+              )
               .limit(1);
             return rows[0] ? (toReader(rows[0]) as NewsArticle) : null;
+          },
+          async findSlugs(base) {
+            // One publication at a time, so two equal titles cannot take the same link.
+            await db.execute(sql`select pg_advisory_xact_lock(hashtext('news_post_slug'))`);
+            const rows = await db
+              .select({ slug: newsPost.slug })
+              .from(newsPost)
+              .where(or(eq(newsPost.slug, base), like(newsPost.slug, `${base}-%`)));
+            return rows.map((row) => row.slug!);
           },
           async listPosts() {
             const rows = await db

@@ -1,24 +1,30 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequestUrl } from "@tanstack/react-start/server";
 import { ArrowLeft } from "lucide-react";
-import { z } from "zod";
 import { NewsArticleView } from "@/components/News";
+import { NewsShare } from "@/components/NewsShare";
 import { WorkflowHeader } from "@/components/WorkflowHeader";
 import { WorkflowShell } from "@/components/WorkflowShell";
+import { newsSchemas } from "@/lib/news";
+import { newsStoryMeta } from "@/lib/news-share";
 import { getNewsArticle } from "@/lib/news.functions";
+
+/** Link previews need whole addresses, also when the page is drawn on the server. */
+const siteOrigin = createIsomorphicFn()
+  .server(() => getRequestUrl().origin)
+  .client(() => window.location.origin);
 
 export const Route = createFileRoute("/noticias/$newsId")({
   loader: async ({ params }) => {
-    if (!z.string().uuid().safeParse(params.newsId).success) throw notFound();
-    const post = await getNewsArticle({ data: { id: params.newsId } });
+    // The story's link; older links carry its id.
+    const data = { ref: params.newsId };
+    if (!newsSchemas.article.safeParse(data).success) throw notFound();
+    const post = await getNewsArticle({ data });
     if (!post) throw notFound();
-    return post;
+    return { post, origin: siteOrigin() };
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: `${loaderData?.title ?? "Noticia"} · SeLIAR Enfermería` },
-      ...(loaderData?.summary ? [{ name: "description", content: loaderData.summary }] : []),
-    ],
-  }),
+  head: ({ loaderData }) => ({ meta: newsStoryMeta(loaderData?.post, loaderData?.origin ?? "") }),
   notFoundComponent: () => (
     <NewsShell>
       <p>Esta noticia no existe o ya no está publicada.</p>
@@ -56,9 +62,11 @@ function NewsShell({ children }: { children: React.ReactNode }) {
 }
 
 function NewsArticlePage() {
+  const { post } = Route.useLoaderData();
   return (
     <NewsShell>
-      <NewsArticleView post={Route.useLoaderData()} />
+      <NewsArticleView post={post} />
+      <NewsShare story={post} />
     </NewsShell>
   );
 }
