@@ -197,3 +197,27 @@ describe("news photos", () => {
     expect(editor("photo-a")).toContain(src("photo-a"));
   });
 });
+
+describe("news photo shapes", () => {
+  const front = {
+    lead: post("a", { photoId: "photo-a" }),
+    rest: [post("b", { photoId: "photo-b" })],
+  };
+
+  it("never crops a photo on the home", () => {
+    const images = render(<HomeNews front={front}>Gestiones</HomeNews>).match(/<img[^>]*>/g)!;
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      expect(image).toContain("object-contain");
+      expect(image).not.toContain("object-cover");
+    }
+  });
+
+  it("tells the administrator how the photo is shown", () => {
+    const html = render(
+      <NewsEditor post={null} categories={[]} onSaved={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(html).toContain("La foto se muestra completa");
+    expect(html).toContain("1080 × 1080");
+  });
+});

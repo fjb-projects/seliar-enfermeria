@@ -192,11 +192,15 @@ export function NewsEditor({
             <Input
               type="file"
               accept="image/*"
+              aria-describedby="news-photo-hint"
               disabled={busy}
               className="min-h-11 py-2"
               onChange={(event) => void choosePhoto(event.currentTarget)}
             />
           </label>
+          <p id="news-photo-hint" className="text-muted-foreground">
+            La foto se muestra completa, sin recortes. Ideal: 1080 × 1080 o 1080 × 1350 píxeles.
+          </p>
           {preparing && <p role="status">Preparando la foto…</p>}
           {photoSrc && (
             <Button
