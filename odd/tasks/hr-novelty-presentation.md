@@ -11,8 +11,8 @@ Branch `feat/hr-novelty-scheduling` from `main` (e700231). Delivery: ask-on-risk
 
 ## Tasks
 
-- T1 (S1, S2, S4): columns, domain rules and service. Inline.
-- T2 (S1-S3): dialog, RRHH screen and agent history. Inline.
+- T1 (S1, S2, S4): columns, domain rules and service. Inline. Done, e2281ab.
+- T2 (S1-S3): dialog, RRHH screen and agent history. Inline. Done, e2281ab.
 
 ## Log
 
