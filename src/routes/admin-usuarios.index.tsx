@@ -47,7 +47,7 @@ function AgentsPage() {
     ]),
   );
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 max-md:rounded-xl max-md:bg-background max-md:p-3">
       <h2 className="text-xl font-semibold">Agentes y accesos</h2>
       <Tabs defaultValue="agents">
         <TabsList className="h-auto flex-wrap">
