@@ -475,7 +475,7 @@ export function CompensatoryOperationalWorkspace({
   return (
     <div
       data-operational-workspace
-      className={`min-w-0 space-y-3 ${COMPENSATORY_WORKSPACE_DOCK_RESERVE_CLASS}`}
+      className={`min-w-0 space-y-3 max-md:rounded-xl max-md:bg-background max-md:px-3 max-md:pt-3 min-[621px]:max-md:pb-3 ${COMPENSATORY_WORKSPACE_DOCK_RESERVE_CLASS}`}
     >
       <div className="flex min-w-0 items-center gap-2">
         <CompensatoryWorkspaceTabs
@@ -557,24 +557,25 @@ export function CompensatoryOperationalWorkspace({
             setTab("history");
           }}
         />
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="text-lg font-medium max-[620px]:text-base">
+            Pendientes de decisión
+            <span className="text-muted-foreground tabular-nums"> · {pending.length}</span>
+          </h2>
+          <p className="ml-auto text-sm text-muted-foreground max-[620px]:hidden">
             Registrar un pedido recibido por otro medio.
           </p>
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="min-h-11 bg-card shadow-none hover:bg-muted max-[620px]:ml-auto max-[620px]:px-3"
             disabled={disabled || !staff.some((person) => person.isActive)}
             onClick={() => setTool("adminRequest")}
           >
             <FilePlus2 className="mr-2 size-4" aria-hidden="true" />
-            Cargar solicitud
+            <span className="min-[621px]:hidden">Cargar</span>
+            <span className="max-[620px]:hidden">Cargar solicitud</span>
           </Button>
-        </div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-medium">Pendientes de decisión</h2>
-          <span className="text-xs text-muted-foreground">{pending.length}</span>
         </div>
         {!loading && (
           <PendingRequestsByMonth
@@ -644,7 +645,7 @@ export function CompensatoryOperationalWorkspace({
           </>
         )}
       </CompensatoryWorkspaceTabPanel>
-      <div className="flex flex-wrap gap-2 border-t pt-3 min-[621px]:hidden">
+      <div className="grid grid-cols-2 gap-2 border-t pt-3 min-[621px]:hidden">
         <Button type="button" variant="outline" className="min-h-11 bg-card shadow-none hover:bg-muted" disabled={disabled} onClick={() => setTool("export")}>
           <Download className="mr-2 size-4" aria-hidden="true" />
           Exportar horas
