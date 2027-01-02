@@ -8,7 +8,7 @@ import {
   type RosterEntryKind,
 } from "./compensatory-daily-ledger";
 import { buildClosingReason } from "./daily-roster-closing";
-import { compareUnits } from "./daily-roster-draft";
+import { compareUnits, rosterEndsAt } from "./daily-roster-draft";
 import { buildRosterNotices, type RosterNotice } from "./daily-roster-notices";
 import { addOperationalDays, getOperationalDate } from "./efa-staffing-plan.date";
 
@@ -290,11 +290,9 @@ const datesReachedByActivities = (...activities: (ActivityRecord | null)[]) =>
     activity ? [activity.date, addOperationalDays(activity.date, 1)] : [],
   );
 
-/** True once the last guard of the date has ended, in Argentina time (UTC-3, no DST). */
+/** True once the last guard of the date has ended. */
 export function hasRosterEnded(date: string, entries: RosterEntry[], now: Date): boolean {
-  const ends = entries.flatMap((entry) => (entry.endMinute === null ? [] : [entry.endMinute]));
-  const end = Date.parse(`${date}T00:00:00.000-03:00`) + Math.max(...ends, 0) * 60_000;
-  return now.getTime() >= (ends.length ? end : end + DAY * 60_000);
+  return now.getTime() >= rosterEndsAt(date, entries);
 }
 
 export function createDailyRosterService(

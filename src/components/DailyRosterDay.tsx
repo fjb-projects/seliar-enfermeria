@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Copy, Plane, Plus, StickyNote, Trash2 } from "lucide-react";
+import { Clock, Copy, Plane, Plus, StickyNote, Trash2 } from "lucide-react";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import { DailyRosterImport } from "@/components/DailyRosterImport";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   byUnit,
   daySummary,
+  describeRosterEnd,
   draftFromEntry,
   entriesFromDrafts,
   entryKindLabels,
@@ -15,6 +17,7 @@ import {
   formatHours,
   formatShift,
   isAbsence,
+  rosterEndsAt,
   shiftMinutes,
   staffOptions,
   type RosterDraft,
@@ -73,8 +76,17 @@ export function DailyRosterDay({
   onTrip: (staffId: string) => void;
 }) {
   const { date, roster } = day;
+  // The server refuses a confirmation while a guard is running, so the screen does not offer it.
+  const planned = roster?.planned ?? [];
+  const planPending = useIsBefore(rosterEndsAt(date, planned));
   const [mode, setMode] = useState<Mode>(
-    !roster ? "plan" : roster.status === "confirmed" ? "view" : date < today ? "confirm" : "plan",
+    !roster
+      ? "plan"
+      : roster.status === "confirmed"
+        ? "view"
+        : date < today && !planPending
+          ? "confirm"
+          : "plan",
   );
   const [rows, setRows] = useState<RosterDraft[]>(() =>
     toDrafts(roster ? (roster.status === "confirmed" ? roster.worked : roster.planned) : []),
@@ -85,6 +97,13 @@ export function DailyRosterDay({
   const [edited, setEdited] = useState(false);
   const sourceDate = addOperationalDays(date, -4);
   const locked = busy || copying;
+  // A row that is being made longer counts too, as it does when the server saves it.
+  const typed = rows.map((row) => ({
+    endMinute: isAbsence(row.kind) ? null : (shiftMinutes(row)?.[1] ?? null),
+  }));
+  const shownEnd = [...planned, ...typed];
+  const savePending = useIsBefore(rosterEndsAt(date, shownEnd)) && mode !== "plan";
+  const waiting = planPending && roster?.status === "planned" && date <= today;
 
   const markEdited = (value: boolean) => {
     setEdited(value);
@@ -177,7 +196,9 @@ export function DailyRosterDay({
       ? "Confirmado. Suma al acumulado."
       : mode === "confirm"
         ? "Revisá reemplazos, ausencias y horarios antes de confirmar."
-        : "Previsto. Todavía no suma al acumulado.";
+        : waiting
+          ? "Previsto. Se confirma cuando termine la última guardia."
+          : "Previsto. Todavía no suma al acumulado.";
   const summary =
     mode === "view" && roster
       ? daySummary(roster.worked.map(entryHours))
@@ -259,12 +280,16 @@ export function DailyRosterDay({
               onApply={change}
             />
           )}
+          {waiting && mode === "plan" && (
+            <AvailableFrom id="roster-confirm-from" from={describeRosterEnd(date, planned)} />
+          )}
           {roster?.status === "planned" && date <= today && (
             <Button
               type="button"
               variant="outline"
               className="min-h-11"
-              disabled={locked}
+              disabled={locked || (mode === "plan" && planPending)}
+              aria-describedby={waiting && mode === "plan" ? "roster-confirm-from" : undefined}
               onClick={() => startMode(mode === "plan" ? "confirm" : "plan", roster.planned)}
             >
               {mode === "plan" ? "Confirmar lo trabajado" : "Editar la planificación"}
@@ -349,11 +374,18 @@ export function DailyRosterDay({
               <p role="alert" className="text-sm font-medium text-destructive">
                 {issue}
               </p>
+            ) : savePending ? (
+              <AvailableFrom id="roster-save-from" from={describeRosterEnd(date, shownEnd)} />
             ) : (
               feedback
             )}
           </div>
-          <Button type="submit" className="min-h-11" disabled={locked || rows.length === 0}>
+          <Button
+            type="submit"
+            className="min-h-11"
+            disabled={locked || rows.length === 0 || savePending}
+            aria-describedby={savePending ? "roster-save-from" : undefined}
+          >
             {busy
               ? "Guardando…"
               : mode === "plan"
@@ -365,6 +397,29 @@ export function DailyRosterDay({
         </div>
       </form>
     </section>
+  );
+}
+
+/** True while that moment has not arrived; renders again when it does. */
+function useIsBefore(moment: number) {
+  const [, setArrived] = useState(0);
+  const wait = moment - Date.now();
+  useEffect(() => {
+    const left = moment - Date.now();
+    // Longer waits overflow the timer, and no one keeps a screen open for that long.
+    if (left <= 0 || left > 2 ** 31 - 1) return;
+    const timer = setTimeout(() => setArrived(moment), left);
+    return () => clearTimeout(timer);
+  }, [moment]);
+  return wait > 0;
+}
+
+function AvailableFrom({ id, from }: { id: string; from: string }) {
+  return (
+    <Badge id={id} variant="secondary" className="gap-1.5 self-center py-1 tabular-nums">
+      <Clock aria-hidden="true" className="size-3.5" />
+      Se habilita el {from}
+    </Badge>
   );
 }
 

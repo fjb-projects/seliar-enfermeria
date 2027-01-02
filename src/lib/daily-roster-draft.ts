@@ -1,5 +1,6 @@
 import type { RosterNotice } from "./daily-roster-notices";
 import type { RosterEntry, RosterStaff, TripPlace } from "./daily-roster.server";
+import { addOperationalDays } from "./efa-staffing-plan.date";
 
 /** One editable row, with the values as the form controls hold them. */
 export type RosterDraft = {
@@ -44,6 +45,23 @@ export function formatShift(start: number, end: number): string {
 }
 
 export const formatDay = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+/** Minutes from the start of the date to the end of its last guard; without one, the whole day. */
+function rosterEndMinute(entries: Pick<RosterEntry, "endMinute">[]): number {
+  const ends = entries.flatMap((entry) => (entry.endMinute === null ? [] : [entry.endMinute]));
+  return ends.length ? Math.max(...ends) : DAY;
+}
+
+/** The moment from which the date can be confirmed, in Argentina time (UTC-3, no DST). */
+export const rosterEndsAt = (date: string, entries: Pick<RosterEntry, "endMinute">[]) =>
+  Date.parse(`${date}T00:00:00.000-03:00`) + rosterEndMinute(entries) * 60_000;
+
+/** That same moment, as it is written on screen. */
+export function describeRosterEnd(date: string, entries: Pick<RosterEntry, "endMinute">[]) {
+  const minutes = rosterEndMinute(entries);
+  const day = addOperationalDays(date, Math.floor(minutes / DAY));
+  return `${formatDay(day)} a las ${formatTime(minutes % DAY)}`;
+}
 
 /** The day of the roster starts at 06:00 or 07:00: an earlier time is the following night. */
 const EARLIEST_START = 6 * 60;
