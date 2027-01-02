@@ -19,6 +19,7 @@ import {
   longHrDate,
   noveltyLabel,
   noveltyPeriod,
+  presentLabel,
   reportList,
   reportTitle,
   toReportRow,
@@ -43,7 +44,9 @@ function NoveltyList({
     <>
       <ul className="-mx-2 divide-y @4xl/main:hidden">
         {novelties.map((novelty) => {
-          const detail = [noveltyPeriod(novelty), novelty.note].filter(Boolean).join(". ");
+          const detail = [noveltyPeriod(novelty), novelty.note, presentLabel(novelty)]
+            .filter(Boolean)
+            .join(". ");
           return (
             <li key={novelty.id}>
               <button type="button" className={rowButton} onClick={() => onEdit(novelty)}>
@@ -86,6 +89,11 @@ function NoveltyList({
                       onClick={() => onEdit(novelty)}
                     >
                       {row.name}
+                      {novelty.presentFrom && (
+                        <span className="block font-normal text-muted-foreground">
+                          {presentLabel(novelty)}
+                        </span>
+                      )}
                     </button>
                   </th>
                   <td className="px-3 py-3 tabular-nums">{row.dni}</td>
@@ -256,11 +264,11 @@ export function HrNoveltiesAdmin({
             )}
             {upcoming.length > 0 && (
               <section className="space-y-2">
-                <h3 className="text-base font-semibold">Para el próximo parte</h3>
+                <h3 className="text-base font-semibold">Para más adelante</h3>
                 <p className="text-muted-foreground">
                   {sent
-                    ? "El parte de ayer ya se envió. Estas novedades van en el siguiente, que se prepara mañana."
-                    : `Empiezan después del ${displayHrDate(reportDate, { short: true })}.`}
+                    ? "El parte de ayer ya se envió. Estas novedades van en los siguientes, desde mañana."
+                    : `Empiezan después del ${displayHrDate(reportDate, { short: true })} o se presentan más adelante.`}
                 </p>
                 <NoveltyList novelties={upcoming} onEdit={edit} />
               </section>

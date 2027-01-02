@@ -29,6 +29,8 @@ const values = {
   startDate: hrNovelty.startDate,
   endDate: hrNovelty.endDate,
   note: hrNovelty.note,
+  presentFrom: hrNovelty.presentFrom,
+  inReport: hrNovelty.inReport,
 };
 const noveltyColumns = {
   ...values,
@@ -164,7 +166,11 @@ export function createHrNoveltiesStore(
           },
           async listNoveltyDays(since) {
             return db
-              .select({ startDate: hrNovelty.startDate, reportDate: hrReport.date })
+              .select({
+                startDate: hrNovelty.startDate,
+                reportDate: hrReport.date,
+                inReport: hrNovelty.inReport,
+              })
               .from(hrNovelty)
               .leftJoin(hrReport, eq(hrReport.id, hrNovelty.reportId))
               .where(and(isNull(hrNovelty.voidedAt), gte(hrNovelty.startDate, since)));

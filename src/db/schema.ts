@@ -3355,6 +3355,10 @@ export const hrNovelty = pgTable(
     startDate: text("start_date").notNull(),
     endDate: text("end_date"),
     note: text("note"),
+    /** HR is not told before this day. */
+    presentFrom: text("present_from"),
+    /** False when it only belongs to the agent history. */
+    inReport: boolean("in_report").notNull().default(true),
     /** Set only when the report that informs it is sent. */
     reportId: uuid("report_id").references(() => hrReport.id, { onDelete: "restrict" }),
     createdByUserId: text("created_by_user_id")
@@ -3377,6 +3381,10 @@ export const hrNovelty = pgTable(
     check(
       "hr_novelty_dates_valid",
       sql`${table.startDate} ~ '^\\d{4}-\\d{2}-\\d{2}$' and (${table.endDate} is null or (${table.endDate} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${table.endDate} > ${table.startDate}))`,
+    ),
+    check(
+      "hr_novelty_present_from_valid",
+      sql`${table.presentFrom} is null or ${table.presentFrom} ~ '^\\d{4}-\\d{2}-\\d{2}$'`,
     ),
     check(
       "hr_novelty_note_valid",
