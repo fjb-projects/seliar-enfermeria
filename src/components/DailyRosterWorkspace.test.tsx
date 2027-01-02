@@ -163,8 +163,8 @@ describe("daily roster page", () => {
     expect(html).not.toContain(">Nota<");
     expect(html).toContain("data-hide-calm-backdrop");
     // The notices fold into one line until opened.
-    expect(html).toMatch(/<details class="relative">/);
-    expect(html).toContain("1 para revisar en 03/2027");
+    expect(html).toMatch(/<details class="relative[^"]*">/);
+    expect(html).toMatch(/1 para revisar<span[^>]*> en 03\/2027<\/span>/);
   });
 
   it("lists the plan by unit with the hours in a column and the note folded", () => {
@@ -180,6 +180,26 @@ describe("daily roster page", () => {
     expect(html).toContain('aria-label="Nota de la fila 2" aria-expanded="false"');
     expect(html).toContain("2 agentes · 48 h");
     expect(html.indexOf("Agregar agente")).toBeLessThan(html.indexOf("Confirmar parte"));
+  });
+
+  it("folds each complete row into a summary that opens it", () => {
+    const planned = [
+      { ...entry, unit: "M2" },
+      { ...entry, staffId: "b", unit: "M15", startMinute: null, endMinute: null },
+    ];
+    const html = render(
+      day({ roster: { planned, worked: [], status: "planned", version: 1 } as never }),
+    );
+    const summaries = [
+      ...html.matchAll(/<button[^>]*aria-controls="[^"]*-fields"[^>]*>(.*?)<\/button>/g),
+    ];
+    const text = (match: RegExpMatchArray) => match[1]!.replace(/<[^>]+>/g, " ");
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0]![0]).toContain('aria-expanded="false"');
+    expect(text(summaries[0]!)).toMatch(/Agente A.*M2 · 07:00–07:00 · 24 h/);
+    // A row still missing something is left open, with nothing to fold.
+    expect(summaries[1]![0]).toContain('aria-expanded="true"');
+    expect(summaries[1]![0]).toContain('disabled=""');
   });
 
   it("offers the usual times in a list, keeps an unusual one and lets it be typed", () => {

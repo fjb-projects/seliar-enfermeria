@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Clock, Copy, Plane, Plus, StickyNote, Trash2 } from "lucide-react";
+import { ChevronDown, Clock, Copy, Plane, Plus, StickyNote, Trash2 } from "lucide-react";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import { DailyRosterImport } from "@/components/DailyRosterImport";
 import type { DailyRosterApi, RunWrite } from "@/components/DailyRosterWorkspace";
@@ -255,7 +255,7 @@ export function DailyRosterDay({
     <section aria-labelledby="roster-day-heading" className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         {title}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 @max-[36rem]/roster:grid @max-[36rem]/roster:w-full @max-[36rem]/roster:grid-cols-2 @max-[36rem]/roster:[&_button]:h-auto @max-[36rem]/roster:[&_button]:whitespace-normal @max-[36rem]/roster:[&_button]:px-2 @max-[36rem]/roster:[&_button]:leading-tight">
           {mode === "plan" && (
             <Button
               type="button"
@@ -322,6 +322,8 @@ export function DailyRosterDay({
                 key={row.key}
                 row={row}
                 index={index}
+                // A refused save names its row: that one has to be in sight.
+                failed={issue.startsWith(`Fila ${index + 1}:`)}
                 options={staffOptions(staff, [row.staffId])}
                 units={units}
                 approvedOff={
@@ -359,17 +361,17 @@ export function DailyRosterDay({
           </div>
         )}
         {/* Stays at the bottom of the screen while the list scrolls, with the result of saving. */}
-        <div className="flex flex-wrap items-center gap-3 border-t bg-background/95 py-3 md:sticky md:bottom-0 md:z-10 md:backdrop-blur-sm">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-background/95 py-2 backdrop-blur-sm max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] max-md:justify-between sm:gap-3 md:py-3">
           <Button
             type="button"
             variant="outline"
-            className="flex min-h-11 gap-2"
+            className="flex min-h-11 gap-2 max-sm:px-2"
             disabled={locked}
             onClick={addRow}
           >
             <Plus aria-hidden="true" className="size-4" /> Agregar agente
           </Button>
-          <div className="flex min-w-0 flex-1 flex-wrap gap-x-3">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-x-3 max-sm:order-first max-sm:basis-full max-sm:empty:hidden">
             {issue ? (
               <p role="alert" className="text-sm font-medium text-destructive">
                 {issue}
@@ -382,7 +384,7 @@ export function DailyRosterDay({
           </div>
           <Button
             type="submit"
-            className="min-h-11"
+            className="min-h-11 max-sm:px-2"
             disabled={locked || rows.length === 0 || savePending}
             aria-describedby={savePending ? "roster-save-from" : undefined}
           >
@@ -437,6 +439,7 @@ function EntryRow({
   options,
   units,
   approvedOff,
+  failed,
   disabled,
   onChange,
   onRemove,
@@ -446,6 +449,7 @@ function EntryRow({
   options: { id: string; label: string }[];
   units: string[];
   approvedOff: boolean;
+  failed: boolean;
   disabled: boolean;
   onChange: (changes: Partial<RosterDraft>) => void;
   onRemove: () => void;
@@ -459,6 +463,15 @@ function EntryRow({
   const ambiguous =
     shift !== null && (shift[1] - shift[0] <= 6 * 60 || row.endsNextDay) && shift[0] < 1440;
   const columnLabel = "text-sm font-medium";
+  // On narrow screens a complete row is folded into one summary, and opens to be changed.
+  const complete = row.staffId !== "" && (absent || (row.unit !== "" && shift !== null));
+  const [open, setOpen] = useState(!complete);
+  const expanded = open || failed || !complete;
+  const detail = absent
+    ? entryKindLabels[row.kind]
+    : [row.unit, shift && `${row.start}–${row.end}`, shift && formatHours(shift[1] - shift[0])]
+        .filter(Boolean)
+        .join(" · ");
   return (
     <li
       className={cn(
@@ -468,187 +481,226 @@ function EntryRow({
           "@min-[51rem]/roster:[&_label]:sr-only @min-[51rem]/roster:[&_[data-column]]:sr-only",
       )}
     >
-      <div className="col-span-2 @min-[51rem]/roster:col-span-1">
-        <CompensatoryAgentInput
-          id={id("staff")}
-          label="Agente"
-          value={row.staffId}
-          options={options}
-          disabled={disabled}
-          onSelect={(staffId) => onChange({ staffId: staffId ?? "" })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <label htmlFor={id("kind")} className={columnLabel}>
-          Tipo
-        </label>
-        <select
-          id={id("kind")}
-          className="min-h-11 w-full rounded-md border bg-background px-2 text-sm"
-          value={row.kind}
-          disabled={disabled}
-          onChange={(event) => {
-            const kind = event.currentTarget.value as RosterDraft["kind"];
-            onChange({
-              kind,
-              ...(kind === "floating" && !row.unit ? { unit: FLOATING_UNIT } : {}),
-            });
-          }}
-        >
-          {Object.entries(entryKindLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="space-y-1.5">
-        <label htmlFor={id("unit")} className={columnLabel}>
-          Móvil
-        </label>
-        <select
-          id={id("unit")}
-          className="min-h-11 w-full rounded-md border bg-background px-2 text-sm"
-          value={row.unit}
-          disabled={disabled}
-          onChange={(event) => onChange({ unit: event.currentTarget.value })}
-        >
-          <option value="">—</option>
-          {/* A unit loaded before, or one taken out of the catalog since, stays selectable. */}
-          {[...new Set([...units, FLOATING_UNIT, ...(row.unit ? [row.unit] : [])])].map((unit) => (
-            <option key={unit} value={unit}>
-              {unit}
-            </option>
-          ))}
-        </select>
-      </div>
-      {(["start", "end"] as const).map((field) => {
-        const value = absent ? "" : row[field];
-        const times = [...new Set([...timePresets[field], ...(value ? [value] : [])])].sort();
-        return (
-          <div key={field} className="space-y-1.5">
-            <label htmlFor={id(field)} className={columnLabel}>
-              {field === "start" ? "Entrada" : "Salida"}
-            </label>
-            <select
-              id={id(field)}
-              className="min-h-11 w-full rounded-md border bg-background px-2 text-sm tabular-nums"
-              value={value}
-              disabled={disabled || absent}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                if (next === OTHER_TIME) return setTyping(field);
-                setTyping(null);
-                onChange({ [field]: next });
-              }}
-            >
-              <option value="">—</option>
-              {times.map((time) => (
-                <option key={time} value={time}>
-                  {time}
-                </option>
-              ))}
-              <option value={OTHER_TIME}>Otro horario…</option>
-            </select>
-          </div>
-        );
-      })}
-      <div className="space-y-1.5">
-        <span data-column="" className={columnLabel}>
-          Horas
+      <button
+        type="button"
+        className="col-span-full flex min-h-11 items-center gap-2 text-left @min-[51rem]/roster:hidden"
+        aria-expanded={expanded}
+        aria-controls={id("fields")}
+        disabled={!complete || failed}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">
+            {index + 1}.{" "}
+            {options.find((option) => option.id === row.staffId)?.label ?? "Sin agente"}
+          </span>
+          <span className="block text-xs text-muted-foreground tabular-nums">
+            {detail}
+            {row.note && " · con nota"}
+          </span>
         </span>
-        <p className="flex min-h-11 items-center text-sm tabular-nums">
-          {shift ? (
-            <>
-              <span aria-hidden="true">{formatHours(shift[1] - shift[0])}</span>
-              <span className="sr-only">
-                {formatHours(shift[1] - shift[0])}, de {formatShift(...shift)}.
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">{absent ? "No suma horas." : "—"}</span>
-          )}
-        </p>
-      </div>
-      <div className="col-span-2 flex justify-end gap-1 self-end @min-[51rem]/roster:col-span-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className={cn("size-11", row.note && "text-primary")}
-          aria-label={`Nota de la fila ${index + 1}`}
-          aria-expanded={noteOpen}
-          aria-controls={id("note")}
-          title={row.note || "Agregar una nota"}
-          disabled={disabled}
-          onClick={() => setNoteOpen((open) => !open)}
-        >
-          <StickyNote aria-hidden="true" className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11"
-          aria-label={`Quitar fila ${index + 1}`}
-          disabled={disabled}
-          onClick={onRemove}
-        >
-          <Trash2 aria-hidden="true" className="size-4" />
-        </Button>
-      </div>
-      {typing && !absent && (
-        <div className="col-span-full flex flex-wrap items-center gap-2">
-          <label htmlFor={id("typed-time")} className="!not-sr-only shrink-0 text-sm font-medium">
-            {typing === "start" ? "Otro horario de entrada" : "Otro horario de salida"}
-          </label>
-          <Input
-            id={id("typed-time")}
-            type="time"
-            autoFocus
-            className="min-h-11 w-32 px-2 tabular-nums"
-            value={row[typing]}
-            disabled={disabled}
-            onChange={(event) => onChange({ [typing]: event.currentTarget.value })}
+        {complete && (
+          <ChevronDown
+            aria-hidden="true"
+            className={cn("size-4 shrink-0", expanded && "rotate-180")}
           />
+        )}
+      </button>
+      <div id={id("fields")} className={cn("contents", !expanded && "@max-[51rem]/roster:hidden")}>
+        <div className="col-span-2 @min-[51rem]/roster:col-span-1">
+          <CompensatoryAgentInput
+            id={id("staff")}
+            label="Agente"
+            value={row.staffId}
+            options={options}
+            disabled={disabled}
+            onSelect={(staffId) => onChange({ staffId: staffId ?? "" })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor={id("kind")} className={columnLabel}>
+            Tipo
+          </label>
+          <select
+            id={id("kind")}
+            className="min-h-11 w-full rounded-md border bg-background px-2 text-sm"
+            value={row.kind}
+            disabled={disabled}
+            onChange={(event) => {
+              const kind = event.currentTarget.value as RosterDraft["kind"];
+              onChange({
+                kind,
+                ...(kind === "floating" && !row.unit ? { unit: FLOATING_UNIT } : {}),
+              });
+            }}
+          >
+            {Object.entries(entryKindLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor={id("unit")} className={columnLabel}>
+            Móvil
+          </label>
+          <select
+            id={id("unit")}
+            className="min-h-11 w-full rounded-md border bg-background px-2 text-sm"
+            value={row.unit}
+            disabled={disabled}
+            onChange={(event) => onChange({ unit: event.currentTarget.value })}
+          >
+            <option value="">—</option>
+            {/* A unit loaded before, or one taken out of the catalog since, stays selectable. */}
+            {[...new Set([...units, FLOATING_UNIT, ...(row.unit ? [row.unit] : [])])].map(
+              (unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ),
+            )}
+          </select>
+        </div>
+        {(["start", "end"] as const).map((field) => {
+          const value = absent ? "" : row[field];
+          const times = [...new Set([...timePresets[field], ...(value ? [value] : [])])].sort();
+          return (
+            <div key={field} className="space-y-1.5">
+              <label htmlFor={id(field)} className={columnLabel}>
+                {field === "start" ? "Entrada" : "Salida"}
+              </label>
+              <select
+                id={id(field)}
+                className="min-h-11 w-full rounded-md border bg-background px-2 text-sm tabular-nums"
+                value={value}
+                disabled={disabled || absent}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  if (next === OTHER_TIME) return setTyping(field);
+                  setTyping(null);
+                  onChange({ [field]: next });
+                }}
+              >
+                <option value="">—</option>
+                {times.map((time) => (
+                  <option key={time} value={time}>
+                    {time}
+                  </option>
+                ))}
+                <option value={OTHER_TIME}>Otro horario…</option>
+              </select>
+            </div>
+          );
+        })}
+        <div className="space-y-1.5">
+          <span data-column="" className={columnLabel}>
+            Horas
+          </span>
+          <p className="flex min-h-11 items-center text-sm tabular-nums">
+            {shift ? (
+              <>
+                <span aria-hidden="true">{formatHours(shift[1] - shift[0])}</span>
+                <span className="sr-only">
+                  {formatHours(shift[1] - shift[0])}, de {formatShift(...shift)}.
+                </span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">{absent ? "No suma horas." : "—"}</span>
+            )}
+          </p>
+        </div>
+        <div className="flex justify-end gap-1 self-end">
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
+            size="icon"
+            className={cn("size-11", row.note && "text-primary")}
+            aria-label={`Nota de la fila ${index + 1}`}
+            aria-expanded={noteOpen}
+            aria-controls={id("note")}
+            title={row.note || "Agregar una nota"}
             disabled={disabled}
-            onClick={() => {
-              setTyping(null);
-              document.getElementById(id(typing))?.focus();
-            }}
+            onClick={() => setNoteOpen((open) => !open)}
           >
-            Listo
+            <StickyNote aria-hidden="true" className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            aria-label={`Quitar fila ${index + 1}`}
+            disabled={disabled}
+            onClick={onRemove}
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
           </Button>
         </div>
-      )}
-      {noteOpen && (
-        <div className="col-span-full flex items-center gap-2">
-          <label htmlFor={id("note")} className="!not-sr-only shrink-0 text-sm font-medium">
-            Nota
-          </label>
-          <Input
-            id={id("note")}
-            className="min-h-11"
-            maxLength={300}
-            value={row.note}
-            disabled={disabled}
-            onChange={(event) => onChange({ note: event.currentTarget.value })}
-          />
-        </div>
-      )}
+        {typing && !absent && (
+          <div className="col-span-full flex flex-wrap items-center gap-2">
+            <label htmlFor={id("typed-time")} className="!not-sr-only shrink-0 text-sm font-medium">
+              {typing === "start" ? "Otro horario de entrada" : "Otro horario de salida"}
+            </label>
+            <Input
+              id={id("typed-time")}
+              type="time"
+              autoFocus
+              className="min-h-11 w-32 px-2 tabular-nums"
+              value={row[typing]}
+              disabled={disabled}
+              onChange={(event) => onChange({ [typing]: event.currentTarget.value })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11"
+              disabled={disabled}
+              onClick={() => {
+                setTyping(null);
+                document.getElementById(id(typing))?.focus();
+              }}
+            >
+              Listo
+            </Button>
+          </div>
+        )}
+        {noteOpen && (
+          <div className="col-span-full flex items-center gap-2">
+            <label htmlFor={id("note")} className="!not-sr-only shrink-0 text-sm font-medium">
+              Nota
+            </label>
+            <Input
+              id={id("note")}
+              className="min-h-11"
+              maxLength={300}
+              value={row.note}
+              disabled={disabled}
+              onChange={(event) => onChange({ note: event.currentTarget.value })}
+            />
+          </div>
+        )}
+      </div>
       {(ambiguous || approvedOff) && (
-        <div className="col-span-full flex flex-wrap items-center gap-x-4 text-xs">
+        <div
+          className={cn(
+            "col-span-full flex flex-wrap items-center gap-x-4 text-xs",
+            !expanded && !approvedOff && "@max-[51rem]/roster:hidden",
+          )}
+        >
           {approvedOff && (
             <p className="font-medium text-destructive">
               Tiene un compensatorio aprobado para esta fecha.
             </p>
           )}
           {ambiguous && (
-            <span className="inline-flex min-h-11 items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex min-h-11 items-center gap-2",
+                !expanded && "@max-[51rem]/roster:hidden",
+              )}
+            >
               <input
                 id={id("next-day")}
                 type="checkbox"
