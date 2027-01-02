@@ -7,6 +7,7 @@ import {
   dayAndMonth,
   displayHrDate,
   noveltyPeriod,
+  presentLabel,
   yearTotals,
   type StaffHrNovelty,
 } from "@/lib/hr-novelties";
@@ -34,7 +35,12 @@ function HistoryRow({
         </span>
       </div>
       <p className="break-words text-muted-foreground">
-        {[motiveReference(novelty) ?? "Sin artículo", noveltyPeriod(novelty), novelty.note]
+        {[
+          motiveReference(novelty) ?? "Sin artículo",
+          noveltyPeriod(novelty),
+          novelty.note,
+          !voided && !novelty.reportDate && presentLabel(novelty),
+        ]
           .filter(Boolean)
           .join(" · ")}
       </p>
@@ -45,6 +51,8 @@ function HistoryRow({
           <Badge variant="secondary">
             Informado en el parte del {dayAndMonth(novelty.reportDate)}
           </Badge>
+        ) : !novelty.inReport ? (
+          <Badge variant="secondary">No va al parte</Badge>
         ) : (
           <Badge
             variant="secondary"
@@ -133,13 +141,14 @@ export function AgentHrNovelties({
       ) : (
         <p className="rounded-lg border bg-card p-3 text-muted-foreground">
           Este agente no tiene novedades cargadas. Las que agregues aquí también van al parte para
-          RRHH.
+          RRHH, salvo que desmarques la casilla.
         </p>
       )}
       {opened && (
         <HrNoveltyDialog
           agents={[agent]}
           agentId={agent.id}
+          history={data.novelties}
           {...(opened.novelty ? { novelty: opened.novelty } : {})}
           initialStep={opened.step}
           custom={data.motives}

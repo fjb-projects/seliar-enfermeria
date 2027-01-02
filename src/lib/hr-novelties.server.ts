@@ -3,6 +3,7 @@ import {
   buildSnapshot,
   dayAndMonth,
   frequentMotives,
+  goesInReport,
   isValidRange,
   reportDateFor,
   sameRow,
@@ -27,10 +28,21 @@ export type SaveNoveltyInput = {
   startDate: string;
   endDate: string | null;
   note: string | null;
+  presentFrom: string | null;
+  inReport: boolean;
 };
 export type NoveltyValues = Pick<
   StaffHrNovelty,
-  "staffId" | "motiveKey" | "motiveName" | "article" | "clause" | "startDate" | "endDate" | "note"
+  | "staffId"
+  | "motiveKey"
+  | "motiveName"
+  | "article"
+  | "clause"
+  | "startDate"
+  | "endDate"
+  | "note"
+  | "presentFrom"
+  | "inReport"
 >;
 export type StoredNovelty = NoveltyValues & {
   id: string;
@@ -60,7 +72,9 @@ export type HrNoveltiesTransaction = {
   listOpenNovelties(lock?: boolean): Promise<HrNovelty[]>;
   listStaffNovelties(staffId: string): Promise<StaffHrNovelty[]>;
   /** Start day and informing report of what was not voided, since a date. */
-  listNoveltyDays(since: string): Promise<{ startDate: string; reportDate: string | null }[]>;
+  listNoveltyDays(
+    since: string,
+  ): Promise<{ startDate: string; reportDate: string | null; inReport: boolean }[]>;
   /** Locks the row. */
   findNovelty(id: string): Promise<StoredNovelty | null>;
   findNoveltyOperation(clientOperationId: string): Promise<StoredNovelty | null>;
@@ -169,7 +183,9 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
         const responsible = (report ?? reports[0])?.snapshot.responsible ?? actor.name;
         const sent = report?.status === "sent";
         const oldest = reports.at(-1)?.date ?? reportDate;
-        const openIds = new Set(open.map(({ id }) => id));
+        // What is only for the agent history is never waiting for HR.
+        const waiting = open.filter(({ inReport }) => inReport);
+        const openIds = new Set(waiting.map(({ id }) => id));
         const unconfirmed = reports.find(
           ({ date, status, snapshot }) =>
             date < reportDate &&
@@ -185,8 +201,10 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
             !sent &&
             snapshotChanged(report.snapshot, buildSnapshot(reportDate, responsible, open)),
           responsible,
-          open: sent ? [] : open.filter(({ startDate }) => startDate <= reportDate),
-          upcoming: sent ? open : open.filter(({ startDate }) => startDate > reportDate),
+          open: sent ? [] : waiting.filter((novelty) => goesInReport(novelty, reportDate)),
+          upcoming: sent
+            ? waiting
+            : waiting.filter((novelty) => !goesInReport(novelty, reportDate)),
           unconfirmed: unconfirmed?.date ?? null,
           motives,
           frequent: await frequent(tx, motives),
@@ -226,6 +244,7 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
       return run(userId, async (tx, actor) => {
         if (!isValidRange(input.startDate, input.endDate))
           throw new Error("La fecha final tiene que ser posterior a la inicial.");
+        const presentFrom = input.inReport ? input.presentFrom : null;
         const before = input.edit ? await tx.findNovelty(input.edit.id) : null;
         if (input.edit) {
           if (!before || before.voided) throw new Error("La novedad ya no existe.");
@@ -236,9 +255,16 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
         } else {
           const prior = await tx.findNoveltyOperation(input.clientOperationId);
           // A retry of the same load is fine; the same key with other data is not.
-          const keys = ["staffId", "motiveKey", "startDate", "endDate", "note"] as const;
+          const keys = [
+            "staffId",
+            "motiveKey",
+            "startDate",
+            "endDate",
+            "note",
+            "inReport",
+          ] as const;
           if (prior) {
-            if (keys.some((key) => prior[key] !== input[key]))
+            if (keys.some((key) => prior[key] !== input[key]) || prior.presentFrom !== presentFrom)
               throw new Error("La clave de operación ya fue usada con otros datos.");
             return;
           }
@@ -254,6 +280,8 @@ export function createHrNoveltiesService(store: HrNoveltiesStore, today: () => s
           startDate: input.startDate,
           endDate: input.endDate,
           note: input.note,
+          presentFrom,
+          inReport: input.inReport,
         };
         if (await tx.hasSameAbsence(values, before?.id ?? null))
           throw new Error("Este agente ya tiene cargada esa novedad para la misma fecha.");

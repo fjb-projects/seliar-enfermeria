@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { CompensatoryAgentInput } from "@/components/CompensatoryAgentInput";
 import { HrMotivePicker } from "@/components/HrMotivePicker";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -17,8 +18,10 @@ import {
   displayHrDate,
   failure,
   isValidRange,
+  nearbyNovelties,
   toReportRow,
   type HrNovelty,
+  type StaffHrNovelty,
 } from "@/lib/hr-novelties";
 import { saveHrNovelty, voidHrNovelty } from "@/lib/hr-novelties.functions";
 import { findCatalogMotive, motiveReference, type HrMotive } from "@/lib/hr-novelty-catalog";
@@ -98,6 +101,7 @@ const titles = { motive: "Elegir motivo", void: "Anular novedad" };
 export function HrNoveltyDialog({
   agents,
   agentId,
+  history = [],
   novelty,
   custom,
   frequent,
@@ -109,6 +113,8 @@ export function HrNoveltyDialog({
   agents: readonly HrAgent[];
   /** Set when loading from an agent's own record. */
   agentId?: string;
+  /** What that agent already has, to warn about loading it twice. */
+  history?: readonly StaffHrNovelty[];
   novelty?: HrNovelty;
   custom: readonly HrMotive[];
   frequent: readonly string[];
@@ -126,6 +132,8 @@ export function HrNoveltyDialog({
   const [several, setSeveral] = useState(!!novelty?.endDate);
   const [endDate, setEndDate] = useState(novelty?.endDate ?? "");
   const [note, setNote] = useState(novelty?.note ?? "");
+  const [inReport, setInReport] = useState(novelty?.inReport ?? true);
+  const [presentFrom, setPresentFrom] = useState(novelty?.presentFrom ?? "");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -142,8 +150,16 @@ export function HrNoveltyDialog({
     findCatalogMotive(key) ?? motives.find((item) => item.key === key) ?? null;
   const motive = findMotive(motiveKey);
   const lastDay = several ? endDate || null : null;
+  const nearby =
+    motive && startDate && !saving
+      ? nearbyNovelties(
+          history,
+          { motiveKey: motive.key, startDate, endDate: lastDay },
+          novelty?.id ?? null,
+        )
+      : [];
   const preview =
-    agent && motive && startDate
+    inReport && agent && motive && startDate
       ? toReportRow({
           id: "",
           staffName: agent.name,
@@ -179,6 +195,8 @@ export function HrNoveltyDialog({
       startDate,
       endDate: lastDay,
       note: note.trim() || null,
+      presentFrom: inReport ? presentFrom || null : null,
+      inReport,
     };
     const payload = JSON.stringify(data);
     if (operation.current?.payload !== payload)
@@ -196,6 +214,8 @@ export function HrNoveltyDialog({
       setSeveral(false);
       setEndDate("");
       setNote("");
+      setInReport(true);
+      setPresentFrom("");
     } catch (cause) {
       setError(failure(cause));
     }
@@ -394,6 +414,21 @@ export function HrNoveltyDialog({
               </div>
             </fieldset>
 
+            {nearby.length > 0 && (
+              <div
+                role="status"
+                className="rounded-md bg-warning-soft px-3 py-2 text-warning-foreground"
+              >
+                {nearby.map((item) => (
+                  <p key={item.id}>
+                    Ya hay una novedad de {item.motiveName} de este agente el{" "}
+                    {displayHrDate(item.startDate)}, cargada por {item.createdByName}.
+                  </p>
+                ))}
+                <p>Si es la misma, no hace falta cargarla otra vez.</p>
+              </div>
+            )}
+
             <label className="block space-y-1">
               <span className="font-medium">Observaciones (opcional)</span>
               <Textarea
@@ -403,6 +438,39 @@ export function HrNoveltyDialog({
                 onChange={(event) => setNote(event.currentTarget.value)}
               />
             </label>
+
+            {agentId && (
+              <div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium">
+                  <Checkbox
+                    checked={inReport}
+                    onCheckedChange={(checked) => setInReport(checked === true)}
+                  />
+                  Incluir en el parte para RRHH
+                </label>
+                {!inReport && (
+                  <p className="text-muted-foreground">Queda solo en la ficha del agente.</p>
+                )}
+              </div>
+            )}
+
+            {inReport && (
+              <div className="space-y-1">
+                <label className="block space-y-1">
+                  <span className="font-medium">Presentar desde (opcional)</span>
+                  <Input
+                    type="date"
+                    value={presentFrom}
+                    aria-describedby="hr-novelty-present-help"
+                    className="min-h-11"
+                    onChange={(event) => setPresentFrom(event.currentTarget.value)}
+                  />
+                </label>
+                <p id="hr-novelty-present-help" className="text-muted-foreground">
+                  Vacío va en el próximo parte. Con fecha, espera hasta ese día.
+                </p>
+              </div>
+            )}
 
             {preview && (
               <section aria-label="Así lo verá RRHH" className="rounded-lg bg-muted px-3 py-2">

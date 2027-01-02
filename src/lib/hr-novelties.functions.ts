@@ -35,6 +35,8 @@ export const hrNoveltiesSchemas = {
       startDate: date,
       endDate: date.nullable(),
       note: optional(300),
+      presentFrom: date.nullable(),
+      inReport: z.boolean(),
     })
     .strict(),
   void: z

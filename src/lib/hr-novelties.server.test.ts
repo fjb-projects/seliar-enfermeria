@@ -34,7 +34,11 @@ const tx: HrNoveltiesTransaction = {
   listOpenNovelties: async () => rows.filter((row) => !row.reportId && !row.voided).map(full),
   listStaffNovelties: async () => [],
   listNoveltyDays: async () =>
-    rows.map(({ startDate, reportId }) => ({ startDate, reportDate: dateOf(reportId) })),
+    rows.map(({ startDate, reportId, inReport }) => ({
+      startDate,
+      reportDate: dateOf(reportId),
+      inReport,
+    })),
   findNovelty: async (id) => rows.find((row) => row.id === id) ?? null,
   findNoveltyOperation: async (id) => rows.find((row) => row.clientOperationId === id) ?? null,
   hasSameAbsence: async (values, exceptId) =>
@@ -110,6 +114,8 @@ const input = (extra: Partial<SaveNoveltyInput> = {}): SaveNoveltyInput => ({
   startDate: "2026-12-28",
   endDate: null,
   note: null,
+  presentFrom: null,
+  inReport: true,
   ...extra,
 });
 const load = (extra?: Partial<SaveNoveltyInput>) => service.save("admin", input(extra));
@@ -307,5 +313,62 @@ describe("HR reports", () => {
     const data = await service.workspace("admin", { reportLimit: 1 });
     expect(data.reports.map(({ date }) => date)).toEqual(["2026-12-29"]);
     expect(data.hasMoreReports).toBe(true);
+  });
+});
+
+describe("choosing when and whether HR is told", () => {
+  it("keeps a held novelty out of earlier reports, even after others are sent", async () => {
+    await load({ startDate: "2026-12-28", presentFrom: "2027-01-04" });
+    await load({ staffId: "s2" });
+    let data = await workspace();
+    expect(data.open.map(({ staffId }) => staffId)).toEqual(["s2"]);
+    expect(data.upcoming.map(({ staffId }) => staffId)).toEqual(["s1"]);
+    await download();
+    await send();
+    today = "2027-01-03";
+    await expect(download("2027-01-02")).rejects.toThrow("No hay novedades");
+    today = "2027-01-04";
+    data = await workspace();
+    expect(data.open.map(({ staffId }) => staffId)).toEqual(["s1"]);
+    expect((await download("2027-01-03")).rows).toHaveLength(1);
+  });
+  it("records one for the agent only, without a presentation date", async () => {
+    await load({ inReport: false, presentFrom: "2027-01-04" });
+    expect(rows[0]).toMatchObject({ inReport: false, presentFrom: null });
+    const data = await workspace();
+    expect([data.open, data.upcoming]).toEqual([[], []]);
+    await expect(download()).rejects.toThrow("No hay novedades");
+    await expect(load()).rejects.toThrow("ya tiene cargada");
+    await load({ edit: { id: rows[0]!.id, version: 1 } });
+    expect((await workspace()).open).toHaveLength(1);
+  });
+  it("informs what was in the file even if it is unchecked afterwards", async () => {
+    await load();
+    await download();
+    await load({ edit: { id: rows[0]!.id, version: 1 }, inReport: false });
+    expect((await workspace()).changed).toBe(true);
+    await send();
+    expect(rows[0]!.reportId).not.toBeNull();
+  });
+  it("refuses a retried load with another presentation date", async () => {
+    const data = input();
+    await service.save("admin", data);
+    await expect(service.save("admin", { ...data, presentFrom: "2027-01-04" })).rejects.toThrow(
+      "clave de operación",
+    );
+  });
+});
+
+describe("presentation date across the year", () => {
+  it("waits for its day while other reports are sent", async () => {
+    today = "2027-01-01";
+    await load({ startDate: "2026-12-31", presentFrom: "2027-01-04", motiveKey: "pedido-medico" });
+    await load({ startDate: "2026-12-31", staffId: "s2" });
+    expect((await download("2026-12-31")).rows).toHaveLength(1);
+    await send("2026-12-31");
+    today = "2027-01-03";
+    expect(await workspace()).toMatchObject({ open: [], upcoming: [{ startDate: "2026-12-31" }] });
+    today = "2027-01-04";
+    expect(await workspace()).toMatchObject({ open: [{ startDate: "2026-12-31" }], upcoming: [] });
   });
 });

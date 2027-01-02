@@ -28,6 +28,8 @@ const novelty: HrNovelty = {
   startDate: "2026-12-28",
   endDate: null,
   note: null,
+  presentFrom: null,
+  inReport: true,
 };
 const downloaded: HrReportView = {
   date: "2026-12-28",
@@ -89,6 +91,10 @@ describe("HR novelties screen", () => {
     const old = { ...downloaded, date: "2026-12-26" };
     const html = render({ reports: [old], unconfirmed: old.date });
     expect(html).toContain("El parte del 26 dic. se descargó y no figura como enviado.");
+  });
+  it("says from when a held novelty is presented", () => {
+    const html = render({ open: [], upcoming: [{ ...novelty, presentFrom: "2027-01-04" }] });
+    expect(html).toContain("Presentar desde el 04/01/2027");
   });
   it("disables the report when there is nothing to inform", () => {
     const html = render({ open: [] });

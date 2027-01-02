@@ -13,6 +13,8 @@ const novelty = {
   startDate: "2026-12-28",
   endDate: null,
   note: "  ",
+  presentFrom: null,
+  inReport: true,
 };
 
 describe("HR novelty requests", () => {
@@ -24,6 +26,9 @@ describe("HR novelty requests", () => {
   });
   it("refuses impossible dates and unknown fields", () => {
     expect(() => hrNoveltiesSchemas.save.parse({ ...novelty, startDate: "2026-02-30" })).toThrow();
+    expect(() =>
+      hrNoveltiesSchemas.save.parse({ ...novelty, presentFrom: "2027-02-30" }),
+    ).toThrow();
     expect(() => hrNoveltiesSchemas.save.parse({ ...novelty, reportId: id })).toThrow();
     expect(() => hrNoveltiesSchemas.void.parse({ id, version: 1, reason: " " })).toThrow();
   });

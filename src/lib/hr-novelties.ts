@@ -17,6 +17,10 @@ export type HrNovelty = {
   /** Last day of a range, or null for a single day. */
   endDate: string | null;
   note: string | null;
+  /** HR is not told before this day, or null for the next report. */
+  presentFrom: string | null;
+  /** False when it only belongs to the agent history. */
+  inReport: boolean;
 };
 export type StaffHrNovelty = HrNovelty & {
   /** Date of the sent report that informed it, or null while it is open. */
@@ -92,6 +96,9 @@ export function noveltyPeriod({ startDate, endDate }: Pick<HrNovelty, "startDate
   return `Del ${displayHrDate(startDate, { short })} al ${displayHrDate(endDate, { short })}`;
 }
 
+export const presentLabel = ({ presentFrom }: Pick<HrNovelty, "presentFrom">) =>
+  presentFrom ? `Presentar desde el ${displayHrDate(presentFrom)}` : null;
+
 /** Article first, for lists: "Art. 63, inc. j · Fallecimiento de familiar". */
 export function motiveLabel(motive: Pick<HrMotive, "name" | "article" | "clause">) {
   const reference = motiveReference(motive);
@@ -104,7 +111,9 @@ export const noveltyLabel = ({
   clause,
 }: Pick<HrNovelty, "motiveName" | "article" | "clause">) => motiveLabel({ name, article, clause });
 
-export function toReportRow(novelty: Omit<HrNovelty, "version" | "staffId">): HrReportRow {
+export function toReportRow(
+  novelty: Omit<HrNovelty, "version" | "staffId" | "presentFrom" | "inReport">,
+): HrReportRow {
   const reference = motiveReference(novelty);
   return {
     noveltyId: novelty.id,
@@ -119,13 +128,22 @@ export function toReportRow(novelty: Omit<HrNovelty, "version" | "staffId">): Hr
   };
 }
 
+/** Whether it belongs in the report of `date`, which is prepared the day after. */
+export const goesInReport = (
+  { startDate, presentFrom, inReport }: Pick<HrNovelty, "startDate" | "presentFrom" | "inReport">,
+  date: string,
+) =>
+  inReport &&
+  startDate <= date &&
+  (presentFrom === null || presentFrom <= addOperationalDays(date, 1));
+
 export function buildSnapshot(
   date: string,
   responsible: string,
   novelties: readonly HrNovelty[],
 ): HrReportSnapshot {
   const rows = novelties
-    .filter((novelty) => novelty.startDate <= date)
+    .filter((novelty) => goesInReport(novelty, date))
     .sort(
       (a, b) =>
         a.startDate.localeCompare(b.startDate) || a.staffName.localeCompare(b.staffName, "es"),
@@ -150,7 +168,7 @@ export function snapshotChanged(downloaded: HrReportSnapshot, current: HrReportS
 
 /** Days with novelties that never had a sent report of their own, newest first. */
 export function skippedDays(
-  novelties: readonly { startDate: string; reportDate: string | null }[],
+  novelties: readonly { startDate: string; reportDate: string | null; inReport?: boolean }[],
   reportDates: readonly string[],
   before: string,
 ): SkippedHrDay[] {
@@ -158,8 +176,8 @@ export function skippedDays(
   if (!first) return [];
   const known = new Set(reportDates);
   const days = new Map<string, (string | null)[]>();
-  for (const { startDate, reportDate } of novelties) {
-    if (startDate <= first || startDate >= before || known.has(startDate)) continue;
+  for (const { startDate, reportDate, inReport = true } of novelties) {
+    if (!inReport || startDate <= first || startDate >= before || known.has(startDate)) continue;
     days.set(startDate, [...(days.get(startDate) ?? []), reportDate]);
   }
   return [...days]
@@ -181,6 +199,28 @@ export function daysInYear(
   const end = last > `${year}-12-31` ? `${year}-12-31` : last;
   if (end < start) return 0;
   return (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+}
+
+const NEARBY_DAYS = 7;
+/** Loads of the same motive close enough to be the same absence. */
+export function nearbyNovelties(
+  history: readonly StaffHrNovelty[],
+  { motiveKey, startDate, endDate }: Pick<HrNovelty, "motiveKey" | "startDate" | "endDate">,
+  exceptId: string | null,
+) {
+  const lastDay = endDate ?? startDate;
+  // A date field accepts longer years while they are being typed.
+  if (![startDate, lastDay].every((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))) return [];
+  const from = addOperationalDays(startDate, -NEARBY_DAYS);
+  const to = addOperationalDays(lastDay, NEARBY_DAYS);
+  return history.filter(
+    (item) =>
+      item.id !== exceptId &&
+      !item.voidReason &&
+      item.motiveKey === motiveKey &&
+      item.startDate <= to &&
+      (item.endDate ?? item.startDate) >= from,
+  );
 }
 
 /** Days by motive in a year, most used first. Voided novelties do not count. */

@@ -5,6 +5,7 @@ import {
   daysInYear,
   frequentMotives,
   longHrDate,
+  nearbyNovelties,
   noveltyLabel,
   noveltyPeriod,
   displayEventTime,
@@ -30,6 +31,8 @@ const novelty = (extra: Partial<HrNovelty> = {}): HrNovelty => ({
   startDate: "2026-12-28",
   endDate: "2027-01-04",
   note: "Certificado presentado",
+  presentFrom: null,
+  inReport: true,
   ...extra,
 });
 const staffNovelty = (extra: Partial<StaffHrNovelty>): StaffHrNovelty => ({
@@ -42,6 +45,50 @@ const staffNovelty = (extra: Partial<StaffHrNovelty>): StaffHrNovelty => ({
 });
 
 describe("HR report content", () => {
+  it("holds a novelty until the report prepared on its presentation day", () => {
+    const held = novelty({ startDate: "2026-12-31", endDate: null, presentFrom: "2027-01-04" });
+    expect(buildSnapshot("2027-01-02", "Resp.", [held]).rows).toEqual([]);
+    expect(buildSnapshot("2027-01-03", "Resp.", [held]).rows).toHaveLength(1);
+  });
+  it("leaves out what is only for the agent history", () => {
+    const own = novelty({ inReport: false });
+    expect(buildSnapshot("2026-12-28", "Resp.", [own]).rows).toEqual([]);
+    expect(
+      skippedDays(
+        [{ startDate: "2026-12-27", reportDate: null, inReport: false }],
+        ["2026-12-26"],
+        "2026-12-29",
+      ),
+    ).toEqual([]);
+  });
+  it("finds the same motive close to the dates being loaded", () => {
+    const history = [
+      staffNovelty({ id: "near", startDate: "2026-12-30", endDate: null }),
+      staffNovelty({ id: "far", startDate: "2026-12-01", endDate: null }),
+      staffNovelty({ id: "other", motiveKey: "54", startDate: "2026-12-30" }),
+      staffNovelty({ id: "void", startDate: "2026-12-30", voidReason: "Error" }),
+      staffNovelty({ id: "range", startDate: "2026-12-10", endDate: "2026-12-25" }),
+    ];
+    const load = { motiveKey: "63j", startDate: "2026-12-31", endDate: null };
+    const ids = (except: string | null) =>
+      nearbyNovelties(history, load, except).map(({ id }) => id);
+    expect(ids(null)).toEqual(["near", "range"]);
+    expect(ids("near")).toEqual(["range"]);
+  });
+  it("reaches 7 days on both sides, across the year", () => {
+    const history = [staffNovelty({ startDate: "2026-12-31", endDate: null })];
+    const count = (startDate: string, endDate: string | null = null) =>
+      nearbyNovelties(history, { motiveKey: "63j", startDate, endDate }, null).length;
+    expect([count("2027-01-07"), count("2027-01-08")]).toEqual([1, 0]);
+    expect([count("2026-12-24"), count("2026-12-23")]).toEqual([1, 0]);
+    expect([count("2026-12-10", "2026-12-24"), count("2026-12-10", "2026-12-23")]).toEqual([1, 0]);
+  });
+  it("does not fail while a date has a year with too many digits", () => {
+    const load = (startDate: string, endDate: string | null) =>
+      nearbyNovelties([staffNovelty({})], { motiveKey: "63j", startDate, endDate }, null);
+    expect(load("20277-01-04", null)).toEqual([]);
+    expect(load("2027-01-04", "20277-01-05")).toEqual([]);
+  });
   it("writes a range as one row on its first day", () => {
     expect(buildSnapshot("2026-12-28", "Resp.", [novelty()]).rows).toEqual([
       {
