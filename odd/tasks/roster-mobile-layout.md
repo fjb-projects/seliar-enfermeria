@@ -11,6 +11,9 @@ Branch `feat/roster-confirm-availability` · delivery `ask-on-risk` · tests: `n
 
 - S5 On phones the compensatory workspace sits on a solid card, the pending title carries its count and the request button ("Cargar") on one row, and export and tools share a row. Wide layouts keep their labels and helper text.
 
+- S6 Agents directory: on narrow containers the filters fold behind a "Filtrar" button with a count, applied filters show as removable chips, and the list sits on a solid card. Wide layouts keep the filters in the row.
+- S7 Agents directory, all widths: "situación de revista" replaces the compensatory balance; hours stay only while filtering replacements, labelled "para cubrir". The row chevron replaces "Ver agente".
+
 Out of scope: the "Navegación" button.
 
 ## Tasks
@@ -19,6 +22,7 @@ Out of scope: the "Navegación" button.
 - T2 (S2, S4) folded rows — done, 7dadff1
 - T3 (S3, S4) actions and fixed footer — done, 7dadff1
 - T4 (S5) compensatory view — done, 70c9e05
+- T5 (S6, S7) agents directory — done, 248254b
 
 ## Log
 
@@ -27,3 +31,6 @@ Out of scope: the "Navegación" button.
 - L3 2027-01-02: RED 2 failed (folded rows, notices markup); GREEN 1780 passed, tsc and eslint clean. Checked at 375 px and desktop on a temporary harness with invented data; not with a signed-in session. Next: push and pull request on the user's word.
 - L4 2027-01-02: "Procedí con compensatorios aplican a una serie de cambios similares a parte de diario"
 - L5 2027-01-02: RED 1 failed (title row); GREEN 1781 passed, tsc clean; eslint adds no errors to the formatting ones the compensatory files already had. Checked at 375 px and desktop on a temporary harness with invented data.
+- L6 2027-01-02: "Esa cantidad de horas o esas horas no me interesaría mostrarlas en agentes [...]"
+- L7 2027-01-02: "sí, implementalo así con la situación de revista"
+- L8 2027-01-02: RED 3 failed; GREEN 1784 passed, tsc clean, eslint 0 errors. Checked at 375 px and desktop on a temporary harness with invented data.
