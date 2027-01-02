@@ -230,12 +230,12 @@ export function DailyRosterWorkspace({
   );
 
   const dateNav = (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1 max-sm:order-3 max-sm:w-full">
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11"
+        className="size-11 max-sm:w-9"
         aria-label="Día anterior"
         disabled={busy}
         onClick={() => void openDate(addOperationalDays(date, -1))}
@@ -248,7 +248,7 @@ export function DailyRosterWorkspace({
       <Input
         id="roster-date"
         type="date"
-        className="min-h-11 w-40 tabular-nums"
+        className="min-h-11 w-40 tabular-nums max-sm:px-2"
         value={date}
         disabled={busy}
         onChange={(event) => void openDate(event.currentTarget.value)}
@@ -257,7 +257,7 @@ export function DailyRosterWorkspace({
         type="button"
         variant="ghost"
         size="icon"
-        className="size-11"
+        className="size-11 max-sm:w-9"
         aria-label="Día siguiente"
         disabled={busy}
         onClick={() => void openDate(addOperationalDays(date, 1))}
@@ -268,11 +268,12 @@ export function DailyRosterWorkspace({
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11"
+          className="min-h-11 max-sm:px-2"
           disabled={busy}
           onClick={() => void openDate(tomorrow)}
         >
-          Ir a mañana
+          <span className="sm:hidden">Mañana</span>
+          <span className="max-sm:hidden">Ir a mañana</span>
         </Button>
       )}
       {unconfirmed && unconfirmed !== date && (
@@ -302,21 +303,24 @@ export function DailyRosterWorkspace({
       {announcement}
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 id="daily-roster-heading" className="text-xl font-semibold">
+          <h2 id="daily-roster-heading" className="text-xl font-semibold max-sm:order-1">
             Parte diario
           </h2>
           {tab === "day" && dateNav}
           {month.notices.length > 0 && (
             <details
-              className="relative"
+              className="relative max-sm:order-2 max-sm:ml-auto"
               open={noticesOpen}
               onToggle={(event) => setNoticesOpen(event.currentTarget.open)}
             >
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium hover:bg-accent [&::-webkit-details-marker]:hidden">
                 <CircleAlert aria-hidden="true" className="size-4 text-amber-600" />
-                {month.notices.length} para revisar en {monthLabel}
+                <span>
+                  {month.notices.length} para revisar
+                  <span className="max-sm:sr-only"> en {monthLabel}</span>
+                </span>
               </summary>
-              <ul className="absolute left-0 z-30 mt-1 w-[min(32rem,calc(100vw-2rem))] divide-y rounded-lg border bg-popover text-sm text-popover-foreground shadow-lg">
+              <ul className="absolute left-0 z-30 mt-1 w-[min(32rem,calc(100vw-2rem))] max-sm:left-auto max-sm:right-0 divide-y rounded-lg border bg-popover text-sm text-popover-foreground shadow-lg">
                 {month.notices.map((item, index) => (
                   <li key={index} className="flex flex-wrap items-center gap-x-3 px-4 py-1.5">
                     <span className="min-w-0 flex-1">{describeNotice(item, name)}</span>
@@ -339,15 +343,17 @@ export function DailyRosterWorkspace({
               </ul>
             </details>
           )}
-          <TabsList className="h-auto flex-wrap justify-start lg:ml-auto">
+          <TabsList className="h-auto flex-wrap justify-start max-sm:order-4 max-sm:grid max-sm:w-full max-sm:grid-cols-4 lg:ml-auto">
             <TabsTrigger value="day" className="min-h-11">
               Día
             </TabsTrigger>
             <TabsTrigger value="month" className="min-h-11">
-              Acumulado del mes
+              <span className="sm:hidden">Mes</span>
+              <span className="max-sm:hidden">Acumulado del mes</span>
             </TabsTrigger>
             <TabsTrigger value="closing" className="min-h-11">
-              Cierre de mes
+              <span className="sm:hidden">Cierre</span>
+              <span className="max-sm:hidden">Cierre de mes</span>
             </TabsTrigger>
             <TabsTrigger value="settings" className="min-h-11">
               Feriados

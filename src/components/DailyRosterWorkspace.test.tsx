@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/daily-roster.functions", () => ({
   addCalendarHoliday: vi.fn(),
@@ -75,7 +75,51 @@ const day = (overrides: Partial<RosterDayView> = {}): RosterDayView => ({
 const render = (initialDay: RosterDayView) =>
   renderToStaticMarkup(<DailyRosterWorkspace initialMonth={month} initialDay={initialDay} />);
 
+const argentina = (time: string) => new Date(`${time}:00-03:00`);
+
 describe("daily roster page", () => {
+  // The guard of the fixtures, on 02/03, ends on 03/03 at 07:00.
+  beforeAll(() => void vi.useFakeTimers({ toFake: ["Date"] }));
+  beforeEach(() => void vi.setSystemTime(argentina("2027-03-03T12:00")));
+  afterAll(() => void vi.useRealTimers());
+
+  const blockedConfirm = /<button[^>]*disabled=""[^>]*>Confirmar lo trabajado<\/button>/;
+
+  it("keeps a past plan as a plan while its last guard is running", () => {
+    vi.setSystemTime(argentina("2027-03-03T06:59"));
+    const html = render(day({ roster: roster("planned") }));
+    expect(html).toContain("Planificación del 02/03");
+    expect(html).toContain("Se confirma cuando termine la última guardia.");
+    expect(html).toContain("Se habilita el 03/03 a las 07:00");
+    expect(html).toMatch(blockedConfirm);
+    expect(html).not.toContain("Confirmar parte");
+  });
+
+  it("enables the confirmation once the last guard ends", () => {
+    vi.setSystemTime(argentina("2027-03-03T07:00"));
+    const html = render(day({ roster: roster("planned") }));
+    expect(html).toContain("Confirmar parte");
+    expect(html).not.toContain("Se habilita el");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Confirmar parte/);
+  });
+
+  it("says from when today's plan can be confirmed", () => {
+    const html = render(day({ date: "2027-03-03", roster: roster("planned") }));
+    expect(html).toContain("Se habilita el 04/03 a las 07:00");
+    expect(html).toMatch(blockedConfirm);
+  });
+
+  it("enables a day with only absences when the day is over", () => {
+    const planned = [{ ...entry, kind: "leave", unit: null, startMinute: null, endMinute: null }];
+    const html = render(
+      day({
+        date: "2027-03-03",
+        roster: { planned, worked: [], status: "planned", version: 1 } as never,
+      }),
+    );
+    expect(html).toContain("Se habilita el 04/03 a las 00:00");
+  });
+
   it("offers the previous cycle for a day without a plan and links the pending days", () => {
     const html = render(day({ date: "2027-03-05" }));
     expect(html).toContain("Copiar del 01/03");
@@ -119,8 +163,8 @@ describe("daily roster page", () => {
     expect(html).not.toContain(">Nota<");
     expect(html).toContain("data-hide-calm-backdrop");
     // The notices fold into one line until opened.
-    expect(html).toMatch(/<details class="relative">/);
-    expect(html).toContain("1 para revisar en 03/2027");
+    expect(html).toMatch(/<details class="relative[^"]*">/);
+    expect(html).toMatch(/1 para revisar<span[^>]*> en 03\/2027<\/span>/);
   });
 
   it("lists the plan by unit with the hours in a column and the note folded", () => {
@@ -136,6 +180,26 @@ describe("daily roster page", () => {
     expect(html).toContain('aria-label="Nota de la fila 2" aria-expanded="false"');
     expect(html).toContain("2 agentes · 48 h");
     expect(html.indexOf("Agregar agente")).toBeLessThan(html.indexOf("Confirmar parte"));
+  });
+
+  it("folds each complete row into a summary that opens it", () => {
+    const planned = [
+      { ...entry, unit: "M2" },
+      { ...entry, staffId: "b", unit: "M15", startMinute: null, endMinute: null },
+    ];
+    const html = render(
+      day({ roster: { planned, worked: [], status: "planned", version: 1 } as never }),
+    );
+    const summaries = [
+      ...html.matchAll(/<button[^>]*aria-controls="[^"]*-fields"[^>]*>(.*?)<\/button>/g),
+    ];
+    const text = (match: RegExpMatchArray) => match[1]!.replace(/<[^>]+>/g, " ");
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0]![0]).toContain('aria-expanded="false"');
+    expect(text(summaries[0]!)).toMatch(/Agente A.*M2 · 07:00–07:00 · 24 h/);
+    // A row still missing something is left open, with nothing to fold.
+    expect(summaries[1]![0]).toContain('aria-expanded="true"');
+    expect(summaries[1]![0]).toContain('disabled=""');
   });
 
   it("offers the usual times in a list, keeps an unusual one and lets it be typed", () => {

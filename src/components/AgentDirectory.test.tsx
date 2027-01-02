@@ -19,7 +19,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/compensatory-bank.functions", () => ({}));
 
-import { AgentDirectory, filterAgents } from "./AgentDirectory";
+import { AgentDirectory, appliedFilters, filterAgents } from "./AgentDirectory";
 import type { StaffView } from "@/lib/compensatory-bank.functions";
 
 const agent = (overrides: Partial<StaffView>) =>
@@ -81,14 +81,39 @@ describe("filterAgents", () => {
 });
 
 describe("AgentDirectory", () => {
-  it("links every agent to its own panel with identity and balance", () => {
+  it("links every agent to its own panel with identity", () => {
     const html = renderToStaticMarkup(<AgentDirectory agents={agents} />);
     expect(html).toContain('href="/admin-usuarios/a"');
     expect(html).toContain('href="/admin-usuarios/b"');
     expect(html).toContain("Enfermería");
-    expect(html).toContain("2 h 30 min");
     expect(html).toContain("Inactivo");
     expect(html).toContain("3 de 3 agentes");
+  });
+  it("lists the employment status instead of the compensatory balance", () => {
+    const html = renderToStaticMarkup(
+      <AgentDirectory agents={[agent({ employmentStatus: "TITULAR TD", balanceMinutes: 150 })]} />,
+    );
+    // Once in the phone line and once in the desktop column.
+    expect(html.match(/TITULAR TD/g)).toHaveLength(2);
+    expect(html).toContain(">Revista<");
+    expect(html).not.toContain("2 h 30 min");
+    expect(html).not.toContain("Ver agente");
+  });
+  it("keeps the filters behind one button on phones", () => {
+    const html = renderToStaticMarkup(<AgentDirectory agents={agents} />);
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="agent-filters"/);
+    expect(html).toContain("Filtrar");
+    expect(html).toMatch(/id="agent-filters" class="hidden @xl\/main:contents"/);
+  });
+  it("names the applied filters, so a folded panel never hides them", () => {
+    expect(appliedFilters({ condition: "all", degree: "all", replacement: "all" })).toEqual([]);
+    expect(
+      appliedFilters({ condition: "not-operative", degree: "degree", replacement: "ranked" }),
+    ).toEqual([
+      { key: "condition", label: "No operativos" },
+      { key: "degree", label: "Licenciados" },
+      { key: "replacement", label: "Reemplazantes con E." },
+    ]);
   });
   it("offers call, WhatsApp and copy only for agents with a phone", () => {
     const html = renderToStaticMarkup(

@@ -59,6 +59,12 @@ describe("CompensatoryOperationalWorkspace", () => {
     expect(html).toContain("Cargar solicitud");
     expect(html).toContain("Registrar un pedido recibido por otro medio");
   });
+  it("puts the pending count and the request action on the pending title's row", () => {
+    const html = renderToStaticMarkup(<CompensatoryOperationalWorkspace initialStaff={[]} />);
+    const title = html.search(/Pendientes de decisión<span[^>]*> · 0<\/span><\/h2>/);
+    expect(title).toBeGreaterThan(-1);
+    expect(html.indexOf("Cargar solicitud")).toBeGreaterThan(title);
+  });
   it("keeps agent hours history on the main history tab instead of a separate ledger tool", () => {
     const html = renderToStaticMarkup(<CompensatoryOperationalWorkspace initialStaff={[]} />);
     expect(html).toContain("Selecciona un agente para consultar sus períodos y movimientos");
